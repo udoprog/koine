@@ -64,4 +64,13 @@
 		<hours preferred="h" allowed="h H" regions="sv_SE"/>
 		<hours preferred="H" allowed="H h" regions="de_DE en_US"/>
 	</timeData>
+	<measurementData>
+		<measurementSystem type="metric" territories="001"/>
+		<measurementSystem type="US" territories="LR US"/>
+		<measurementSystem type="metric" category="temperature" territories="LR MM"/>
+		<measurementSystem type="US" category="temperature" territories="BZ"/>
+		<measurementSystem type="UK" territories="GB MM"/>
+		<paperSize type="A4" territories="001"/>
+		<paperSize type="US-Letter" territories="BZ US"/>
+	</measurementData>
 </supplementalData>

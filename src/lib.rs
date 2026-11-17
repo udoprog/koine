@@ -61,7 +61,7 @@
 //! | `language` | yes | Use [`Language`] and look up any ISO 639-3 language: its ISO 639-1 and 639-2 codes, English name, scope and type, and a country whose flag can stand for it. See [`language`]. |
 //! | `country` | yes | Use [`Country`] and look up any ISO 3166-1 country: its alpha-2, alpha-3 and numeric codes, English name, and UN M49 region and sub-region. See [`country`]. |
 //! | `locale` | yes | Use [`Locale`], a language with an optional country such as `pt-BR`, and check whether a language and country form a known locale. Turns on `language` and `country`. See [`locale`]. |
-//! | `defaults` | no | Look up a country's or locale's regional conventions from CLDR: first day of the week, weekend, minimum days in the first week, and preferred hour cycle. Turns on `country`. See [`defaults`]. |
+//! | `defaults` | no | Look up a country's or locale's regional conventions from CLDR: first day of the week, weekend, minimum days in the first week, preferred hour cycle, measurement system and paper size. Turns on `country`. See [`defaults`]. |
 //!
 //! <br>
 //!
@@ -160,8 +160,8 @@
 //!   ISO 3166-1 alpha-3 and numeric code, with their English names and
 //!   their UN M49 regions from CLDR's territory containment. The locales are
 //!   each language and country combined by a locale in CLDR's `common/main`.
-//!   The regional conventions (`defaults`) are CLDR's `weekData` and
-//!   `timeData`.
+//!   The regional conventions (`defaults`) are CLDR's `weekData`,
+//!   `timeData` and `measurementData`.
 //! * **Language flags** ([`language::Entry::flag`]):
 //!   `data/language/to-3166.csv`, a mapping from each language to the
 //!   country whose flag can stand for it. It is written and maintained by

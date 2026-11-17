@@ -11,7 +11,7 @@
 //!
 //! ```
 //! use koine::Country;
-//! use koine::defaults::{HourCycle, Weekday};
+//! use koine::defaults::{HourCycle, MeasurementSystem, PaperSize, Weekday};
 //!
 //! assert_eq!(Country::US.first_day_of_week(), Weekday::Sunday);
 //! assert_eq!(Country::US.weekend(), (Weekday::Saturday, Weekday::Sunday));
@@ -21,6 +21,8 @@
 //! assert_eq!(germany.first_day_of_week(), Weekday::Monday);
 //! assert_eq!(germany.min_days_in_first_week(), 4);
 //! assert_eq!(germany.hour_cycle(), HourCycle::H23);
+//! assert_eq!(germany.measurement_system(), MeasurementSystem::Metric);
+//! assert_eq!(germany.paper_size(), PaperSize::A4);
 //! ```
 
 #[cfg(feature = "locale")]
@@ -84,6 +86,31 @@ impl HourCycle {
     pub const fn is_12_hour(self) -> bool {
         matches!(self, Self::H11 | Self::H12)
     }
+}
+
+/// A system of measurement.
+///
+/// CLDR marks its `measurementSystem` data as to be replaced by unit
+/// preferences, but it is still present in release 48.2.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[non_exhaustive]
+pub enum MeasurementSystem {
+    /// The metric system (SI).
+    Metric,
+    /// United States customary units.
+    Us,
+    /// United Kingdom units: metric with miles and pints.
+    Uk,
+}
+
+/// A paper size.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[non_exhaustive]
+pub enum PaperSize {
+    /// ISO 216 A4, 210 by 297 mm.
+    A4,
+    /// US Letter, 8.5 by 11 inches.
+    UsLetter,
 }
 
 const fn alpha2(country: Country) -> [u8; 2] {
@@ -153,6 +180,52 @@ impl Country {
     pub const fn hour_cycle(&self) -> HourCycle {
         generated::hour_cycle(&alpha2(*self))
     }
+
+    /// The measurement system.
+    ///
+    /// ```
+    /// use koine::Country;
+    /// use koine::defaults::MeasurementSystem;
+    ///
+    /// assert_eq!(Country::US.measurement_system(), MeasurementSystem::Us);
+    /// assert_eq!(Country::GB.measurement_system(), MeasurementSystem::Uk);
+    /// assert_eq!(Country::new(b"DE").measurement_system(), MeasurementSystem::Metric);
+    /// ```
+    #[inline]
+    pub const fn measurement_system(&self) -> MeasurementSystem {
+        generated::measurement_system(&alpha2(*self))
+    }
+
+    /// The system used for temperatures, which CLDR overrides for some
+    /// countries: Liberia and Myanmar use Celsius, Belize and the Bahamas
+    /// Fahrenheit.
+    ///
+    /// ```
+    /// use koine::Country;
+    /// use koine::defaults::MeasurementSystem;
+    ///
+    /// let liberia = Country::new(b"LR");
+    /// assert_eq!(liberia.measurement_system(), MeasurementSystem::Us);
+    /// assert_eq!(liberia.temperature_system(), MeasurementSystem::Metric);
+    /// ```
+    #[inline]
+    pub const fn temperature_system(&self) -> MeasurementSystem {
+        generated::temperature_system(&alpha2(*self))
+    }
+
+    /// The paper size.
+    ///
+    /// ```
+    /// use koine::Country;
+    /// use koine::defaults::PaperSize;
+    ///
+    /// assert_eq!(Country::US.paper_size(), PaperSize::UsLetter);
+    /// assert_eq!(Country::new(b"DE").paper_size(), PaperSize::A4);
+    /// ```
+    #[inline]
+    pub const fn paper_size(&self) -> PaperSize {
+        generated::paper_size(&alpha2(*self))
+    }
 }
 
 #[cfg(feature = "locale")]
@@ -175,6 +248,25 @@ impl Locale {
     #[inline]
     pub const fn weekend(&self) -> (Weekday, Weekday) {
         self.country().weekend()
+    }
+
+    /// The measurement system of the locale's country.
+    #[inline]
+    pub const fn measurement_system(&self) -> MeasurementSystem {
+        self.country().measurement_system()
+    }
+
+    /// The temperature system of the locale's country, as
+    /// [`Country::temperature_system`].
+    #[inline]
+    pub const fn temperature_system(&self) -> MeasurementSystem {
+        self.country().temperature_system()
+    }
+
+    /// The paper size of the locale's country.
+    #[inline]
+    pub const fn paper_size(&self) -> PaperSize {
+        self.country().paper_size()
     }
 
     /// The preferred hour cycle: the locale's own where CLDR gives one, else
@@ -222,10 +314,27 @@ mod tests {
         assert_eq!(c(b"AE").weekend(), (Weekday::Saturday, Weekday::Sunday));
         assert_eq!(c(b"IR").weekend(), (Weekday::Friday, Weekday::Friday));
 
+        assert_eq!(c(b"US").measurement_system(), MeasurementSystem::Us);
+        assert_eq!(c(b"US").temperature_system(), MeasurementSystem::Us);
+        assert_eq!(c(b"US").paper_size(), PaperSize::UsLetter);
+        assert_eq!(c(b"GB").measurement_system(), MeasurementSystem::Uk);
+        assert_eq!(c(b"GB").paper_size(), PaperSize::A4);
+        assert_eq!(c(b"LR").measurement_system(), MeasurementSystem::Us);
+        assert_eq!(c(b"LR").temperature_system(), MeasurementSystem::Metric);
+        assert_eq!(c(b"MM").measurement_system(), MeasurementSystem::Uk);
+        assert_eq!(c(b"MM").temperature_system(), MeasurementSystem::Metric);
+        assert_eq!(c(b"BS").measurement_system(), MeasurementSystem::Metric);
+        assert_eq!(c(b"BS").temperature_system(), MeasurementSystem::Us);
+        assert_eq!(c(b"CA").measurement_system(), MeasurementSystem::Metric);
+        assert_eq!(c(b"CA").paper_size(), PaperSize::UsLetter);
+
         // Not listed in weekData, so the world values.
         assert_eq!(c(b"AQ").first_day_of_week(), Weekday::Monday);
         assert_eq!(Country::DEFAULT.first_day_of_week(), Weekday::Monday);
         assert_eq!(Country::DEFAULT.hour_cycle(), HourCycle::H23);
+        assert_eq!(c(b"AQ").measurement_system(), MeasurementSystem::Metric);
+        assert_eq!(c(b"AQ").paper_size(), PaperSize::A4);
+        assert_eq!(Country::DEFAULT.paper_size(), PaperSize::A4);
     }
 
     #[cfg(feature = "locale")]
@@ -241,5 +350,9 @@ mod tests {
         assert_eq!(l("hi-IN").hour_cycle(), HourCycle::H12);
         assert_eq!(l("en").hour_cycle(), HourCycle::H23);
         assert_eq!(l("en-US").first_day_of_week(), Weekday::Sunday);
+        assert_eq!(l("en-US").paper_size(), PaperSize::UsLetter);
+        assert_eq!(l("en-GB").measurement_system(), MeasurementSystem::Uk);
+        assert_eq!(l("en-GB").temperature_system(), MeasurementSystem::Uk);
+        assert_eq!(l("en").paper_size(), PaperSize::A4);
     }
 }

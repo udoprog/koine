@@ -9,7 +9,7 @@
 //! * `common/supplemental/supplementalData.xml`: the alpha-3 and numeric code
 //!   of each region (`codeMappings`) and the UN M49 containment tree
 //!   (`territoryContainment`), and the week and hour cycle conventions of
-//!   each territory (`weekData`, `timeData`).
+//!   each territory (`weekData`, `timeData`, `measurementData`).
 //! * `common/main/en.xml`: the English names of countries and regions.
 //! * `main-locales.txt`: the names of the locales in `common/main`, one per
 //!   line. It is the release's file listing, not a file of the release:
@@ -509,6 +509,57 @@ pub fn time_data(xml: &str) -> Result<Vec<Hours>> {
     Ok(out)
 }
 
+/// The `measurementData` of `supplementalData.xml`: each value per
+/// territory, keyed by the codes CLDR lists (`001` among them). The
+/// `temperature` map holds the `category="temperature"` overrides of the
+/// measurement system.
+///
+/// CLDR marks `measurementSystem` as to be replaced by unit preferences
+/// (`units.xml`); it is still present in 48.2.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct MeasurementData {
+    pub system: BTreeMap<String, String>,
+    pub temperature: BTreeMap<String, String>,
+    pub paper_size: BTreeMap<String, String>,
+}
+
+pub fn measurement_data(xml: &str) -> Result<MeasurementData> {
+    let mut out = MeasurementData::default();
+
+    for element in elements(xml)? {
+        if element.parent != "measurementData" {
+            continue;
+        }
+
+        let name = element.name.as_str();
+
+        let map = match (name, element.attr("category")) {
+            ("measurementSystem", None) => &mut out.system,
+            ("measurementSystem", Some("temperature")) => &mut out.temperature,
+            ("paperSize", None) => &mut out.paper_size,
+            ("measurementSystem", Some(category)) => {
+                bail!("Unknown measurementSystem category {category:?}")
+            }
+            _ => continue,
+        };
+
+        let value = element
+            .attr("type")
+            .with_context(|| anyhow!("A {name} without type"))?;
+        let territories = element
+            .attr("territories")
+            .with_context(|| anyhow!("A {name} without territories"))?;
+
+        for territory in territories.split_whitespace() {
+            if map.insert(territory.to_owned(), value.to_owned()).is_some() {
+                bail!("{name} lists {territory} twice");
+            }
+        }
+    }
+
+    Ok(out)
+}
+
 /// The English name of each territory, from `en.xml`, leaving out the `alt`
 /// forms (short names, variants).
 pub fn territory_names(xml: &str) -> Result<BTreeMap<String, String>> {
@@ -690,6 +741,24 @@ mod tests {
         assert_eq!(keys, ["001", "DE", "US", "en_001"]);
         assert_eq!(time[2].preferred, "h");
         assert_eq!(time[2].allowed, ["h", "hb", "H", "hB"]);
+    }
+
+    #[test]
+    fn measurement_data_parses() {
+        let xml = r#"<supplementalData><measurementData>
+            <measurementSystem type="metric" territories="001"/>
+            <measurementSystem type="US" territories="LR US"/>
+            <measurementSystem type="metric" category="temperature" territories="LR"/>
+            <paperSize type="A4" territories="001"/>
+            <paperSize type="US-Letter" territories="CA US"/>
+        </measurementData></supplementalData>"#;
+
+        let data = measurement_data(xml).unwrap();
+        assert_eq!(data.system["US"], "US");
+        assert_eq!(data.system["001"], "metric");
+        assert_eq!(data.temperature["LR"], "metric");
+        assert!(!data.temperature.contains_key("US"));
+        assert_eq!(data.paper_size["CA"], "US-Letter");
     }
 
     #[test]

@@ -495,8 +495,9 @@ pub fn locale_module(
     Ok(out)
 }
 
-/// Generate `src/defaults/generated.rs`: a const fn per `weekData` field and
-/// for the preferred hour cycle, from an alpha-2 code to its value, with the
+/// Generate `src/defaults/generated.rs`: a const fn per `weekData` field, for
+/// the preferred hour cycle, the measurement and temperature systems and the
+/// paper size, from an alpha-2 code to its value, with the
 /// `001` (world) value as the fallback arm; and `locale_hour_cycle` for the
 /// locale-keyed `timeData` entries that differ from their country's.
 ///
@@ -516,6 +517,7 @@ pub fn defaults_module(
 
     let week = cldr::week_data(supplemental_xml)?;
     let time = cldr::time_data(supplemental_xml)?;
+    let measurement = cldr::measurement_data(supplemental_xml)?;
 
     let mut hours = BTreeMap::new();
     let mut locale_hours = BTreeMap::new();
@@ -547,15 +549,19 @@ pub fn defaults_module(
         &mut o,
         &[
             &format!(
-                "data/cldr/{} (weekData, timeData), from Unicode CLDR {} ({})",
+                "data/cldr/{} (weekData, timeData, measurementData), from Unicode CLDR {} ({})",
                 cldr::SUPPLEMENTAL_DATA,
                 cldr::VERSION,
                 cldr::url()
             ),
             "filtered to the ISO 3166-1 countries and the languages in data/language/iso-639-3.tab",
+            "measurementSystem is to be replaced by unit preferences in CLDR; it is still present in 48.2",
         ],
     )?;
-    writeln!(o, "use super::{{HourCycle, Weekday}};")?;
+    writeln!(
+        o,
+        "use super::{{HourCycle, MeasurementSystem, PaperSize, Weekday}};"
+    )?;
 
     let weekdays = |map: &BTreeMap<String, String>| -> Result<BTreeMap<String, String>> {
         map.iter()
@@ -593,6 +599,50 @@ pub fn defaults_module(
     )?;
 
     let world_hours = by_country(&mut o, "hour_cycle", "HourCycle", &hours, &countries)?;
+
+    let system = measurement
+        .system
+        .iter()
+        .map(|(k, v)| Ok((k.clone(), measurement_system(v)?.to_owned())))
+        .collect::<Result<BTreeMap<_, _>>>()?;
+
+    // The temperature system is the country's measurement system unless
+    // CLDR overrides it.
+    let mut temperature = system.clone();
+
+    for (k, v) in &measurement.temperature {
+        temperature.insert(k.clone(), measurement_system(v)?.to_owned());
+    }
+
+    let paper = measurement
+        .paper_size
+        .iter()
+        .map(|(k, v)| {
+            let paper = match v.as_str() {
+                "A4" => "PaperSize::A4",
+                "US-Letter" => "PaperSize::UsLetter",
+                _ => bail!("Unknown paperSize {v:?}"),
+            };
+
+            Ok((k.clone(), paper.to_owned()))
+        })
+        .collect::<Result<BTreeMap<_, _>>>()?;
+
+    by_country(
+        &mut o,
+        "measurement_system",
+        "MeasurementSystem",
+        &system,
+        &countries,
+    )?;
+    by_country(
+        &mut o,
+        "temperature_system",
+        "MeasurementSystem",
+        &temperature,
+        &countries,
+    )?;
+    by_country(&mut o, "paper_size", "PaperSize", &paper, &countries)?;
 
     writeln!(o)?;
     writeln!(o, "#[cfg(feature = \"locale\")]")?;
@@ -664,6 +714,15 @@ fn by_country(
     writeln!(o, "    }}")?;
     writeln!(o, "}}")?;
     Ok(world.clone())
+}
+
+fn measurement_system(system: &str) -> Result<&'static str> {
+    Ok(match system {
+        "metric" => "MeasurementSystem::Metric",
+        "US" => "MeasurementSystem::Us",
+        "UK" => "MeasurementSystem::Uk",
+        _ => bail!("Unknown measurementSystem {system:?}"),
+    })
 }
 
 fn weekday(day: &str) -> Result<&'static str> {
@@ -930,6 +989,21 @@ mod tests {
         assert!(hour_cycle.contains("b\"US\" => HourCycle::H12,"));
         assert!(hour_cycle.contains("_ => HourCycle::H23,"));
         assert!(!hour_cycle.contains("419") && !hour_cycle.contains("AC"));
+
+        let system = function(&module, "measurement_system");
+        assert!(system.contains("b\"US\" => MeasurementSystem::Us,"));
+        assert!(system.contains("b\"GB\" => MeasurementSystem::Uk,"));
+        assert!(system.contains("_ => MeasurementSystem::Metric,"));
+
+        // Fixture countries only: LR, MM and BZ are not among them.
+        let temperature = function(&module, "temperature_system");
+        assert!(temperature.contains("b\"US\" => MeasurementSystem::Us,"));
+        assert!(temperature.contains("b\"GB\" => MeasurementSystem::Uk,"));
+        assert!(!temperature.contains("LR") && !temperature.contains("MM"));
+
+        let paper = function(&module, "paper_size");
+        assert!(paper.contains("b\"US\" => PaperSize::UsLetter,"));
+        assert!(paper.contains("_ => PaperSize::A4,"));
 
         let locale = function(&module, "locale_hour_cycle");
         assert!(locale.contains("(b\"eng\", b\"US\") => Some(HourCycle::H23),"));
