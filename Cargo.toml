@@ -38,6 +38,7 @@ dates = ["locale"]
 serde = ["dep:serde"]
 musli02 = ["dep:musli-core02"]
 sqll015 = ["dep:sqll015"]
+jiff = ["dates", "alloc", "dep:jiff", "jiff/alloc"]
 yew023 = ["alloc", "dep:yew023"]
 
 [dependencies]
@@ -47,6 +48,7 @@ serde = { version = "1.0.229", default-features = false, optional = true }
 musli-core02 = { package = "musli-core", version = "0.2.0", default-features = false, optional = true }
 # How sqlite3 is built (`bundled`, `threadsafe`) is the app's choice.
 sqll015 = { package = "sqll", version = "0.15.0", default-features = false, optional = true }
+jiff = { version = "1.0.0", default-features = false, optional = true }
 yew023 = { package = "yew", version = "0.23.0", default-features = false, optional = true }
 
 [dev-dependencies]

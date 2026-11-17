@@ -7,6 +7,10 @@
 //! ones of `root`, which are ISO 8601 style. See
 //! [Data sources](crate#data-sources).
 //!
+//! A [`Pattern`] parses a pattern string. With the `jiff` feature it also
+//! converts to a jiff `strtime` format and formats jiff dates and times, as
+//! long as it only has numeric fields.
+//!
 //! [Unicode CLDR]: https://cldr.unicode.org
 //! [UTS #35]: https://www.unicode.org/reports/tr35/tr35-dates.html#Date_Format_Patterns
 //!
@@ -27,6 +31,12 @@ use crate::Locale;
 
 #[rustfmt::skip]
 mod generated;
+
+mod pattern;
+pub use self::pattern::{Error, Pattern, Token, Tokens};
+
+#[cfg(feature = "jiff")]
+mod strtime;
 
 /// How long a date or time format is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]

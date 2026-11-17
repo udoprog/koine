@@ -76,6 +76,7 @@
 //! | `serde` | Serialize and deserialize koine's types with serde, as their codes (`"eng"`, `"SE"`, `"pt-BR"`). |
 //! | `musli02` | Encode and decode koine's types with musli 0.2, as their codes. |
 //! | `sqll015` | Store koine's types in SQLite with sqll 0.15: bind them as query parameters and read them back from columns. They are stored as integers in a stable format; see [Storage in SQLite](#storage-in-sqlite). |
+//! | `jiff` | no | Turn those patterns into [strtime](https://docs.rs/jiff/1.0.0/jiff/fmt/strtime/index.html) formats, and format a jiff date, time or date-time with them. Only numeric fields (`M/d/yy`, `HH:mm`) are supported; names and day periods are an error. Turns on `dates` and `alloc`. See [`dates::Pattern`]. |
 //! | `yew023` | Pass koine's types straight to yew 0.23: any of them as an `Html` prop, shown as its code; a [`Country`] or [`Locale`] as an attribute value, giving the country's English name or the locale's code; and a [`Country`] as a list `key`. Turns on `alloc`. |
 //!
 //! An integration with a crate that is not yet 1.0 is named after the version
@@ -196,6 +197,7 @@
 //! [`country`]: https://docs.rs/koine/latest/koine/country/index.html
 //! [`defaults`]: https://docs.rs/koine/latest/koine/defaults/index.html
 //! [`dates`]: https://docs.rs/koine/latest/koine/dates/index.html
+//! [`dates::Pattern`]: https://docs.rs/koine/latest/koine/dates/struct.Pattern.html
 //! [`Language`]: https://docs.rs/koine/latest/koine/language/struct.Language.html
 //! [`language`]: https://docs.rs/koine/latest/koine/language/index.html
 //! [`language::Entry::flag`]: https://docs.rs/koine/latest/koine/language/struct.Entry.html#structfield.flag
