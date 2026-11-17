@@ -8,7 +8,8 @@
 //!   are macro-regions, private use, deprecated or special.
 //! * `common/supplemental/supplementalData.xml`: the alpha-3 and numeric code
 //!   of each region (`codeMappings`) and the UN M49 containment tree
-//!   (`territoryContainment`).
+//!   (`territoryContainment`), and the week and hour cycle conventions of
+//!   each territory (`weekData`, `timeData`).
 //! * `common/main/en.xml`: the English names of countries and regions.
 //! * `main-locales.txt`: the names of the locales in `common/main`, one per
 //!   line. It is the release's file listing, not a file of the release:
@@ -412,6 +413,102 @@ pub fn containment(xml: &str) -> Result<Vec<Group>> {
     Ok(out)
 }
 
+/// The `weekData` of `supplementalData.xml`: each field's value per
+/// territory, keyed by the codes CLDR lists (`001` among them). `alt`
+/// variants are left out.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct WeekData {
+    pub first_day: BTreeMap<String, String>,
+    pub min_days: BTreeMap<String, u8>,
+    pub weekend_start: BTreeMap<String, String>,
+    pub weekend_end: BTreeMap<String, String>,
+}
+
+pub fn week_data(xml: &str) -> Result<WeekData> {
+    let mut out = WeekData::default();
+
+    for element in elements(xml)? {
+        if element.parent != "weekData" || element.attr("alt").is_some() {
+            continue;
+        }
+
+        let Some(territories) = element.attr("territories") else {
+            continue;
+        };
+
+        let name = element.name.as_str();
+
+        let (value, map) = match name {
+            "minDays" => {
+                let count = element.attr("count").context("A minDays without count")?;
+                let count = count
+                    .parse::<u8>()
+                    .with_context(|| anyhow!("minDays count {count:?}"))?;
+
+                for territory in territories.split_whitespace() {
+                    if out.min_days.insert(territory.to_owned(), count).is_some() {
+                        bail!("minDays lists {territory} twice");
+                    }
+                }
+
+                continue;
+            }
+            "firstDay" => (element.attr("day"), &mut out.first_day),
+            "weekendStart" => (element.attr("day"), &mut out.weekend_start),
+            "weekendEnd" => (element.attr("day"), &mut out.weekend_end),
+            _ => continue,
+        };
+
+        let day = value.with_context(|| anyhow!("A {name} without day"))?;
+
+        for territory in territories.split_whitespace() {
+            if map.insert(territory.to_owned(), day.to_owned()).is_some() {
+                bail!("{name} lists {territory} twice");
+            }
+        }
+    }
+
+    Ok(out)
+}
+
+/// One region or locale key of a `timeData` `hours` entry.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Hours {
+    /// A region such as `US` or `419`, or a locale such as `fr_CA`.
+    pub key: String,
+    pub preferred: String,
+    pub allowed: Vec<String>,
+}
+
+/// The `timeData` `hours` entries of `supplementalData.xml`, one per key.
+pub fn time_data(xml: &str) -> Result<Vec<Hours>> {
+    let mut out = Vec::new();
+
+    for element in elements(xml)? {
+        if element.name != "hours" || element.parent != "timeData" {
+            continue;
+        }
+
+        let preferred = element
+            .attr("preferred")
+            .context("An hours entry without preferred")?;
+        let allowed = element.attr("allowed").unwrap_or(preferred);
+        let regions = element
+            .attr("regions")
+            .context("An hours entry without regions")?;
+
+        for key in regions.split_whitespace() {
+            out.push(Hours {
+                key: key.to_owned(),
+                preferred: preferred.to_owned(),
+                allowed: allowed.split_whitespace().map(str::to_owned).collect(),
+            });
+        }
+    }
+
+    Ok(out)
+}
+
 /// The English name of each territory, from `en.xml`, leaving out the `alt`
 /// forms (short names, variants).
 pub fn territory_names(xml: &str) -> Result<BTreeMap<String, String>> {
@@ -562,6 +659,37 @@ mod tests {
             found,
             [("en", "US"), ("sr", "RS"), ("ca", "ES"), ("yue", "HK")]
         );
+    }
+
+    #[test]
+    fn week_and_time_data() {
+        let xml = r#"<supplementalData>
+            <weekData>
+                <minDays count="1" territories="001 US"/>
+                <minDays count="4" territories="DE"/>
+                <firstDay day="mon" territories="001 DE"/>
+                <firstDay day="sun" territories="US"/>
+                <firstDay day="sun" territories="DE" alt="variant"/>
+                <weekendStart day="sat" territories="001"/>
+                <weekendEnd day="sun" territories="001"/>
+            </weekData>
+            <timeData>
+                <hours preferred="H" allowed="H h" regions="001 DE"/>
+                <hours preferred="h" allowed="h hb H hB" regions="US en_001"/>
+            </timeData>
+        </supplementalData>"#;
+
+        let week = week_data(xml).unwrap();
+        assert_eq!(week.min_days["DE"], 4);
+        assert_eq!(week.first_day["DE"], "mon");
+        assert_eq!(week.first_day["US"], "sun");
+        assert_eq!(week.weekend_end["001"], "sun");
+
+        let time = time_data(xml).unwrap();
+        let keys = time.iter().map(|h| h.key.as_str()).collect::<Vec<_>>();
+        assert_eq!(keys, ["001", "DE", "US", "en_001"]);
+        assert_eq!(time[2].preferred, "h");
+        assert_eq!(time[2].allowed, ["h", "hb", "H", "hB"]);
     }
 
     #[test]

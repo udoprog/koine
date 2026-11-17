@@ -25,6 +25,7 @@ const LANGUAGES_TO_3166: &str = "data/language/to-3166.csv";
 const LANGUAGE_GENERATED: &str = "src/language/generated.rs";
 const COUNTRY_GENERATED: &str = "src/country/generated.rs";
 const LOCALE_GENERATED: &str = "src/locale/generated.rs";
+const DEFAULTS_GENERATED: &str = "src/defaults/generated.rs";
 
 /// Download koine's vendored source data and regenerate its tables. With no
 /// subcommand it regenerates every table from the committed data files.
@@ -54,6 +55,8 @@ enum Command {
     Country,
     /// Regenerate `src/locale/generated.rs`.
     Locale,
+    /// Regenerate `src/defaults/generated.rs`.
+    Defaults,
     /// Download the ISO 639-3 table into `data/language/iso-639-3.tab`.
     DownloadLanguages,
     /// Download the pinned Unicode CLDR release and vendor the files the
@@ -80,10 +83,12 @@ fn main() -> Result<()> {
             generate_language(&mut out, cli.mapping_path.as_deref())?;
             generate_country(&mut out)?;
             generate_locale(&mut out)?;
+            generate_defaults(&mut out)?;
         }
         Some(Command::Language) => generate_language(&mut out, cli.mapping_path.as_deref())?,
         Some(Command::Country) => generate_country(&mut out)?,
         Some(Command::Locale) => generate_locale(&mut out)?,
+        Some(Command::Defaults) => generate_defaults(&mut out)?,
         Some(Command::DownloadLanguages) => download_languages(&mut out)?,
         Some(Command::DownloadCldr) => download_cldr(&mut out)?,
         Some(Command::Download) => {
@@ -147,6 +152,17 @@ fn generate_locale(out: &mut Output<'_>) -> Result<()> {
     out.write(
         LOCALE_GENERATED,
         &generate::locale_module(&listing, &languages, &countries)?,
+    )
+}
+
+fn generate_defaults(out: &mut Output<'_>) -> Result<()> {
+    let languages = generate::language_codes(&out.read(LANGUAGES_TAB)?)?;
+    let countries = countries(out)?;
+    let supplemental = out.read_cldr(cldr::SUPPLEMENTAL_DATA)?;
+
+    out.write(
+        DEFAULTS_GENERATED,
+        &generate::defaults_module(&supplemental, &languages, &countries)?,
     )
 }
 

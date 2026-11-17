@@ -41,4 +41,27 @@
 		<territoryCodes type="US" numeric="840" alpha3="USA"/>
 		<territoryCodes type="XK" numeric="983" alpha3="XKK" fips10="KV"/>
 	</codeMappings>
+	<weekData>
+		<minDays count="1" territories="001 GU US"/>
+		<minDays count="4" territories="AD AN DE FR GB SE"/>
+		<firstDay day="mon" territories="001 AD BA DE FR GB SE XK"/>
+		<firstDay day="sat" territories="AF"/>
+		<firstDay day="sun" territories="JP US"/>
+		<firstDay day="sun" territories="GB" alt="variant"/>
+		<weekendStart day="thu" territories="AF"/>
+		<weekendStart day="sat" territories="001"/>
+		<weekendEnd day="fri" territories="AF"/>
+		<weekendEnd day="sun" territories="001"/>
+	</weekData>
+	<timeData>
+		<hours preferred="H" allowed="H h" regions="001 SE"/>
+		<hours preferred="H" allowed="H h hb hB" regions="AC GB NG"/>
+		<hours preferred="H" allowed="H K h" regions="JP"/>
+		<hours preferred="H" allowed="H hB" regions="AD CI DE FR"/>
+		<hours preferred="h" allowed="h H hB hb" regions="419"/>
+		<hours preferred="h" allowed="h hb H hB" regions="US en_001"/>
+		<!-- Not in CLDR: a locale key over fixture countries. -->
+		<hours preferred="h" allowed="h H" regions="sv_SE"/>
+		<hours preferred="H" allowed="H h" regions="de_DE en_US"/>
+	</timeData>
 </supplementalData>

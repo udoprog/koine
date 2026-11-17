@@ -495,6 +495,204 @@ pub fn locale_module(
     Ok(out)
 }
 
+/// Generate `src/defaults/generated.rs`: a const fn per `weekData` field and
+/// for the preferred hour cycle, from an alpha-2 code to its value, with the
+/// `001` (world) value as the fallback arm; and `locale_hour_cycle` for the
+/// locale-keyed `timeData` entries that differ from their country's.
+///
+/// Keys that no koine country or locale can name are skipped: regions that
+/// are not ISO 3166-1 countries (`419`, `AC`, `XK`), locales whose region is
+/// not one (`en_001`, `ar_001`), and locales whose language is not in the
+/// language table.
+pub fn defaults_module(
+    supplemental_xml: &str,
+    languages: &LanguageCodes,
+    countries: &[Country],
+) -> Result<String> {
+    let countries = countries
+        .iter()
+        .map(|c| c.alpha2.as_str())
+        .collect::<BTreeSet<_>>();
+
+    let week = cldr::week_data(supplemental_xml)?;
+    let time = cldr::time_data(supplemental_xml)?;
+
+    let mut hours = BTreeMap::new();
+    let mut locale_hours = BTreeMap::new();
+
+    for entry in &time {
+        let cycle = hour_cycle(&entry.preferred)?;
+
+        let duplicate = if let Some((language, region)) = entry.key.split_once('_') {
+            let Some(language) = languages.resolve(language) else {
+                continue;
+            };
+
+            if !countries.contains(region) {
+                continue;
+            }
+
+            locale_hours.insert((language, region), cycle).is_some()
+        } else {
+            hours.insert(entry.key.clone(), cycle).is_some()
+        };
+
+        if duplicate {
+            bail!("timeData lists {} twice", entry.key);
+        }
+    }
+
+    let mut o = String::new();
+    write_header(
+        &mut o,
+        &[
+            &format!(
+                "data/cldr/{} (weekData, timeData), from Unicode CLDR {} ({})",
+                cldr::SUPPLEMENTAL_DATA,
+                cldr::VERSION,
+                cldr::url()
+            ),
+            "filtered to the ISO 3166-1 countries and the languages in data/language/iso-639-3.tab",
+        ],
+    )?;
+    writeln!(o, "use super::{{HourCycle, Weekday}};")?;
+
+    let weekdays = |map: &BTreeMap<String, String>| -> Result<BTreeMap<String, String>> {
+        map.iter()
+            .map(|(k, day)| Ok((k.clone(), weekday(day)?.to_owned())))
+            .collect()
+    };
+
+    let min_days = week
+        .min_days
+        .iter()
+        .map(|(k, n)| (k.clone(), n.to_string()))
+        .collect();
+
+    by_country(
+        &mut o,
+        "first_day",
+        "Weekday",
+        &weekdays(&week.first_day)?,
+        &countries,
+    )?;
+    by_country(&mut o, "min_days", "u8", &min_days, &countries)?;
+    by_country(
+        &mut o,
+        "weekend_start",
+        "Weekday",
+        &weekdays(&week.weekend_start)?,
+        &countries,
+    )?;
+    by_country(
+        &mut o,
+        "weekend_end",
+        "Weekday",
+        &weekdays(&week.weekend_end)?,
+        &countries,
+    )?;
+
+    let world_hours = by_country(&mut o, "hour_cycle", "HourCycle", &hours, &countries)?;
+
+    writeln!(o)?;
+    writeln!(o, "#[cfg(feature = \"locale\")]")?;
+    writeln!(
+        o,
+        "pub(super) const fn locale_hour_cycle(language: &[u8], country: &[u8]) -> Option<HourCycle> {{"
+    )?;
+    writeln!(o, "    match (language, country) {{")?;
+
+    for ((language, country), cycle) in &locale_hours {
+        let territory = hours.get(*country).unwrap_or(&world_hours);
+
+        if cycle != territory {
+            writeln!(
+                o,
+                "        (b\"{language}\", b\"{country}\") => Some({cycle}),"
+            )?;
+        }
+    }
+
+    writeln!(o, "        _ => None,")?;
+    writeln!(o, "    }}")?;
+    writeln!(o, "}}")?;
+    Ok(o)
+}
+
+/// Write `const fn {name}(alpha2: &[u8]) -> {ty}` over the countries whose
+/// value differs from the world's (`001`), which is the fallback arm.
+/// Returns the world value.
+fn by_country(
+    o: &mut String,
+    name: &str,
+    ty: &str,
+    values: &BTreeMap<String, String>,
+    countries: &BTreeSet<&str>,
+) -> Result<String> {
+    let world = values
+        .get("001")
+        .with_context(|| anyhow!("CLDR gives no world (001) value for {name}"))?;
+
+    let mut groups = BTreeMap::<&str, Vec<&str>>::new();
+
+    for (territory, value) in values {
+        if value != world && countries.contains(territory.as_str()) {
+            groups.entry(value).or_default().push(territory);
+        }
+    }
+
+    writeln!(o)?;
+    writeln!(o, "pub(super) const fn {name}(alpha2: &[u8]) -> {ty} {{")?;
+    writeln!(o, "    match alpha2 {{")?;
+
+    for (value, territories) in groups {
+        let lines = territories
+            .chunks(8)
+            .map(|chunk| {
+                chunk
+                    .iter()
+                    .map(|t| format!("b\"{t}\""))
+                    .collect::<Vec<_>>()
+                    .join(" | ")
+            })
+            .collect::<Vec<_>>();
+
+        writeln!(o, "        {} => {value},", lines.join("\n        | "))?;
+    }
+
+    writeln!(o, "        _ => {world},")?;
+    writeln!(o, "    }}")?;
+    writeln!(o, "}}")?;
+    Ok(world.clone())
+}
+
+fn weekday(day: &str) -> Result<&'static str> {
+    Ok(match day {
+        "mon" => "Weekday::Monday",
+        "tue" => "Weekday::Tuesday",
+        "wed" => "Weekday::Wednesday",
+        "thu" => "Weekday::Thursday",
+        "fri" => "Weekday::Friday",
+        "sat" => "Weekday::Saturday",
+        "sun" => "Weekday::Sunday",
+        _ => bail!("Unknown weekData day {day:?}"),
+    })
+}
+
+/// The cycle of a `timeData` hour symbol. The day-period forms `hb` and `hB`
+/// are 12-hour clocks.
+fn hour_cycle(symbol: &str) -> Result<String> {
+    let cycle = match symbol {
+        "H" => "H23",
+        "h" | "hb" | "hB" => "H12",
+        "K" => "H11",
+        "k" => "H24",
+        _ => bail!("Unknown timeData hour symbol {symbol:?}"),
+    };
+
+    Ok(format!("HourCycle::{cycle}"))
+}
+
 /// Check that a downloaded ISO 639-3 table parses before it replaces the
 /// vendored one.
 pub fn validate_languages(tab: &str) -> Result<()> {
@@ -687,15 +885,61 @@ mod tests {
         assert_eq!(find("US").name, "United States");
     }
 
-    #[test]
-    fn locales_from_cldr() {
+    fn languages() -> super::LanguageCodes {
         let tab = std::fs::read_to_string(concat!(
             env!("CARGO_MANIFEST_DIR"),
             "/../data/language/iso-639-3.tab"
         ))
         .unwrap();
 
-        let languages = super::language_codes(&tab).unwrap();
+        super::language_codes(&tab).unwrap()
+    }
+
+    /// The text of `const fn {name}` in a generated module.
+    fn function<'a>(module: &'a str, name: &str) -> &'a str {
+        let start = module.find(&format!("fn {name}(")).unwrap();
+        let end = start + module[start..].find("\n}\n").unwrap();
+        &module[start..end]
+    }
+
+    /// Countries equal to the world value fall to the `_` arm; non-country
+    /// keys (`AF`, `AN`, `XK`, `AC`, `419`, `en_001`) and `alt` variants are
+    /// skipped; a locale key is kept only where it differs from its country.
+    #[test]
+    fn defaults_from_cldr() {
+        let module = super::defaults_module(
+            &fixture(crate::cldr::SUPPLEMENTAL_DATA),
+            &languages(),
+            &fixture_countries(),
+        )
+        .unwrap();
+
+        let first_day = function(&module, "first_day");
+        assert!(first_day.contains("b\"JP\" | b\"US\" => Weekday::Sunday,"));
+        assert!(first_day.contains("_ => Weekday::Monday,"));
+        assert!(!first_day.contains("GB") && !first_day.contains("AF"));
+
+        let min_days = function(&module, "min_days");
+        assert!(min_days.contains("b\"AD\" | b\"DE\" | b\"FR\" | b\"GB\" | b\"SE\" => 4,"));
+        assert!(!min_days.contains("AN"));
+
+        assert!(function(&module, "weekend_start").contains("_ => Weekday::Saturday,"));
+        assert!(function(&module, "weekend_end").contains("_ => Weekday::Sunday,"));
+
+        let hour_cycle = function(&module, "hour_cycle");
+        assert!(hour_cycle.contains("b\"US\" => HourCycle::H12,"));
+        assert!(hour_cycle.contains("_ => HourCycle::H23,"));
+        assert!(!hour_cycle.contains("419") && !hour_cycle.contains("AC"));
+
+        let locale = function(&module, "locale_hour_cycle");
+        assert!(locale.contains("(b\"eng\", b\"US\") => Some(HourCycle::H23),"));
+        assert!(locale.contains("(b\"swe\", b\"SE\") => Some(HourCycle::H12),"));
+        assert!(!locale.contains("deu"), "de_DE matches DE");
+    }
+
+    #[test]
+    fn locales_from_cldr() {
+        let languages = languages();
         let module = super::locale_module(
             &fixture("main-locales.txt"),
             &languages,
