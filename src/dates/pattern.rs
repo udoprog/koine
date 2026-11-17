@@ -143,11 +143,32 @@ pub struct Error {
 }
 
 #[derive(Debug)]
+#[cfg_attr(not(feature = "jiff"), allow(dead_code))]
 pub(super) enum ErrorKind {
-    #[cfg_attr(not(feature = "jiff"), allow(dead_code))]
-    Unsupported { letter: char, count: usize },
-    #[cfg(feature = "jiff")]
-    Jiff(jiff::Error),
+    Unsupported {
+        letter: char,
+        count: usize,
+    },
+    Missing {
+        letter: char,
+        count: usize,
+        needs: Needs,
+    },
+}
+
+#[derive(Debug)]
+#[cfg_attr(not(feature = "jiff"), allow(dead_code))]
+pub(super) enum Needs {
+    Date,
+    Time,
+}
+
+fn field(f: &mut fmt::Formatter<'_>, letter: char, count: usize) -> fmt::Result {
+    for _ in 0..count {
+        write!(f, "{letter}")?;
+    }
+
+    Ok(())
 }
 
 impl fmt::Display for Error {
@@ -155,25 +176,24 @@ impl fmt::Display for Error {
         match &self.kind {
             ErrorKind::Unsupported { letter, count } => {
                 write!(f, "unsupported pattern field `")?;
-
-                for _ in 0..*count {
-                    write!(f, "{letter}")?;
-                }
-
+                field(f, *letter, *count)?;
                 write!(f, "`")
             }
-            #[cfg(feature = "jiff")]
-            ErrorKind::Jiff(error) => fmt::Display::fmt(error, f),
+            ErrorKind::Missing {
+                letter,
+                count,
+                needs,
+            } => {
+                write!(f, "pattern field `")?;
+                field(f, *letter, *count)?;
+
+                match needs {
+                    Needs::Date => write!(f, "` needs a date"),
+                    Needs::Time => write!(f, "` needs a time"),
+                }
+            }
         }
     }
 }
 
-impl error::Error for Error {
-    fn source(&self) -> Option<&(dyn error::Error + 'static)> {
-        match &self.kind {
-            #[cfg(feature = "jiff")]
-            ErrorKind::Jiff(error) => Some(error),
-            _ => None,
-        }
-    }
-}
+impl error::Error for Error {}
