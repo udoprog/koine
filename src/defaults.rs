@@ -33,25 +33,7 @@ use crate::country::Country;
 #[rustfmt::skip]
 mod generated;
 
-/// A day of the week.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
-#[non_exhaustive]
-pub enum Weekday {
-    /// Monday.
-    Monday,
-    /// Tuesday.
-    Tuesday,
-    /// Wednesday.
-    Wednesday,
-    /// Thursday.
-    Thursday,
-    /// Friday.
-    Friday,
-    /// Saturday.
-    Saturday,
-    /// Sunday.
-    Sunday,
-}
+pub use crate::weekday::Weekday;
 
 /// How a clock counts the hours of the day, named as in [UTS #35] and
 /// ECMA-402.

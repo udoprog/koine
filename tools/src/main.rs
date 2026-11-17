@@ -27,6 +27,7 @@ const COUNTRY_GENERATED: &str = "src/country/generated.rs";
 const LOCALE_GENERATED: &str = "src/locale/generated.rs";
 const DEFAULTS_GENERATED: &str = "src/defaults/generated.rs";
 const DATES_GENERATED: &str = "src/dates/generated.rs";
+const DATE_NAMES_GENERATED: &str = "src/dates/names/generated.rs";
 
 /// Download koine's vendored source data and regenerate its tables. With no
 /// subcommand it regenerates every table from the committed data files.
@@ -58,7 +59,7 @@ enum Command {
     Locale,
     /// Regenerate `src/defaults/generated.rs`.
     Defaults,
-    /// Regenerate `src/dates/generated.rs`.
+    /// Regenerate `src/dates/generated.rs` and `src/dates/names/generated.rs`.
     Dates,
     /// Download the ISO 639-3 table into `data/language/iso-639-3.tab`.
     DownloadLanguages,
@@ -184,6 +185,17 @@ fn generate_dates(out: &mut Output<'_>) -> Result<()> {
             &languages,
             &countries,
         )?,
+    )?;
+
+    out.write(
+        DATE_NAMES_GENERATED,
+        &generate::date_names_module(
+            &out.read_cldr(cldr::DATE_NAMES)?,
+            &out.read_cldr(cldr::MAIN_LOCALES)?,
+            &out.read_cldr(cldr::SUPPLEMENTAL_DATA)?,
+            &languages,
+            &countries,
+        )?,
     )
 }
 
@@ -224,6 +236,7 @@ fn download_cldr(out: &mut Output<'_>) -> Result<()> {
     .context("The downloaded CLDR release")?;
 
     cldr::date_pattern_rows(find(cldr::DATE_PATTERNS)?).context("The downloaded CLDR release")?;
+    cldr::date_name_rows(find(cldr::DATE_NAMES)?).context("The downloaded CLDR release")?;
 
     for (path, body) in &files {
         out.write(&format!("{CLDR_DIR}/{path}"), body)?;

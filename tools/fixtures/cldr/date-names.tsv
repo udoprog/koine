@@ -1,0 +1,25 @@
+# A cut-down fixture in the shape of the file `download-cldr` writes.
+root	months	format	wide	M01	M02	M03	M04	M05	M06	M07	M08	M09	M10	M11	M12
+root	months	stand-alone	narrow	1	2	3	4	5	6	7	8	9	10	11	12
+root	days	format	wide	Mon	Tue	Wed	Thu	Fri	Sat	Sun
+root	days	stand-alone	narrow	M	T	W	T	F	S	S
+root	dayPeriods	format	abbreviated	AM	PM
+root	months	format	abbreviated	=format/wide
+root	months	format	narrow	=stand-alone/narrow
+root	months	stand-alone	abbreviated	=format/abbreviated
+root	months	stand-alone	wide	=format/wide
+root	days	format	abbreviated	=format/wide
+root	days	format	narrow	=stand-alone/narrow
+root	days	stand-alone	abbreviated	=format/abbreviated
+root	days	stand-alone	wide	=format/wide
+root	dayPeriods	format	wide	=format/abbreviated
+root	dayPeriods	format	narrow	=format/abbreviated
+root	dayPeriods	stand-alone	abbreviated	=format/abbreviated
+root	dayPeriods	stand-alone	wide	=stand-alone/abbreviated
+root	dayPeriods	stand-alone	narrow	=stand-alone/abbreviated
+de	months	format	wide	Januar	Februar	März	April	Mai	Juni	Juli	August	September	Oktober	November	Dezember
+de	months	stand-alone	abbreviated	Jan	Feb	Mär	Apr	Mai	Jun	Jul	Aug	Sep	Okt	Nov	Dez
+en	months	format	wide	January	February	March	April	May	June	July	August	September	October	November	December
+en	dayPeriods	format	narrow	a	p
+en_001	dayPeriods	format	abbreviated	am	pm
+sv_SE	months	format	wide	januari											

@@ -845,11 +845,6 @@ pub fn dates_module(
     languages: &LanguageCodes,
     countries: &[Country],
 ) -> Result<String> {
-    let countries = countries
-        .iter()
-        .map(|c| c.alpha2.as_str())
-        .collect::<BTreeSet<_>>();
-
     let rows = cldr::date_pattern_rows(patterns_tsv)?;
     let parents = cldr::parent_locales(supplemental_xml)?;
 
@@ -870,10 +865,7 @@ pub fn dates_module(
                 break;
             }
 
-            current = match parents.get(current) {
-                Some(parent) => parent,
-                None => current.rsplit_once('_').map_or("root", |(rest, _)| rest),
-            };
+            current = cldr_parent(&parents, current);
         }
 
         let mut resolved = [""; 8];
@@ -885,6 +877,277 @@ pub fn dates_module(
 
         Ok(resolved)
     };
+
+    let plain = cldr_locale_ids(listing, languages, countries)?;
+
+    let mut patterns = BTreeMap::<String, u16>::new();
+    let mut sets = Vec::<[u16; 8]>::new();
+    let mut set_index = BTreeMap::<[u16; 8], u16>::new();
+
+    let mut intern = |resolved: [&str; 8]| -> Result<u16> {
+        let mut set = [0; 8];
+
+        for (slot, pattern) in set.iter_mut().zip(resolved) {
+            let next = u16::try_from(patterns.len())?;
+            *slot = *patterns.entry(pattern.to_owned()).or_insert(next);
+        }
+
+        let next = u16::try_from(sets.len())?;
+
+        Ok(*set_index.entry(set).or_insert_with(|| {
+            sets.push(set);
+            next
+        }))
+    };
+
+    let root = intern(resolve("root")?)?;
+    let entries = locale_entries(&plain, root, |id| intern(resolve(id)?))?;
+
+    let mut ordered = patterns.iter().collect::<Vec<_>>();
+    ordered.sort_by_key(|(_, index)| **index);
+
+    let mut o = String::new();
+    write_header(
+        &mut o,
+        &[
+            &format!(
+                "data/cldr/{} and the parentLocales of data/cldr/{}, from Unicode CLDR {} ({})",
+                cldr::DATE_PATTERNS,
+                cldr::SUPPLEMENTAL_DATA,
+                cldr::VERSION,
+                cldr::url()
+            ),
+            "filtered to the languages in data/language/iso-639-3.tab and the ISO 3166-1 countries",
+        ],
+    )?;
+
+    writeln!(
+        o,
+        "pub(super) static PATTERNS: [&str; {}] = [",
+        ordered.len()
+    )?;
+
+    for (pattern, _) in &ordered {
+        writeln!(o, "    {pattern:?},")?;
+    }
+
+    writeln!(o, "];")?;
+    writeln!(o)?;
+    writeln!(o, "pub(super) static SETS: [[u16; 8]; {}] = [", sets.len())?;
+
+    for set in &sets {
+        writeln!(o, "    {set:?},")?;
+    }
+
+    writeln!(o, "];")?;
+    writeln!(o)?;
+    write_locale_entries(&mut o, "ENTRIES", &entries)?;
+    Ok(o)
+}
+
+/// Generate `src/dates/names/generated.rs`: the gregorian month, weekday and
+/// AM/PM names of CLDR's locales, each resolved here through `parentLocales`,
+/// `root` and root's aliases between contexts and widths, so a lookup walks
+/// nothing.
+///
+/// `NAMES` holds each distinct name once, end to end, name `i` ending at
+/// `ENDS[i]`. `MONTHS`, `DAYS` and `DAY_PERIODS`
+/// hold each distinct group of 12, 7 and 2 names as indexes into it. `SETS`
+/// holds each distinct set of a locale's groups: its 6 month groups, then 6
+/// weekday and 6 day period groups, each 6 being the format then stand-alone
+/// context at the abbreviated, wide and narrow width. Set 0 is `root`'s, and
+/// `ENTRIES` lists locales as on [`dates_module`].
+pub fn date_names_module(
+    names_tsv: &str,
+    listing: &str,
+    supplemental_xml: &str,
+    languages: &LanguageCodes,
+    countries: &[Country],
+) -> Result<String> {
+    use cldr::{CONTEXTS, NameGroup, NameKind, WIDTHS};
+
+    const GROUPS: usize = CONTEXTS.len() * WIDTHS.len();
+
+    let rows = cldr::date_name_rows(names_tsv)?;
+    let parents = cldr::parent_locales(supplemental_xml)?;
+
+    // A name is looked up in the locale and its parents; where one of them
+    // aliases the group instead, the lookup starts over at the locale with
+    // the group it points at.
+    let lookup = |id: &str, mut group: NameGroup, position: usize| -> Result<&str> {
+        let mut current = id;
+        let mut aliases = 0;
+
+        loop {
+            let row = rows.get(current);
+
+            if let Some(name) = row
+                .and_then(|row| row.names.get(&group))
+                .and_then(|names| names[position].as_deref())
+            {
+                return Ok(name);
+            }
+
+            if let Some(&(context, width)) = row.and_then(|row| row.aliases.get(&group)) {
+                aliases += 1;
+
+                if aliases > GROUPS {
+                    bail!("The aliases of {group:?} in {id} or its parents loop");
+                }
+
+                group = (group.0, context, width);
+                current = id;
+                continue;
+            }
+
+            if current == "root" {
+                bail!("No name {position} of {group:?} for {id} or its parents");
+            }
+
+            current = cldr_parent(&parents, current);
+        }
+    };
+
+    let mut names = BTreeMap::<String, u16>::new();
+    let mut groups = BTreeMap::<NameKind, (Vec<Vec<u16>>, BTreeMap<Vec<u16>, u16>)>::new();
+    let mut sets = Vec::<Vec<u16>>::new();
+    let mut set_index = BTreeMap::<Vec<u16>, u16>::new();
+
+    let mut intern = |id: &str| -> Result<u16> {
+        let mut set = Vec::new();
+
+        for kind in NameKind::ALL {
+            for context in 0..CONTEXTS.len() {
+                for width in 0..WIDTHS.len() {
+                    let mut group = Vec::new();
+
+                    for position in 0..kind.len() {
+                        let name = lookup(id, (kind, context, width), position)?;
+                        let next = u16::try_from(names.len())?;
+                        group.push(*names.entry(name.to_owned()).or_insert(next));
+                    }
+
+                    let (list, index) = groups.entry(kind).or_default();
+                    let next = u16::try_from(list.len())?;
+
+                    set.push(*index.entry(group.clone()).or_insert_with(|| {
+                        list.push(group);
+                        next
+                    }));
+                }
+            }
+        }
+
+        let next = u16::try_from(sets.len())?;
+
+        Ok(*set_index.entry(set.clone()).or_insert_with(|| {
+            sets.push(set);
+            next
+        }))
+    };
+
+    let plain = cldr_locale_ids(listing, languages, countries)?;
+    let root = intern("root")?;
+    let entries = locale_entries(&plain, root, &mut intern)?;
+
+    let mut ordered = names.iter().collect::<Vec<_>>();
+    ordered.sort_by_key(|(_, index)| **index);
+
+    let mut o = String::new();
+    write_header(
+        &mut o,
+        &[
+            &format!(
+                "data/cldr/{} and the parentLocales of data/cldr/{}, from Unicode CLDR {} ({})",
+                cldr::DATE_NAMES,
+                cldr::SUPPLEMENTAL_DATA,
+                cldr::VERSION,
+                cldr::url()
+            ),
+            "filtered to the languages in data/language/iso-639-3.tab and the ISO 3166-1 countries",
+        ],
+    )?;
+
+    writeln!(o, "pub(super) static NAMES: &str = concat!(")?;
+
+    for (name, _) in &ordered {
+        writeln!(o, "    {name:?},")?;
+    }
+
+    writeln!(o, ");")?;
+    writeln!(o)?;
+    writeln!(o, "pub(super) static ENDS: [u32; {}] = [", ordered.len())?;
+
+    let mut end = 0;
+
+    for chunk in ordered.chunks(16) {
+        let line = chunk
+            .iter()
+            .map(|(name, _)| {
+                end += name.len();
+                Ok(u32::try_from(end)?.to_string())
+            })
+            .collect::<Result<Vec<_>>>()?;
+
+        writeln!(o, "    {},", line.join(", "))?;
+    }
+
+    writeln!(o, "];")?;
+
+    for (kind, constant) in [
+        (NameKind::Months, "MONTHS"),
+        (NameKind::Days, "DAYS"),
+        (NameKind::DayPeriods, "DAY_PERIODS"),
+    ] {
+        let list = groups
+            .get(&kind)
+            .map(|(list, _)| list.as_slice())
+            .unwrap_or_default();
+
+        writeln!(o)?;
+        writeln!(
+            o,
+            "pub(super) static {constant}: [[u16; {}]; {}] = [",
+            kind.len(),
+            list.len()
+        )?;
+
+        for group in list {
+            writeln!(o, "    {group:?},")?;
+        }
+
+        writeln!(o, "];")?;
+    }
+
+    writeln!(o)?;
+    writeln!(
+        o,
+        "pub(super) static SETS: [[u16; {}]; {}] = [",
+        NameKind::ALL.len() * GROUPS,
+        sets.len()
+    )?;
+
+    for set in &sets {
+        writeln!(o, "    {set:?},")?;
+    }
+
+    writeln!(o, "];")?;
+    writeln!(o)?;
+    write_locale_entries(&mut o, "ENTRIES", &entries)?;
+    Ok(o)
+}
+
+/// The CLDR locale each language and country (`None` for the language
+/// alone) takes its data from, as described on [`dates_module`].
+fn cldr_locale_ids(
+    listing: &str,
+    languages: &LanguageCodes,
+    countries: &[Country],
+) -> Result<BTreeMap<(String, Option<String>), String>> {
+    let countries = countries
+        .iter()
+        .map(|c| c.alpha2.as_str())
+        .collect::<BTreeSet<_>>();
 
     // Plain `ll` and `ll_TT` locales, and the script-bearing `ll_Ssss_TT`
     // ones standing in for a `ll_TT` that is not there.
@@ -943,99 +1206,62 @@ pub fn dates_module(
         }
     }
 
-    let mut patterns = BTreeMap::<String, u16>::new();
-    let mut sets = Vec::<[u16; 8]>::new();
-    let mut set_index = BTreeMap::<[u16; 8], u16>::new();
+    Ok(plain)
+}
 
-    let mut intern = |resolved: [&str; 8]| -> Result<u16> {
-        let mut set = [0; 8];
+/// The locale `id` inherits from.
+fn cldr_parent<'a>(parents: &'a BTreeMap<String, String>, id: &'a str) -> &'a str {
+    match parents.get(id) {
+        Some(parent) => parent,
+        None => id.rsplit_once('_').map_or("root", |(rest, _)| rest),
+    }
+}
 
-        for (slot, pattern) in set.iter_mut().zip(resolved) {
-            let next = u16::try_from(patterns.len())?;
-            *slot = *patterns.entry(pattern.to_owned()).or_insert(next);
-        }
-
-        let next = u16::try_from(sets.len())?;
-
-        Ok(*set_index.entry(set).or_insert_with(|| {
-            sets.push(set);
-            next
-        }))
-    };
-
-    let root = intern(resolve("root")?)?;
+/// The language and country entries of a table of sets, `set` giving the set
+/// of a CLDR locale: each locale whose set differs from its language's, else
+/// `root`'s, sorted.
+fn locale_entries<'a>(
+    plain: &'a BTreeMap<(String, Option<String>), String>,
+    root: u16,
+    mut set: impl FnMut(&str) -> Result<u16>,
+) -> Result<Vec<(&'a str, &'a str, u16)>> {
     let mut by_language = BTreeMap::<&str, u16>::new();
-    let mut entries = Vec::<(&str, &str, u16)>::new();
+    let mut entries = Vec::new();
 
-    for ((language, territory), id) in &plain {
+    for ((language, territory), id) in plain {
         if territory.is_none() {
-            let set = intern(resolve(id)?)?;
+            let set = set(id)?;
             by_language.insert(language, set);
 
             if set != root {
-                entries.push((language, "", set));
+                entries.push((language.as_str(), "", set));
             }
         }
     }
 
-    for ((language, territory), id) in &plain {
+    for ((language, territory), id) in plain {
         if let Some(territory) = territory {
-            let set = intern(resolve(id)?)?;
+            let set = set(id)?;
             let fallback = by_language.get(language.as_str()).copied().unwrap_or(root);
 
             if set != fallback {
-                entries.push((language, territory, set));
+                entries.push((language.as_str(), territory.as_str(), set));
             }
         }
     }
 
     entries.sort();
+    Ok(entries)
+}
 
-    let mut ordered = patterns.iter().collect::<Vec<_>>();
-    ordered.sort_by_key(|(_, index)| **index);
-
-    let mut o = String::new();
-    write_header(
-        &mut o,
-        &[
-            &format!(
-                "data/cldr/{} and the parentLocales of data/cldr/{}, from Unicode CLDR {} ({})",
-                cldr::DATE_PATTERNS,
-                cldr::SUPPLEMENTAL_DATA,
-                cldr::VERSION,
-                cldr::url()
-            ),
-            "filtered to the languages in data/language/iso-639-3.tab and the ISO 3166-1 countries",
-        ],
-    )?;
-
+fn write_locale_entries(o: &mut String, name: &str, entries: &[(&str, &str, u16)]) -> Result<()> {
     writeln!(
         o,
-        "pub(super) static PATTERNS: [&str; {}] = [",
-        ordered.len()
-    )?;
-
-    for (pattern, _) in &ordered {
-        writeln!(o, "    {pattern:?},")?;
-    }
-
-    writeln!(o, "];")?;
-    writeln!(o)?;
-    writeln!(o, "pub(super) static SETS: [[u16; 8]; {}] = [", sets.len())?;
-
-    for set in &sets {
-        writeln!(o, "    {set:?},")?;
-    }
-
-    writeln!(o, "];")?;
-    writeln!(o)?;
-    writeln!(
-        o,
-        "pub(super) static ENTRIES: [([u8; 3], [u8; 2], u16); {}] = [",
+        "pub(super) static {name}: [([u8; 3], [u8; 2], u16); {}] = [",
         entries.len()
     )?;
 
-    for (language, territory, set) in &entries {
+    for (language, territory, set) in entries {
         let territory = if territory.is_empty() {
             "[0; 2]".to_owned()
         } else {
@@ -1046,7 +1272,7 @@ pub fn dates_module(
     }
 
     writeln!(o, "];")?;
-    Ok(o)
+    Ok(())
 }
 
 fn write_header(out: &mut String, sources: &[&str]) -> Result<()> {
@@ -1308,5 +1534,105 @@ mod tests {
         assert!(module.contains("\"dd.MM.yy\","));
         assert!(module.contains("\"'kl'. HH:mm:ss zzzz\","));
         assert_eq!(module.matches("\"HH:mm\",").count(), 1, "deduplicated");
+    }
+
+    #[test]
+    fn date_names_from_cldr() {
+        let module = super::date_names_module(
+            &fixture(crate::cldr::DATE_NAMES),
+            &fixture("main-locales.txt"),
+            &fixture(crate::cldr::SUPPLEMENTAL_DATA),
+            &languages(),
+            &fixture_countries(),
+        )
+        .unwrap();
+
+        let entries = module
+            .lines()
+            .filter(|line| line.starts_with("    (*b"))
+            .map(str::trim)
+            .collect::<Vec<_>>();
+
+        // en_US is en and de_DE is de; en_GB takes en_001's AM/PM through
+        // parentLocales, sv_SE has a month of its own and pa_Arab_GB none.
+        assert_eq!(
+            entries,
+            [
+                "(*b\"deu\", [0; 2], 1),",
+                "(*b\"eng\", [0; 2], 2),",
+                "(*b\"eng\", *b\"GB\", 3),",
+                "(*b\"swe\", *b\"SE\", 4),",
+            ]
+        );
+
+        let names = module
+            .lines()
+            .skip_while(|line| !line.starts_with("pub(super) static NAMES"))
+            .skip(1)
+            .take_while(|line| *line != ");")
+            .map(|line| line.trim().trim_end_matches(','))
+            .collect::<Vec<_>>();
+
+        let index = |name: &str| {
+            names
+                .iter()
+                .position(|n| *n == format!("{name:?}"))
+                .unwrap_or_else(|| panic!("{name} is not in NAMES"))
+        };
+
+        let sets = |constant: &str| {
+            module
+                .lines()
+                .skip_while(|line| !line.starts_with(&format!("pub(super) static {constant}:")))
+                .skip(1)
+                .take_while(|line| *line != "];")
+                .map(|line| line.trim().to_owned())
+                .collect::<Vec<_>>()
+        };
+
+        // root's months: wide M01..M12, abbreviated aliased to wide in both
+        // contexts, narrow 1..12 in both.
+        let months = sets("MONTHS");
+        let m01 = index("M01");
+        let one = index("1");
+        assert_eq!(
+            months[0],
+            format!("{:?},", (m01..m01 + 12).collect::<Vec<_>>())
+        );
+        assert_eq!(
+            months[1],
+            format!("{:?},", (one..one + 12).collect::<Vec<_>>())
+        );
+        assert_eq!(
+            sets("SETS")[0].split(", ").take(6).collect::<Vec<_>>(),
+            ["[0", "0", "1", "0", "0", "1"]
+        );
+
+        // de's stand-alone abbreviated names, and the alias of its format
+        // abbreviated ones to its own wide names, not root's.
+        let de = sets("SETS")[1].clone();
+        let de = de
+            .trim_matches(|c| c == '[' || c == ']' || c == ',')
+            .split(", ")
+            .collect::<Vec<_>>();
+        let januar = index("Januar");
+        assert_eq!(
+            months[de[0].parse::<usize>().unwrap()],
+            months[de[1].parse::<usize>().unwrap()]
+        );
+        assert!(months[de[0].parse::<usize>().unwrap()].starts_with(&format!("[{januar}, ")));
+        assert!(
+            months[de[3].parse::<usize>().unwrap()].starts_with(&format!("[{}, ", index("Jan")))
+        );
+
+        // sv_SE inherits all but January from root.
+        assert!(months.contains(&format!(
+                "{:?},",
+                [index("januari")]
+                    .into_iter()
+                    .chain(m01 + 1..m01 + 12)
+                    .collect::<Vec<_>>()
+            )));
+        assert_eq!(module.matches("\"PM\",").count(), 1, "deduplicated");
     }
 }

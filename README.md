@@ -62,7 +62,7 @@ largest.
 | `country` | yes | Use [`Country`] and look up any ISO 3166-1 country: its alpha-2, alpha-3 and numeric codes, English name, and UN M49 region and sub-region. See [`country`]. |
 | `locale` | yes | Use [`Locale`], a language with an optional country such as `pt-BR`, and check whether a language and country form a known locale. Turns on `language` and `country`. See [`locale`]. |
 | `defaults` | no | Look up a country's or locale's regional conventions from CLDR: first day of the week, weekend, minimum days in the first week, preferred hour cycle, measurement system and paper size. Turns on `country`. See [`defaults`]. |
-| `dates` | no | Look up a locale's date and time patterns from CLDR (`M/d/yy`, `HH:mm`) at full, long, medium and short length, as strings. Turns on `locale`. See [`dates`]. |
+| `dates` | no | Look up a locale's date and time patterns from CLDR (`M/d/yy`, `HH:mm`) at full, long, medium and short length, as strings, and its month, weekday and AM/PM names. Turns on `locale`. See [`dates`]. |
 
 <br>
 
@@ -165,7 +165,9 @@ from keeps its own terms:
   The regional conventions (`defaults`) are CLDR's `weekData`,
   `timeData` and `measurementData`. The date and time patterns (`dates`)
   are the gregorian `dateFormats` and `timeFormats` of each locale in
-  `common/main`, resolved through `parentLocales` and `root`.
+  `common/main`, and the names in its gregorian `months`, `days` and the
+  `am` and `pm` of its `dayPeriods`, resolved through `parentLocales`,
+  `root` and root's aliases.
 * **Language flags** ([`language::Entry::flag`]):
   `data/language/to-3166.csv`, a mapping from each language to the
   country whose flag can stand for it. It is written and maintained by

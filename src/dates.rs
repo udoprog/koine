@@ -7,6 +7,11 @@
 //! ones of `root`, which are ISO 8601 style. See
 //! [Data sources](crate#data-sources).
 //!
+//! The month, weekday and AM/PM names the patterns' name fields stand for
+//! come from the same locale ([`Locale::month_name`],
+//! [`Locale::weekday_name`], [`Locale::day_period`]), in the [`Context`] and
+//! [`Width`] a field asks for, resolved the same way.
+//!
 //! A [`Pattern`] parses a pattern string. With the `jiff` feature it also
 //! converts to a jiff `strtime` format and formats jiff dates and times, as
 //! long as it only has numeric fields.
@@ -24,13 +29,20 @@
 //! let de_de: Locale = "de-DE".parse()?;
 //! assert_eq!(de_de.date_pattern(FormatLength::Short), "dd.MM.yy");
 //! assert_eq!(de_de.time_pattern(FormatLength::Short), "HH:mm");
+//!
+//! use koine::dates::{Context, Width};
+//! assert_eq!(de_de.month_name(3, Context::Format, Width::Wide), Some("März"));
 //! # Ok::<_, koine::locale::ParseLocaleErr>(())
 //! ```
 
 use crate::Locale;
 
+pub use self::names::{Context, DayPeriod, Width};
+pub use crate::weekday::Weekday;
+
 #[rustfmt::skip]
 mod generated;
+mod names;
 
 mod pattern;
 pub use self::pattern::{Error, Pattern, Token, Tokens};
@@ -52,23 +64,27 @@ pub enum FormatLength {
     Short,
 }
 
-fn set(locale: &Locale) -> &'static [u16; 8] {
-    let key = (locale.language().to_raw(), locale.country().to_raw());
+/// The set a locale uses in a generated table of language and country
+/// entries: its own, else its language's, else set 0 (`root`'s).
+fn entry(locale: &Locale, entries: &[([u8; 3], [u8; 2], u16)]) -> u16 {
+    let language = locale.language().to_raw();
+    let language = [language[0], language[1], language[2]];
+    let country = locale.country().to_raw();
 
     let find = |country: [u8; 2]| {
-        let language = [key.0[0], key.0[1], key.0[2]];
-
-        generated::ENTRIES
+        entries
             .binary_search_by(|(l, c, _)| (l, c).cmp(&(&language, &country)))
             .ok()
-            .map(|i| generated::ENTRIES[i].2)
+            .map(|i| entries[i].2)
     };
 
-    let index = find([key.1[0], key.1[1]])
+    find([country[0], country[1]])
         .or_else(|| find([0; 2]))
-        .unwrap_or(0);
+        .unwrap_or(0)
+}
 
-    &generated::SETS[usize::from(index)]
+fn set(locale: &Locale) -> &'static [u16; 8] {
+    &generated::SETS[usize::from(entry(locale, &generated::ENTRIES))]
 }
 
 #[cfg_attr(koine_docsrs, doc(cfg(feature = "dates")))]

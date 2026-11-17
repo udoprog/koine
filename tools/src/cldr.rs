@@ -15,6 +15,9 @@
 //!   in `common/main`, taken from the files of the release (see
 //!   [`DatePatterns`]). Like the listing below, it is a digest, not a file of
 //!   the release.
+//! * `date-names.tsv`: the gregorian month, weekday and AM/PM names of each
+//!   locale in `common/main`, and the aliases `root` gives between their
+//!   contexts and widths (see [`DateNames`]). It is a digest too.
 //! * `main-locales.txt`: the names of the locales in `common/main`, one per
 //!   line. It is the release's file listing, not a file of the release:
 //!   the locale table needs the names alone, not the 1000-odd files.
@@ -47,6 +50,9 @@ pub const MAIN_LOCALES: &str = "main-locales.txt";
 
 /// The date and time patterns of each locale, written by the download.
 pub const DATE_PATTERNS: &str = "date-patterns.tsv";
+
+/// The month, weekday and AM/PM names of each locale, written by the download.
+pub const DATE_NAMES: &str = "date-names.tsv";
 
 /// The vendored copy of the release's license (Unicode-3.0).
 pub const LICENSE: &str = "LICENSE";
@@ -126,6 +132,13 @@ pub fn extract(zip: &[u8]) -> Result<Vec<(String, String)>> {
          # An empty column is inherited. Written by `cargo run -p tools -- download-cldr`; do not edit by hand.\n"
     );
 
+    let mut names_tsv = format!(
+        "# The gregorian month, weekday and AM/PM names of each locale in common/main of CLDR {VERSION}:\n\
+         # the locale, the kind, context and width, then the names (months from 1, weekdays from Monday, am and pm),\n\
+         # or `=context/width` for an alias to another context and width of the same kind.\n\
+         # An empty column is inherited. Written by `cargo run -p tools -- download-cldr`; do not edit by hand.\n"
+    );
+
     for name in &names {
         let Some(stem) = name
             .strip_prefix(&main)
@@ -148,9 +161,13 @@ pub fn extract(zip: &[u8]) -> Result<Vec<(String, String)>> {
 
             patterns.push('\n');
         }
+
+        let names = date_names(&xml).with_context(|| anyhow!("Reading {name}"))?;
+        write_date_names(&mut names_tsv, stem, &names);
     }
 
     files.push((DATE_PATTERNS.to_owned(), patterns));
+    files.push((DATE_NAMES.to_owned(), names_tsv));
     files.push((VERSION_FILE.to_owned(), format!("{VERSION}\n")));
     Ok(files)
 }
@@ -706,6 +723,276 @@ pub fn date_pattern_rows(tsv: &str) -> Result<BTreeMap<String, DatePatterns>> {
     Ok(out)
 }
 
+/// A kind of name in a gregorian calendar.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum NameKind {
+    Months,
+    Days,
+    DayPeriods,
+}
+
+impl NameKind {
+    pub const ALL: [NameKind; 3] = [NameKind::Months, NameKind::Days, NameKind::DayPeriods];
+
+    /// How many names a group of this kind has.
+    pub fn len(self) -> usize {
+        match self {
+            NameKind::Months => 12,
+            NameKind::Days => 7,
+            NameKind::DayPeriods => 2,
+        }
+    }
+
+    fn as_str(self) -> &'static str {
+        match self {
+            NameKind::Months => "months",
+            NameKind::Days => "days",
+            NameKind::DayPeriods => "dayPeriods",
+        }
+    }
+
+    fn parse(value: &str) -> Result<Self> {
+        Self::ALL
+            .into_iter()
+            .find(|kind| kind.as_str() == value)
+            .with_context(|| anyhow!("Unknown name kind {value:?}"))
+    }
+
+    /// The elements of a group, its context and its width, and of a name.
+    fn elements(self) -> [&'static str; 4] {
+        match self {
+            NameKind::Months => ["months", "monthContext", "monthWidth", "month"],
+            NameKind::Days => ["days", "dayContext", "dayWidth", "day"],
+            NameKind::DayPeriods => [
+                "dayPeriods",
+                "dayPeriodContext",
+                "dayPeriodWidth",
+                "dayPeriod",
+            ],
+        }
+    }
+
+    /// The position of the name of `type` in its group, or `None` for a
+    /// name left out (such as the day periods other than am and pm).
+    fn position(self, ty: &str) -> Option<usize> {
+        let position = match self {
+            NameKind::Months => ty.parse::<usize>().ok()?.checked_sub(1)?,
+            NameKind::Days => ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
+                .iter()
+                .position(|day| *day == ty)?,
+            NameKind::DayPeriods => ["am", "pm"].iter().position(|period| *period == ty)?,
+        };
+
+        (position < self.len()).then_some(position)
+    }
+}
+
+/// The name contexts, in the order the generated tables use.
+pub const CONTEXTS: [&str; 2] = ["format", "stand-alone"];
+
+/// The name widths, in the order the generated tables use.
+pub const WIDTHS: [&str; 3] = ["abbreviated", "wide", "narrow"];
+
+/// A kind of name with a context and width, both as indexes into
+/// [`CONTEXTS`] and [`WIDTHS`].
+pub type NameGroup = (NameKind, usize, usize);
+
+/// The names one locale file gives, by group. A name that is `None` is
+/// inherited.
+#[derive(Debug, Default, Clone, PartialEq)]
+pub struct DateNames {
+    pub names: BTreeMap<NameGroup, Vec<Option<String>>>,
+    /// Groups that stand for another context and width of the same kind.
+    pub aliases: BTreeMap<NameGroup, (usize, usize)>,
+}
+
+/// The gregorian month, weekday and AM/PM names of a locale file
+/// (`common/main/<locale>.xml`). The `alt` variants, the `short` weekday
+/// width and the day periods other than am and pm are left out.
+pub fn date_names(xml: &str) -> Result<DateNames> {
+    let mut out = DateNames::default();
+
+    for element in elements(xml)? {
+        if element.attr("alt").is_some()
+            || !element
+                .ancestors
+                .iter()
+                .any(|(name, ty)| name == "calendar" && ty == "gregorian")
+        {
+            continue;
+        }
+
+        let [.., (group, _), (context, context_type), (width, width_type)] =
+            element.ancestors.as_slice()
+        else {
+            continue;
+        };
+
+        let Some(kind) = NameKind::ALL.into_iter().find(|kind| {
+            let [g, c, w, _] = kind.elements();
+            (group.as_str(), context.as_str(), width.as_str()) == (g, c, w)
+        }) else {
+            continue;
+        };
+
+        let Some(width) = WIDTHS.iter().position(|w| w == width_type) else {
+            continue;
+        };
+
+        let context = CONTEXTS
+            .iter()
+            .position(|c| c == context_type)
+            .with_context(|| anyhow!("Unknown name context {context_type:?}"))?;
+
+        let key = (kind, context, width);
+
+        if element.name == "alias" {
+            let path = element.attr("path").context("An alias without path")?;
+            out.aliases.insert(key, alias_target(path, context)?);
+            continue;
+        }
+
+        if element.name != kind.elements()[3] {
+            continue;
+        }
+
+        let Some(position) = kind.position(element.attr("type").unwrap_or_default()) else {
+            continue;
+        };
+
+        let name = element.text.trim();
+
+        if name.is_empty() || name.starts_with('=') || name.contains(['\t', '\n']) {
+            bail!("The name {name:?} is empty, starts with = or has a tab or newline");
+        }
+
+        out.names
+            .entry(key)
+            .or_insert_with(|| vec![None; kind.len()])[position] = Some(name.to_owned());
+    }
+
+    Ok(out)
+}
+
+/// The context and width an alias path such as
+/// `../../monthContext[@type='format']/monthWidth[@type='wide']` points at,
+/// from a group in `context`.
+fn alias_target(path: &str, context: usize) -> Result<(usize, usize)> {
+    let types = path
+        .split("[@type='")
+        .skip(1)
+        .map(|rest| rest.split_once("']").map(|(ty, _)| ty))
+        .collect::<Option<Vec<_>>>()
+        .with_context(|| anyhow!("Unreadable alias path {path:?}"))?;
+
+    let find = |list: &[&str], ty: &str| {
+        list.iter()
+            .position(|item| *item == ty)
+            .with_context(|| anyhow!("Alias path {path:?} points at {ty:?}"))
+    };
+
+    match types.as_slice() {
+        [width] => Ok((context, find(&WIDTHS, width)?)),
+        [context, width] => Ok((find(&CONTEXTS, context)?, find(&WIDTHS, width)?)),
+        _ => bail!("Unreadable alias path {path:?}"),
+    }
+}
+
+fn write_date_names(out: &mut String, locale: &str, names: &DateNames) {
+    use std::fmt::Write as _;
+
+    for (&(kind, context, width), group) in &names.names {
+        _ = write!(
+            out,
+            "{locale}\t{}\t{}\t{}",
+            kind.as_str(),
+            CONTEXTS[context],
+            WIDTHS[width]
+        );
+
+        for name in group {
+            out.push('\t');
+            out.push_str(name.as_deref().unwrap_or_default());
+        }
+
+        out.push('\n');
+    }
+
+    for (&(kind, context, width), &(to_context, to_width)) in &names.aliases {
+        _ = writeln!(
+            out,
+            "{locale}\t{}\t{}\t{}\t={}/{}",
+            kind.as_str(),
+            CONTEXTS[context],
+            WIDTHS[width],
+            CONTEXTS[to_context],
+            WIDTHS[to_width]
+        );
+    }
+}
+
+/// Parse `date-names.tsv` into the names of each locale it lists.
+pub fn date_name_rows(tsv: &str) -> Result<BTreeMap<String, DateNames>> {
+    let mut out = BTreeMap::<String, DateNames>::new();
+
+    for line in tsv.lines() {
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+
+        let columns = line.split('\t').collect::<Vec<_>>();
+
+        let [locale, kind, context, width, rest @ ..] = columns.as_slice() else {
+            bail!("{DATE_NAMES}: {line:?} is too short");
+        };
+
+        let kind = NameKind::parse(kind)?;
+        let position = |list: &[&str], value: &str| {
+            list.iter()
+                .position(|item| *item == value)
+                .with_context(|| anyhow!("{DATE_NAMES}: unknown context or width {value:?}"))
+        };
+
+        let key = (
+            kind,
+            position(&CONTEXTS, context)?,
+            position(&WIDTHS, width)?,
+        );
+        let names = out.entry((*locale).to_owned()).or_default();
+
+        let duplicate = match rest {
+            [target] if target.starts_with('=') => {
+                let (to_context, to_width) = target[1..]
+                    .split_once('/')
+                    .with_context(|| anyhow!("{DATE_NAMES}: unreadable alias {target:?}"))?;
+                let target = (
+                    position(&CONTEXTS, to_context)?,
+                    position(&WIDTHS, to_width)?,
+                );
+                names.aliases.insert(key, target).is_some() || names.names.contains_key(&key)
+            }
+            rest if rest.len() == kind.len() => {
+                let group = rest
+                    .iter()
+                    .map(|name| (!name.is_empty()).then(|| (*name).to_owned()))
+                    .collect();
+                names.names.insert(key, group).is_some() || names.aliases.contains_key(&key)
+            }
+            _ => bail!("{DATE_NAMES}: {line:?} has the wrong number of names"),
+        };
+
+        if duplicate {
+            bail!("{DATE_NAMES}: {line:?} lists a group twice");
+        }
+    }
+
+    if !out.contains_key("root") {
+        bail!("{DATE_NAMES} has no root locale");
+    }
+
+    Ok(out)
+}
+
 /// The `parentLocales` of `supplementalData.xml`: the parent of each locale
 /// that does not simply inherit from the locale with its last subtag removed.
 pub fn parent_locales(xml: &str) -> Result<BTreeMap<String, String>> {
@@ -974,6 +1261,85 @@ mod tests {
         assert_eq!(rows["de"][0], None);
         assert!(date_pattern_rows("root\ta\n").is_err());
         assert!(date_pattern_rows("de\t\t\t\t\t\t\t\t\n").is_err());
+    }
+
+    #[test]
+    fn date_names_parse() {
+        let xml = r#"<ldml><dates><calendars>
+            <calendar type="hebrew"><months><monthContext type="format"><monthWidth type="wide">
+                <month type="1">wrong</month>
+            </monthWidth></monthContext></months></calendar>
+            <calendar type="gregorian">
+                <months>
+                    <monthContext type="format">
+                        <monthWidth type="abbreviated">
+                            <alias source="locale" path="../monthWidth[@type='wide']"/>
+                        </monthWidth>
+                        <monthWidth type="wide">
+                            <month type="1">Januar</month>
+                            <month type="12">Dezember</month>
+                        </monthWidth>
+                    </monthContext>
+                    <monthContext type="stand-alone">
+                        <monthWidth type="narrow">
+                            <alias source="locale" path="../../monthContext[@type='format']/monthWidth[@type='narrow']"/>
+                        </monthWidth>
+                    </monthContext>
+                </months>
+                <days><dayContext type="format">
+                    <dayWidth type="short"><day type="sun">So.</day></dayWidth>
+                    <dayWidth type="wide"><day type="sun">Sonntag</day><day type="mon">Montag</day></dayWidth>
+                </dayContext></days>
+                <dayPeriods><dayPeriodContext type="format"><dayPeriodWidth type="abbreviated">
+                    <dayPeriod type="midnight">Mitternacht</dayPeriod>
+                    <dayPeriod type="am">AM</dayPeriod>
+                    <dayPeriod type="am" alt="variant">am</dayPeriod>
+                    <dayPeriod type="pm">PM</dayPeriod>
+                </dayPeriodWidth></dayPeriodContext></dayPeriods>
+            </calendar>
+        </calendars></dates></ldml>"#;
+
+        let found = date_names(xml).unwrap();
+
+        let months = &found.names[&(NameKind::Months, 0, 1)];
+        assert_eq!(months[0].as_deref(), Some("Januar"));
+        assert_eq!(months[11].as_deref(), Some("Dezember"));
+        assert_eq!(months[1], None);
+
+        let days = &found.names[&(NameKind::Days, 0, 1)];
+        assert_eq!(days[0].as_deref(), Some("Montag"));
+        assert_eq!(days[6].as_deref(), Some("Sonntag"));
+
+        assert_eq!(
+            found.names[&(NameKind::DayPeriods, 0, 0)],
+            [Some("AM".to_owned()), Some("PM".to_owned())]
+        );
+
+        assert_eq!(found.names.len(), 3, "no short weekdays");
+        assert_eq!(found.aliases[&(NameKind::Months, 0, 0)], (0, 1));
+        assert_eq!(found.aliases[&(NameKind::Months, 1, 2)], (0, 2));
+
+        let mut tsv = String::new();
+        write_date_names(&mut tsv, "root", &found);
+        assert!(tsv.contains("root\tmonths\tformat\tabbreviated\t=format/wide\n"));
+        assert_eq!(date_name_rows(&tsv).unwrap()["root"], found);
+    }
+
+    #[test]
+    fn date_name_rows_parse() {
+        assert!(date_name_rows("de\tdayPeriods\tformat\twide\tAM\tPM\n").is_err());
+        assert!(date_name_rows("root\tdayPeriods\tformat\twide\tAM\n").is_err());
+        assert!(date_name_rows("root\tdayPeriods\tformat\tshort\tAM\tPM\n").is_err());
+        assert!(
+            date_name_rows("root\tdays\tformat\twide\t=format/abbreviated\nroot\tdays\tformat\twide\t\t\t\t\t\t\t\n")
+                .is_err()
+        );
+
+        let rows = date_name_rows("root\tdayPeriods\tstand-alone\tnarrow\ta\t\n").unwrap();
+        assert_eq!(
+            rows["root"].names[&(NameKind::DayPeriods, 1, 2)],
+            [Some("a".to_owned()), None]
+        );
     }
 
     #[test]

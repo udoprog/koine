@@ -1,0 +1,175 @@
+use crate::Locale;
+use crate::weekday::Weekday;
+
+#[rustfmt::skip]
+mod generated;
+
+/// Whether a name is used inside a date (`format`, "2 January") or on its own
+/// (`stand-alone`, a calendar heading "January"). Some languages inflect the
+/// two differently.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[non_exhaustive]
+pub enum Context {
+    /// Inside a date pattern, as the `MMMM`, `EEEE` and `a` fields use.
+    Format,
+    /// On its own, as the `LLLL` and `cccc` fields use.
+    StandAlone,
+}
+
+/// How long a name is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[non_exhaustive]
+pub enum Width {
+    /// An abbreviation, such as `Jan` or `Mon`.
+    Abbreviated,
+    /// The full name, such as `January` or `Monday`.
+    Wide,
+    /// The shortest form, often a single letter such as `J` or `M`.
+    Narrow,
+}
+
+/// One half of a 12-hour clock's day.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum DayPeriod {
+    /// Before noon.
+    Am,
+    /// From noon.
+    Pm,
+}
+
+fn name(index: u16) -> &'static str {
+    let index = usize::from(index);
+    let start = index.checked_sub(1).map_or(0, |i| generated::ENDS[i]);
+    &generated::NAMES[start as usize..generated::ENDS[index] as usize]
+}
+
+fn group(locale: &Locale, offset: usize, context: Context, width: Width) -> usize {
+    let set = super::entry(locale, &generated::ENTRIES);
+    usize::from(generated::SETS[usize::from(set)][offset + context as usize * 3 + width as usize])
+}
+
+#[cfg_attr(koine_docsrs, doc(cfg(feature = "dates")))]
+impl Locale {
+    /// The name of `month` (1 to 12) in this locale, or `None` for any other
+    /// month.
+    ///
+    /// ```
+    /// use koine::Locale;
+    /// use koine::dates::{Context, Width};
+    ///
+    /// assert_eq!(Locale::EN_US.month_name(1, Context::Format, Width::Wide), Some("January"));
+    /// assert_eq!(Locale::EN_US.month_name(13, Context::Format, Width::Wide), None);
+    /// ```
+    pub fn month_name(&self, month: u8, context: Context, width: Width) -> Option<&'static str> {
+        let index = usize::from(month.checked_sub(1)?);
+        let names = generated::MONTHS[group(self, 0, context, width)];
+        Some(name(*names.get(index)?))
+    }
+
+    /// The name of `weekday` in this locale.
+    ///
+    /// ```
+    /// use koine::Locale;
+    /// use koine::dates::{Context, Weekday, Width};
+    ///
+    /// let de_de: Locale = "de-DE".parse()?;
+    /// assert_eq!(de_de.weekday_name(Weekday::Monday, Context::Format, Width::Wide), "Montag");
+    /// # Ok::<_, koine::locale::ParseLocaleErr>(())
+    /// ```
+    pub fn weekday_name(&self, weekday: Weekday, context: Context, width: Width) -> &'static str {
+        let names = generated::DAYS[group(self, 6, context, width)];
+        name(names[weekday as usize])
+    }
+
+    /// The name of `period` (AM or PM) in this locale.
+    ///
+    /// ```
+    /// use koine::Locale;
+    /// use koine::dates::{Context, DayPeriod, Width};
+    ///
+    /// assert_eq!(Locale::EN_US.day_period(DayPeriod::Pm, Context::Format, Width::Abbreviated), "PM");
+    /// ```
+    pub fn day_period(&self, period: DayPeriod, context: Context, width: Width) -> &'static str {
+        let names = generated::DAY_PERIODS[group(self, 12, context, width)];
+        name(names[period as usize])
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    use Context::*;
+    use Width::*;
+
+    fn l(code: &str) -> Locale {
+        code.parse().unwrap()
+    }
+
+    #[test]
+    fn known_values() {
+        let en_us = l("en-US");
+        assert_eq!(en_us.month_name(1, Format, Wide), Some("January"));
+        assert_eq!(en_us.month_name(9, Format, Abbreviated), Some("Sep"));
+        assert_eq!(en_us.month_name(12, StandAlone, Narrow), Some("D"));
+        assert_eq!(en_us.weekday_name(Weekday::Sunday, Format, Wide), "Sunday");
+        assert_eq!(
+            en_us.weekday_name(Weekday::Thursday, StandAlone, Abbreviated),
+            "Thu"
+        );
+        assert_eq!(en_us.day_period(DayPeriod::Am, Format, Abbreviated), "AM");
+        assert_eq!(en_us.day_period(DayPeriod::Pm, Format, Narrow), "p");
+        assert_eq!(en_us.month_name(0, Format, Wide), None);
+        assert_eq!(en_us.month_name(13, Format, Wide), None);
+
+        let de_de = l("de-DE");
+        assert_eq!(de_de.month_name(3, Format, Wide), Some("März"));
+        assert_eq!(de_de.month_name(3, Format, Abbreviated), Some("März"));
+        assert_eq!(de_de.month_name(3, StandAlone, Abbreviated), Some("Mär"));
+        assert_eq!(
+            de_de.weekday_name(Weekday::Monday, Format, Abbreviated),
+            "Mo."
+        );
+        assert_eq!(
+            de_de.weekday_name(Weekday::Monday, StandAlone, Abbreviated),
+            "Mo"
+        );
+
+        let fr_fr = l("fr-FR");
+        assert_eq!(fr_fr.month_name(2, Format, Wide), Some("février"));
+        assert_eq!(fr_fr.month_name(7, Format, Abbreviated), Some("juil."));
+        assert_eq!(
+            fr_fr.weekday_name(Weekday::Wednesday, Format, Wide),
+            "mercredi"
+        );
+
+        let ja_jp = l("ja-JP");
+        assert_eq!(ja_jp.month_name(4, Format, Wide), Some("4月"));
+        assert_eq!(ja_jp.weekday_name(Weekday::Sunday, Format, Wide), "日曜日");
+        assert_eq!(ja_jp.day_period(DayPeriod::Am, Format, Wide), "午前");
+        assert_eq!(ja_jp.day_period(DayPeriod::Pm, StandAlone, Narrow), "午後");
+
+        // Genitive month names in format context, nominative stand-alone.
+        let ru = l("ru-RU");
+        assert_eq!(ru.month_name(1, Format, Wide), Some("января"));
+        assert_eq!(ru.month_name(1, StandAlone, Wide), Some("январь"));
+
+        // en_AU goes through en_001.
+        assert_eq!(
+            l("en-AU").day_period(DayPeriod::Am, Format, Abbreviated),
+            "am"
+        );
+    }
+
+    #[test]
+    fn root_is_the_fallback() {
+        let root = Locale::DEFAULT;
+        assert_eq!(root.month_name(1, Format, Wide), Some("M01"));
+        assert_eq!(root.month_name(1, StandAlone, Narrow), Some("1"));
+        assert_eq!(
+            root.weekday_name(Weekday::Sunday, StandAlone, Abbreviated),
+            "Sun"
+        );
+        assert_eq!(root.day_period(DayPeriod::Pm, StandAlone, Wide), "PM");
+    }
+}
