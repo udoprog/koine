@@ -73,4 +73,8 @@
 		<paperSize type="A4" territories="001"/>
 		<paperSize type="US-Letter" territories="BZ US"/>
 	</measurementData>
+	<parentLocales>
+		<parentLocale parent="root" localeRules="nonlikelyScript" locales="yue_Hant"/>
+		<parentLocale parent="en_001" locales="en_GB"/>
+	</parentLocales>
 </supplementalData>

@@ -11,6 +11,10 @@
 //!   (`territoryContainment`), and the week and hour cycle conventions of
 //!   each territory (`weekData`, `timeData`, `measurementData`).
 //! * `common/main/en.xml`: the English names of countries and regions.
+//! * `date-patterns.tsv`: the gregorian date and time patterns of each locale
+//!   in `common/main`, taken from the files of the release (see
+//!   [`DatePatterns`]). Like the listing below, it is a digest, not a file of
+//!   the release.
 //! * `main-locales.txt`: the names of the locales in `common/main`, one per
 //!   line. It is the release's file listing, not a file of the release:
 //!   the locale table needs the names alone, not the 1000-odd files.
@@ -40,6 +44,9 @@ pub const ENGLISH: &str = "common/main/en.xml";
 
 /// The listing of `common/main`, written by the download.
 pub const MAIN_LOCALES: &str = "main-locales.txt";
+
+/// The date and time patterns of each locale, written by the download.
+pub const DATE_PATTERNS: &str = "date-patterns.tsv";
 
 /// The vendored copy of the release's license (Unicode-3.0).
 pub const LICENSE: &str = "LICENSE";
@@ -112,6 +119,38 @@ pub fn extract(zip: &[u8]) -> Result<Vec<(String, String)>> {
     }
 
     files.push((MAIN_LOCALES.to_owned(), listing));
+
+    let mut patterns = format!(
+        "# The gregorian date and time patterns of each locale in common/main of CLDR {VERSION}:\n\
+         # the locale, then the full, long, medium and short date and time patterns.\n\
+         # An empty column is inherited. Written by `cargo run -p tools -- download-cldr`; do not edit by hand.\n"
+    );
+
+    for name in &names {
+        let Some(stem) = name
+            .strip_prefix(&main)
+            .and_then(|name| name.strip_suffix(".xml"))
+            .filter(|stem| !stem.contains('/'))
+        else {
+            continue;
+        };
+
+        let xml = read(&mut archive, name)?;
+        let found = date_patterns(&xml).with_context(|| anyhow!("Reading {name}"))?;
+
+        if found.iter().any(Option::is_some) {
+            patterns.push_str(stem);
+
+            for pattern in &found {
+                patterns.push('\t');
+                patterns.push_str(pattern.as_deref().unwrap_or_default());
+            }
+
+            patterns.push('\n');
+        }
+    }
+
+    files.push((DATE_PATTERNS.to_owned(), patterns));
     files.push((VERSION_FILE.to_owned(), format!("{VERSION}\n")));
     Ok(files)
 }
@@ -580,10 +619,123 @@ pub fn territory_names(xml: &str) -> Result<BTreeMap<String, String>> {
     Ok(out)
 }
 
+/// The eight date and time patterns of a locale: full, long, medium and short
+/// date, then the same for time. `None` is inherited.
+pub type DatePatterns = [Option<String>; 8];
+
+/// The patterns a locale file (`common/main/<locale>.xml`) gives for the
+/// gregorian calendar. The `alt` variants are left out.
+pub fn date_patterns(xml: &str) -> Result<DatePatterns> {
+    let mut out = DatePatterns::default();
+
+    for element in elements(xml)? {
+        if element.name != "pattern" || element.attr("alt").is_some() {
+            continue;
+        }
+
+        let in_gregorian = element
+            .ancestors
+            .iter()
+            .any(|(name, ty)| name == "calendar" && ty == "gregorian");
+
+        let [.., (group, _), (length, length_type), (format, _)] = element.ancestors.as_slice()
+        else {
+            continue;
+        };
+
+        let base = match (group.as_str(), length.as_str(), format.as_str()) {
+            ("dateFormats", "dateFormatLength", "dateFormat") => 0,
+            ("timeFormats", "timeFormatLength", "timeFormat") => 4,
+            _ => continue,
+        };
+
+        if !in_gregorian {
+            continue;
+        }
+
+        let offset = match length_type.as_str() {
+            "full" => 0,
+            "long" => 1,
+            "medium" => 2,
+            "short" => 3,
+            other => bail!("Unknown format length {other:?}"),
+        };
+
+        if element.text.contains(['\t', '\n']) {
+            bail!("The pattern {:?} has a tab or newline", element.text);
+        }
+
+        out[base + offset] = Some(element.text.clone());
+    }
+
+    Ok(out)
+}
+
+/// Parse `date-patterns.tsv` into the patterns of each locale it lists.
+pub fn date_pattern_rows(tsv: &str) -> Result<BTreeMap<String, DatePatterns>> {
+    let mut out = BTreeMap::new();
+
+    for line in tsv.lines() {
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+
+        let mut columns = line.split('\t');
+        let locale = columns.next().unwrap_or_default();
+        let mut patterns = DatePatterns::default();
+        let mut count = 0;
+
+        for (slot, column) in patterns.iter_mut().zip(&mut columns) {
+            *slot = (!column.is_empty()).then(|| column.to_owned());
+            count += 1;
+        }
+
+        if count != 8 || columns.next().is_some() {
+            bail!("{DATE_PATTERNS}: {locale:?} does not have eight patterns");
+        }
+
+        if out.insert(locale.to_owned(), patterns).is_some() {
+            bail!("{DATE_PATTERNS}: {locale:?} is listed twice");
+        }
+    }
+
+    if !out.contains_key("root") {
+        bail!("{DATE_PATTERNS} has no root locale");
+    }
+
+    Ok(out)
+}
+
+/// The `parentLocales` of `supplementalData.xml`: the parent of each locale
+/// that does not simply inherit from the locale with its last subtag removed.
+pub fn parent_locales(xml: &str) -> Result<BTreeMap<String, String>> {
+    let mut out = BTreeMap::new();
+
+    for element in elements(xml)? {
+        if element.name != "parentLocale" || element.parent != "parentLocales" {
+            continue;
+        }
+
+        let parent = element
+            .attr("parent")
+            .context("A parentLocale without parent")?;
+        let locales = element.attr("locales").unwrap_or_default();
+
+        for locale in locales.split_whitespace() {
+            out.insert(locale.to_owned(), parent.to_owned());
+        }
+    }
+
+    Ok(out)
+}
+
 /// A leaf-level view of one XML element: what the parsers here need.
 struct Element {
     name: String,
     parent: String,
+    /// The names and `type` attributes (empty if none) of the elements around
+    /// this one, outermost first.
+    ancestors: Vec<(String, String)>,
     attrs: Vec<(String, String)>,
     /// The text directly inside the element, entities resolved.
     text: String,
@@ -627,9 +779,20 @@ fn elements(xml: &str) -> Result<Vec<Element>> {
                     ));
                 }
 
+                let ancestors = stack
+                    .iter()
+                    .map(|e| {
+                        (
+                            e.name.clone(),
+                            e.attr("type").unwrap_or_default().to_owned(),
+                        )
+                    })
+                    .collect();
+
                 let element = Element {
                     name,
                     parent,
+                    ancestors,
                     attrs,
                     text: String::new(),
                 };
@@ -759,6 +922,71 @@ mod tests {
         assert_eq!(data.temperature["LR"], "metric");
         assert!(!data.temperature.contains_key("US"));
         assert_eq!(data.paper_size["CA"], "US-Letter");
+    }
+
+    #[test]
+    fn date_patterns_parse() {
+        let xml = r#"<ldml><dates><calendars>
+            <calendar type="buddhist"><dateFormats><dateFormatLength type="short">
+                <dateFormat><pattern>wrong</pattern></dateFormat>
+            </dateFormatLength></dateFormats></calendar>
+            <calendar type="gregorian">
+                <dateFormats>
+                    <dateFormatLength type="full"><dateFormat><pattern>EEEE, d. MMMM y</pattern></dateFormat></dateFormatLength>
+                    <dateFormatLength type="short"><dateFormat><pattern>dd.MM.yy</pattern></dateFormat></dateFormatLength>
+                </dateFormats>
+                <timeFormats>
+                    <timeFormatLength type="short"><timeFormat>
+                        <pattern>HH:mm</pattern>
+                        <pattern alt="ascii">HH:mm ascii</pattern>
+                    </timeFormat></timeFormatLength>
+                </timeFormats>
+                <dateTimeFormats>
+                    <dateTimeFormatLength type="short"><dateTimeFormat><pattern>{1} {0}</pattern></dateTimeFormat></dateTimeFormatLength>
+                </dateTimeFormats>
+            </calendar>
+        </calendars></dates></ldml>"#;
+
+        let found = date_patterns(xml).unwrap();
+        let found = found.iter().map(Option::as_deref).collect::<Vec<_>>();
+
+        assert_eq!(
+            found,
+            [
+                Some("EEEE, d. MMMM y"),
+                None,
+                None,
+                Some("dd.MM.yy"),
+                None,
+                None,
+                None,
+                Some("HH:mm"),
+            ]
+        );
+    }
+
+    #[test]
+    fn date_pattern_rows_parse() {
+        let tsv = "# comment\nroot\ta\tb\tc\td\te\tf\tg\th\nde\t\t\t\tdd.MM.yy\t\t\t\t\n";
+        let rows = date_pattern_rows(tsv).unwrap();
+        assert_eq!(rows["root"][7].as_deref(), Some("h"));
+        assert_eq!(rows["de"][3].as_deref(), Some("dd.MM.yy"));
+        assert_eq!(rows["de"][0], None);
+        assert!(date_pattern_rows("root\ta\n").is_err());
+        assert!(date_pattern_rows("de\t\t\t\t\t\t\t\t\n").is_err());
+    }
+
+    #[test]
+    fn parent_locales_parse() {
+        let xml = r#"<supplementalData><parentLocales>
+            <parentLocale parent="root" localeRules="nonlikelyScript" locales="zh_Hant"/>
+            <parentLocale parent="en_001" locales="en_AU en_GB"/>
+        </parentLocales></supplementalData>"#;
+
+        let parents = parent_locales(xml).unwrap();
+        assert_eq!(parents["en_AU"], "en_001");
+        assert_eq!(parents["zh_Hant"], "root");
+        assert!(!parents.contains_key("en_001"));
     }
 
     #[test]

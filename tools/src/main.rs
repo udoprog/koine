@@ -26,6 +26,7 @@ const LANGUAGE_GENERATED: &str = "src/language/generated.rs";
 const COUNTRY_GENERATED: &str = "src/country/generated.rs";
 const LOCALE_GENERATED: &str = "src/locale/generated.rs";
 const DEFAULTS_GENERATED: &str = "src/defaults/generated.rs";
+const DATES_GENERATED: &str = "src/dates/generated.rs";
 
 /// Download koine's vendored source data and regenerate its tables. With no
 /// subcommand it regenerates every table from the committed data files.
@@ -57,10 +58,12 @@ enum Command {
     Locale,
     /// Regenerate `src/defaults/generated.rs`.
     Defaults,
+    /// Regenerate `src/dates/generated.rs`.
+    Dates,
     /// Download the ISO 639-3 table into `data/language/iso-639-3.tab`.
     DownloadLanguages,
     /// Download the pinned Unicode CLDR release and vendor the files the
-    /// country and locale tables need into `data/cldr/`.
+    /// country, locale, defaults and dates tables need into `data/cldr/`.
     DownloadCldr,
     /// Download every data file. Regenerate afterwards and review the diff.
     Download,
@@ -84,11 +87,13 @@ fn main() -> Result<()> {
             generate_country(&mut out)?;
             generate_locale(&mut out)?;
             generate_defaults(&mut out)?;
+            generate_dates(&mut out)?;
         }
         Some(Command::Language) => generate_language(&mut out, cli.mapping_path.as_deref())?,
         Some(Command::Country) => generate_country(&mut out)?,
         Some(Command::Locale) => generate_locale(&mut out)?,
         Some(Command::Defaults) => generate_defaults(&mut out)?,
+        Some(Command::Dates) => generate_dates(&mut out)?,
         Some(Command::DownloadLanguages) => download_languages(&mut out)?,
         Some(Command::DownloadCldr) => download_cldr(&mut out)?,
         Some(Command::Download) => {
@@ -166,6 +171,22 @@ fn generate_defaults(out: &mut Output<'_>) -> Result<()> {
     )
 }
 
+fn generate_dates(out: &mut Output<'_>) -> Result<()> {
+    let languages = generate::language_codes(&out.read(LANGUAGES_TAB)?)?;
+    let countries = countries(out)?;
+
+    out.write(
+        DATES_GENERATED,
+        &generate::dates_module(
+            &out.read_cldr(cldr::DATE_PATTERNS)?,
+            &out.read_cldr(cldr::MAIN_LOCALES)?,
+            &out.read_cldr(cldr::SUPPLEMENTAL_DATA)?,
+            &languages,
+            &countries,
+        )?,
+    )
+}
+
 /// The ISO 3166-1 countries of the vendored CLDR data.
 fn countries(out: &Output<'_>) -> Result<Vec<cldr::Country>> {
     cldr::countries(
@@ -201,6 +222,8 @@ fn download_cldr(out: &mut Output<'_>) -> Result<()> {
         find(cldr::ENGLISH)?,
     )
     .context("The downloaded CLDR release")?;
+
+    cldr::date_pattern_rows(find(cldr::DATE_PATTERNS)?).context("The downloaded CLDR release")?;
 
     for (path, body) in &files {
         out.write(&format!("{CLDR_DIR}/{path}"), body)?;

@@ -1,0 +1,137 @@
+//! Date and time patterns of locales, from [Unicode CLDR]: the full, long,
+//! medium and short formats of each locale, as the pattern strings of
+//! [UTS #35] with their quotes intact (`M/d/yy`, `h:mm a`, `'kl'. HH.mm`).
+//!
+//! A locale without patterns of its own gets those of its language, and a
+//! locale CLDR lacks altogether (including [`Locale::DEFAULT`]) gets the
+//! ones of `root`, which are ISO 8601 style. See
+//! [Data sources](crate#data-sources).
+//!
+//! [Unicode CLDR]: https://cldr.unicode.org
+//! [UTS #35]: https://www.unicode.org/reports/tr35/tr35-dates.html#Date_Format_Patterns
+//!
+//! ```
+//! use koine::Locale;
+//! use koine::dates::FormatLength;
+//!
+//! let en_us: Locale = "en-US".parse()?;
+//! assert_eq!(en_us.date_pattern(FormatLength::Short), "M/d/yy");
+//!
+//! let de_de: Locale = "de-DE".parse()?;
+//! assert_eq!(de_de.date_pattern(FormatLength::Short), "dd.MM.yy");
+//! assert_eq!(de_de.time_pattern(FormatLength::Short), "HH:mm");
+//! # Ok::<_, koine::locale::ParseLocaleErr>(())
+//! ```
+
+use crate::Locale;
+
+#[rustfmt::skip]
+mod generated;
+
+/// How long a date or time format is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[non_exhaustive]
+pub enum FormatLength {
+    /// The most complete form, such as `EEEE, MMMM d, y`.
+    Full,
+    /// A long form, such as `MMMM d, y`.
+    Long,
+    /// A medium form, such as `MMM d, y`.
+    Medium,
+    /// The shortest form, such as `M/d/yy`.
+    Short,
+}
+
+fn set(locale: &Locale) -> &'static [u16; 8] {
+    let key = (locale.language().to_raw(), locale.country().to_raw());
+
+    let find = |country: [u8; 2]| {
+        let language = [key.0[0], key.0[1], key.0[2]];
+
+        generated::ENTRIES
+            .binary_search_by(|(l, c, _)| (l, c).cmp(&(&language, &country)))
+            .ok()
+            .map(|i| generated::ENTRIES[i].2)
+    };
+
+    let index = find([key.1[0], key.1[1]])
+        .or_else(|| find([0; 2]))
+        .unwrap_or(0);
+
+    &generated::SETS[usize::from(index)]
+}
+
+#[cfg_attr(koine_docsrs, doc(cfg(feature = "dates")))]
+impl Locale {
+    /// The date pattern of this locale at `length`.
+    ///
+    /// ```
+    /// use koine::Locale;
+    /// use koine::dates::FormatLength;
+    ///
+    /// let en_au: Locale = "en-AU".parse()?;
+    /// assert_eq!(en_au.date_pattern(FormatLength::Short), "d/M/yy");
+    /// # Ok::<_, koine::locale::ParseLocaleErr>(())
+    /// ```
+    pub fn date_pattern(&self, length: FormatLength) -> &'static str {
+        generated::PATTERNS[usize::from(set(self)[length as usize])]
+    }
+
+    /// The time pattern of this locale at `length`.
+    ///
+    /// ```
+    /// use koine::Locale;
+    /// use koine::dates::FormatLength;
+    ///
+    /// assert_eq!(Locale::EN_US.time_pattern(FormatLength::Short), "h:mm\u{202f}a");
+    /// ```
+    pub fn time_pattern(&self, length: FormatLength) -> &'static str {
+        generated::PATTERNS[usize::from(set(self)[4 + length as usize])]
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn l(code: &str) -> Locale {
+        code.parse().unwrap()
+    }
+
+    #[test]
+    fn known_values() {
+        use FormatLength::*;
+
+        assert_eq!(l("en-US").date_pattern(Short), "M/d/yy");
+        assert_eq!(l("en-US").date_pattern(Full), "EEEE, MMMM d, y");
+        assert_eq!(l("de-DE").date_pattern(Short), "dd.MM.yy");
+        assert_eq!(l("de-DE").date_pattern(Medium), "dd.MM.y");
+        assert_eq!(l("de-DE").time_pattern(Full), "HH:mm:ss zzzz");
+
+        // en_AU goes through en_001, which differs from en.
+        assert_eq!(l("en-AU").date_pattern(Short), "d/M/yy");
+        assert_eq!(l("en-AU").date_pattern(Long), "d MMMM y");
+
+        // es_MX has patterns of its own; es_419 is its parent.
+        assert_eq!(l("es-MX").date_pattern(Short), "dd/MM/yy");
+        assert_eq!(l("es-ES").date_pattern(Short), "d/M/yy");
+        assert_eq!(l("es-MX").date_pattern(Long), "d 'de' MMMM 'de' y");
+
+        // A language without a country, and a country CLDR has no locale for.
+        assert_eq!(l("de").date_pattern(Short), "dd.MM.yy");
+        assert_eq!(l("de-NO").date_pattern(Short), "dd.MM.yy");
+
+        // CLDR's zh_TW is zh_Hant_TW.
+        assert_eq!(l("zh-TW").date_pattern(Short), "y/M/d");
+        assert_eq!(l("zh").date_pattern(Short), "y/M/d");
+    }
+
+    #[test]
+    fn root_is_the_fallback() {
+        use FormatLength::*;
+
+        assert_eq!(Locale::DEFAULT.date_pattern(Short), "y-MM-dd");
+        assert_eq!(Locale::DEFAULT.time_pattern(Short), "HH:mm");
+        assert_eq!(Locale::DEFAULT.date_pattern(Full), "y MMMM d, EEEE");
+    }
+}

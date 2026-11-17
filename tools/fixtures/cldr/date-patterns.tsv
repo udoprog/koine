@@ -1,0 +1,8 @@
+# A cut-down fixture in the shape of the file `download-cldr` writes.
+root	y MMMM d, EEEE	y MMMM d	y MMM d	y-MM-dd	HH:mm:ss zzzz	HH:mm:ss z	HH:mm:ss	HH:mm
+de	EEEE, d. MMMM y	d. MMMM y	dd.MM.y	dd.MM.yy				
+en	EEEE, MMMM d, y	MMMM d, y	MMM d, y	M/d/yy	h:mm:ss a zzzz	h:mm:ss a z	h:mm:ss a	h:mm a
+en_001	EEEE, d MMMM y	d MMMM y	d MMM y	dd/MM/y				
+en_US								
+pa_Arab_GB				d/M/y				
+sv	EEEE d MMMM y	d MMMM y	d MMM y	y-MM-dd	'kl'. HH:mm:ss zzzz	HH:mm:ss z	HH:mm:ss	HH:mm

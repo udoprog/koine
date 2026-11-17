@@ -62,6 +62,7 @@ largest.
 | `country` | yes | Use [`Country`] and look up any ISO 3166-1 country: its alpha-2, alpha-3 and numeric codes, English name, and UN M49 region and sub-region. See [`country`]. |
 | `locale` | yes | Use [`Locale`], a language with an optional country such as `pt-BR`, and check whether a language and country form a known locale. Turns on `language` and `country`. See [`locale`]. |
 | `defaults` | no | Look up a country's or locale's regional conventions from CLDR: first day of the week, weekend, minimum days in the first week, preferred hour cycle, measurement system and paper size. Turns on `country`. See [`defaults`]. |
+| `dates` | no | Look up a locale's date and time patterns from CLDR (`M/d/yy`, `HH:mm`) at full, long, medium and short length, as strings. Turns on `locale`. See [`dates`]. |
 
 <br>
 
@@ -153,7 +154,7 @@ from keeps its own terms:
   of the codes; the identifiers are used as published, neither modified
   nor extended.
 * **Countries, locales and conventions** (`country`, `locale`,
-  `defaults`): [Unicode CLDR] release 48.2, from [unicode.org], under the
+  `defaults`, `dates`): [Unicode CLDR] release 48.2, from [unicode.org], under the
   [Unicode License v3]
   (`Unicode-3.0`), whose text ships with this crate as
   `data/cldr/LICENSE`. The countries are the regular CLDR regions with an
@@ -161,7 +162,9 @@ from keeps its own terms:
   their UN M49 regions from CLDR's territory containment. The locales are
   each language and country combined by a locale in CLDR's `common/main`.
   The regional conventions (`defaults`) are CLDR's `weekData`,
-  `timeData` and `measurementData`.
+  `timeData` and `measurementData`. The date and time patterns (`dates`)
+  are the gregorian `dateFormats` and `timeFormats` of each locale in
+  `common/main`, resolved through `parentLocales` and `root`.
 * **Language flags** ([`language::Entry::flag`]):
   `data/language/to-3166.csv`, a mapping from each language to the
   country whose flag can stand for it. It is written and maintained by
@@ -192,6 +195,7 @@ CLDR release is pinned in `tools/src/cldr.rs`. The hand-maintained
 [`Country`]: https://docs.rs/koine/latest/koine/country/struct.Country.html
 [`country`]: https://docs.rs/koine/latest/koine/country/index.html
 [`defaults`]: https://docs.rs/koine/latest/koine/defaults/index.html
+[`dates`]: https://docs.rs/koine/latest/koine/dates/index.html
 [`Language`]: https://docs.rs/koine/latest/koine/language/struct.Language.html
 [`language`]: https://docs.rs/koine/latest/koine/language/index.html
 [`language::Entry::flag`]: https://docs.rs/koine/latest/koine/language/struct.Entry.html#structfield.flag

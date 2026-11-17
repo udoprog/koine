@@ -823,6 +823,232 @@ where
     }))
 }
 
+/// Generate `src/dates/generated.rs`: the deduplicated date and time
+/// patterns of CLDR's locales, each locale's eight resolved through
+/// `parentLocales` and `root` here, so a lookup walks nothing.
+///
+/// `PATTERNS` holds each distinct pattern once, `SETS` each distinct set of
+/// eight (full, long, medium and short date, then time) as indexes into it,
+/// with set 0 being `root`'s, and `ENTRIES` maps a language and country (the
+/// country `\0\0` for the language alone) to a set, sorted for a binary
+/// search. A locale is listed only where its set differs from what a lookup
+/// falls back to: its language's, else `root`'s.
+///
+/// Script subtags are dropped as in the locale table: a language and country
+/// uses the locale of that name, else the one script-bearing locale of it
+/// (`zh_TW` is `zh_Hant_TW`), else its language's. Locales with a variant,
+/// and territories that are not ISO 3166-1 countries, are skipped.
+pub fn dates_module(
+    patterns_tsv: &str,
+    listing: &str,
+    supplemental_xml: &str,
+    languages: &LanguageCodes,
+    countries: &[Country],
+) -> Result<String> {
+    let countries = countries
+        .iter()
+        .map(|c| c.alpha2.as_str())
+        .collect::<BTreeSet<_>>();
+
+    let rows = cldr::date_pattern_rows(patterns_tsv)?;
+    let parents = cldr::parent_locales(supplemental_xml)?;
+
+    let resolve = |id: &str| -> Result<[&str; 8]> {
+        let mut out = [None::<&str>; 8];
+        let mut current = id;
+
+        loop {
+            if let Some(row) = rows.get(current) {
+                for (slot, pattern) in out.iter_mut().zip(row) {
+                    if slot.is_none() {
+                        *slot = pattern.as_deref();
+                    }
+                }
+            }
+
+            if current == "root" {
+                break;
+            }
+
+            current = match parents.get(current) {
+                Some(parent) => parent,
+                None => current.rsplit_once('_').map_or("root", |(rest, _)| rest),
+            };
+        }
+
+        let mut resolved = [""; 8];
+
+        for (i, slot) in out.into_iter().enumerate() {
+            resolved[i] =
+                slot.with_context(|| anyhow!("No pattern {i} for {id} or its parents"))?;
+        }
+
+        Ok(resolved)
+    };
+
+    // Plain `ll` and `ll_TT` locales, and the script-bearing `ll_Ssss_TT`
+    // ones standing in for a `ll_TT` that is not there.
+    let mut plain = BTreeMap::<(String, Option<String>), String>::new();
+    let mut scripted = BTreeMap::<(String, String), Vec<String>>::new();
+
+    for line in listing.lines() {
+        let id = line.trim();
+
+        if id.is_empty() || id.starts_with('#') || id == "root" {
+            continue;
+        }
+
+        let mut parts = id.split('_');
+        let Some(language) = parts.next().and_then(|code| languages.resolve(code)) else {
+            continue;
+        };
+
+        let mut rest = parts.collect::<Vec<_>>();
+        let script = rest.first().is_some_and(|part| part.len() == 4);
+
+        if script {
+            rest.remove(0);
+        }
+
+        let territory = match rest.as_slice() {
+            [] => None,
+            [territory] if countries.contains(territory) => Some((*territory).to_owned()),
+            _ => continue,
+        };
+
+        match (script, territory) {
+            (false, territory) => {
+                if plain
+                    .insert((language.to_owned(), territory), id.to_owned())
+                    .is_some()
+                {
+                    bail!("{id} names the same locale as another");
+                }
+            }
+            (true, Some(territory)) => {
+                scripted
+                    .entry((language.to_owned(), territory))
+                    .or_default()
+                    .push(id.to_owned());
+            }
+            (true, None) => {}
+        }
+    }
+
+    for ((language, territory), ids) in scripted {
+        if let [id] = ids.as_slice() {
+            plain
+                .entry((language, Some(territory)))
+                .or_insert_with(|| id.clone());
+        }
+    }
+
+    let mut patterns = BTreeMap::<String, u16>::new();
+    let mut sets = Vec::<[u16; 8]>::new();
+    let mut set_index = BTreeMap::<[u16; 8], u16>::new();
+
+    let mut intern = |resolved: [&str; 8]| -> Result<u16> {
+        let mut set = [0; 8];
+
+        for (slot, pattern) in set.iter_mut().zip(resolved) {
+            let next = u16::try_from(patterns.len())?;
+            *slot = *patterns.entry(pattern.to_owned()).or_insert(next);
+        }
+
+        let next = u16::try_from(sets.len())?;
+
+        Ok(*set_index.entry(set).or_insert_with(|| {
+            sets.push(set);
+            next
+        }))
+    };
+
+    let root = intern(resolve("root")?)?;
+    let mut by_language = BTreeMap::<&str, u16>::new();
+    let mut entries = Vec::<(&str, &str, u16)>::new();
+
+    for ((language, territory), id) in &plain {
+        if territory.is_none() {
+            let set = intern(resolve(id)?)?;
+            by_language.insert(language, set);
+
+            if set != root {
+                entries.push((language, "", set));
+            }
+        }
+    }
+
+    for ((language, territory), id) in &plain {
+        if let Some(territory) = territory {
+            let set = intern(resolve(id)?)?;
+            let fallback = by_language.get(language.as_str()).copied().unwrap_or(root);
+
+            if set != fallback {
+                entries.push((language, territory, set));
+            }
+        }
+    }
+
+    entries.sort();
+
+    let mut ordered = patterns.iter().collect::<Vec<_>>();
+    ordered.sort_by_key(|(_, index)| **index);
+
+    let mut o = String::new();
+    write_header(
+        &mut o,
+        &[
+            &format!(
+                "data/cldr/{} and the parentLocales of data/cldr/{}, from Unicode CLDR {} ({})",
+                cldr::DATE_PATTERNS,
+                cldr::SUPPLEMENTAL_DATA,
+                cldr::VERSION,
+                cldr::url()
+            ),
+            "filtered to the languages in data/language/iso-639-3.tab and the ISO 3166-1 countries",
+        ],
+    )?;
+
+    writeln!(
+        o,
+        "pub(super) static PATTERNS: [&str; {}] = [",
+        ordered.len()
+    )?;
+
+    for (pattern, _) in &ordered {
+        writeln!(o, "    {pattern:?},")?;
+    }
+
+    writeln!(o, "];")?;
+    writeln!(o)?;
+    writeln!(o, "pub(super) static SETS: [[u16; 8]; {}] = [", sets.len())?;
+
+    for set in &sets {
+        writeln!(o, "    {set:?},")?;
+    }
+
+    writeln!(o, "];")?;
+    writeln!(o)?;
+    writeln!(
+        o,
+        "pub(super) static ENTRIES: [([u8; 3], [u8; 2], u16); {}] = [",
+        entries.len()
+    )?;
+
+    for (language, territory, set) in &entries {
+        let territory = if territory.is_empty() {
+            "[0; 2]".to_owned()
+        } else {
+            format!("*b{territory:?}")
+        };
+
+        writeln!(o, "    (*b{language:?}, {territory}, {set}),")?;
+    }
+
+    writeln!(o, "];")?;
+    Ok(o)
+}
+
 fn write_header(out: &mut String, sources: &[&str]) -> Result<()> {
     writeln!(
         out,
@@ -1037,11 +1263,50 @@ mod tests {
             ("fra", "FR"),
             ("hau", "NG"),
             ("jpn", "JP"),
+            ("pan", "GB"),
             ("srp", "BA"),
             ("swe", "SE"),
         ]
         .map(|(l, c)| format!("Entry {{ language: {l:?}, country: {c:?} }},"));
 
         assert_eq!(entries, expected);
+    }
+
+    #[test]
+    fn dates_from_cldr() {
+        let module = super::dates_module(
+            &fixture(crate::cldr::DATE_PATTERNS),
+            &fixture("main-locales.txt"),
+            &fixture(crate::cldr::SUPPLEMENTAL_DATA),
+            &languages(),
+            &fixture_countries(),
+        )
+        .unwrap();
+
+        let entries = module
+            .lines()
+            .filter(|line| line.starts_with("    (*b"))
+            .map(str::trim)
+            .collect::<Vec<_>>();
+
+        // Sets are numbered in order of first use, root being 0. en_US is en
+        // and de_DE is de, so neither is listed; sr_*_BA are ambiguous and
+        // fall back to root; en_GB inherits en_001's through parentLocales
+        // and sv_SE (there is no sv in the listing) sv's.
+        assert_eq!(
+            entries,
+            [
+                "(*b\"deu\", [0; 2], 1),",
+                "(*b\"eng\", [0; 2], 2),",
+                "(*b\"eng\", *b\"GB\", 3),",
+                "(*b\"pan\", *b\"GB\", 4),",
+                "(*b\"swe\", *b\"SE\", 5),",
+            ]
+        );
+
+        assert!(module.contains("PATTERNS: [&str; "));
+        assert!(module.contains("\"dd.MM.yy\","));
+        assert!(module.contains("\"'kl'. HH:mm:ss zzzz\","));
+        assert_eq!(module.matches("\"HH:mm\",").count(), 1, "deduplicated");
     }
 }
