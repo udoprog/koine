@@ -58,9 +58,9 @@ largest.
 
 | Feature | Default | What it lets you do |
 |---|---|---|
-| `language` | yes | Use [`Language`] and look up any ISO 639-3 language: its ISO 639-1 and 639-2 codes, English name, scope and type, and a country whose flag can stand for it. See [`language`]. |
-| `country` | yes | Use [`Country`] and look up any ISO 3166-1 country: its alpha-2, alpha-3 and numeric codes, English name, and UN M49 region and sub-region. See [`country`]. |
-| `locale` | yes | Use [`Locale`], a language with an optional country such as `pt-BR`, and check whether a language and country form a known locale. Turns on `language` and `country`. See [`locale`]. |
+| `language` | yes | Use [`Language`] and look up any ISO 639-3 language: its ISO 639-1 and 639-2 codes, English name, scope and type, and a country whose flag can stand for it. See the [`language` module][crate::language]. |
+| `country` | yes | Use [`Country`] and look up any ISO 3166-1 country: its alpha-2, alpha-3 and numeric codes, English name, and UN M49 region and sub-region. See the [`country` module][crate::country]. |
+| `locale` | yes | Use [`Locale`], a language with an optional country such as `pt-BR`, and check whether a language and country form a known locale. Turns on `language` and `country`. See the [`locale` module][crate::locale]. |
 | `defaults` | no | Look up a country's or locale's regional conventions from CLDR: first day of the week, weekend, minimum days in the first week, preferred hour cycle, measurement system and paper size. Turns on `country`. See [`defaults`]. |
 | `dates` | no | Look up a locale's date and time patterns from CLDR (`M/d/yy`, `HH:mm`) at full, long, medium and short length, as strings, and its month, weekday and AM/PM names. Turns on `locale`. See [`dates`]. |
 
@@ -196,13 +196,13 @@ CLDR release is pinned in `tools/src/cldr.rs`. The hand-maintained
 `to-3166.csv` is never written by the tools.
 
 [`Country`]: https://docs.rs/koine/latest/koine/country/struct.Country.html
-[`country`]: https://docs.rs/koine/latest/koine/country/index.html
-[`defaults`]: https://docs.rs/koine/0.3.2/koine/defaults/index.html
-[`dates`]: https://docs.rs/koine/0.3.2/koine/dates/index.html
+[`defaults`]: https://docs.rs/koine/latest/koine/defaults/index.html
+[`dates`]: https://docs.rs/koine/latest/koine/dates/index.html
 [`dates::Pattern`]: https://docs.rs/koine/latest/koine/dates/struct.Pattern.html
 [`Language`]: https://docs.rs/koine/latest/koine/language/struct.Language.html
-[`language`]: https://docs.rs/koine/latest/koine/language/index.html
-[`language::Entry::flag`]: https://docs.rs/koine/0.3.2/koine/language/struct.Entry.html#structfield.flag
-[`Locale`]: https://docs.rs/koine/0.3.2/koine/locale/struct.Locale.html
-[`locale`]: https://docs.rs/koine/latest/koine/locale/index.html
-[`Locale::to_u64`]: https://docs.rs/koine/0.3.2/koine/locale/struct.Locale.html#method.to_u64
+[`language::Entry::flag`]: https://docs.rs/koine/latest/koine/language/struct.Entry.html#structfield.flag
+[`Locale`]: https://docs.rs/koine/latest/koine/locale/struct.Locale.html
+[`Locale::to_u64`]: https://docs.rs/koine/latest/koine/locale/struct.Locale.html#method.to_u64
+[crate::country]: https://docs.rs/koine/latest/koine/country/index.html
+[crate::language]: https://docs.rs/koine/latest/koine/language/index.html
+[crate::locale]: https://docs.rs/koine/latest/koine/locale/index.html
