@@ -197,12 +197,12 @@ CLDR release is pinned in `tools/src/cldr.rs`. The hand-maintained
 
 [`Country`]: https://docs.rs/koine/latest/koine/country/struct.Country.html
 [`country`]: https://docs.rs/koine/latest/koine/country/index.html
-[`defaults`]: https://docs.rs/koine/latest/koine/defaults/index.html
-[`dates`]: https://docs.rs/koine/latest/koine/dates/index.html
+[`defaults`]: https://docs.rs/koine/0.3.2/koine/defaults/index.html
+[`dates`]: https://docs.rs/koine/0.3.2/koine/dates/index.html
 [`dates::Pattern`]: https://docs.rs/koine/latest/koine/dates/struct.Pattern.html
 [`Language`]: https://docs.rs/koine/latest/koine/language/struct.Language.html
 [`language`]: https://docs.rs/koine/latest/koine/language/index.html
-[`language::Entry::flag`]: https://docs.rs/koine/latest/koine/language/struct.Entry.html#structfield.flag
-[`Locale`]: https://docs.rs/koine/latest/koine/locale/struct.Locale.html
+[`language::Entry::flag`]: https://docs.rs/koine/0.3.2/koine/language/struct.Entry.html#structfield.flag
+[`Locale`]: https://docs.rs/koine/0.3.2/koine/locale/struct.Locale.html
 [`locale`]: https://docs.rs/koine/latest/koine/locale/index.html
-[`Locale::to_u64`]: https://docs.rs/koine/latest/koine/locale/struct.Locale.html#method.to_u64
+[`Locale::to_u64`]: https://docs.rs/koine/0.3.2/koine/locale/struct.Locale.html#method.to_u64
