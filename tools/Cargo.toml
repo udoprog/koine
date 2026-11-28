@@ -1,8 +1,8 @@
 [package]
 name = "tools"
 edition = "2024"
-publish = false
 description = "Downloads koine's vendored source data and regenerates its tables."
+publish = false
 
 [dependencies]
 anyhow = "1.0.102"
