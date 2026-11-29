@@ -1220,11 +1220,11 @@ fn cldr_parent<'a>(parents: &'a BTreeMap<String, String>, id: &'a str) -> &'a st
 /// The language and country entries of a table of sets, `set` giving the set
 /// of a CLDR locale: each locale whose set differs from its language's, else
 /// `root`'s, sorted.
-fn locale_entries<'a>(
-    plain: &'a BTreeMap<(String, Option<String>), String>,
+fn locale_entries(
+    plain: &BTreeMap<(String, Option<String>), String>,
     root: u16,
     mut set: impl FnMut(&str) -> Result<u16>,
-) -> Result<Vec<(&'a str, &'a str, u16)>> {
+) -> Result<Vec<(&str, &str, u16)>> {
     let mut by_language = BTreeMap::<&str, u16>::new();
     let mut entries = Vec::new();
 
