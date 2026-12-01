@@ -12,6 +12,10 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  RUSTFLAGS: -D warnings
+  RUSTDOCFLAGS: -D warnings
+
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -53,17 +57,17 @@ jobs:
     - uses: dtolnay/rust-toolchain@stable
       with:
         components: clippy
-    - run: cargo clippy -p koine --all-targets --no-default-features -- -D warnings
-    - run: cargo clippy -p koine --all-targets --no-default-features --features language -- -D warnings
-    - run: cargo clippy -p koine --all-targets --no-default-features --features country -- -D warnings
-    - run: cargo clippy -p koine --all-targets --no-default-features --features locale -- -D warnings
-    - run: cargo clippy -p koine --all-targets --no-default-features --features alloc,locale -- -D warnings
-    - run: cargo clippy -p koine --all-targets --no-default-features --features language,serde -- -D warnings
-    - run: cargo clippy -p koine --all-targets --no-default-features --features language,musli02 -- -D warnings
-    - run: cargo clippy -p koine --all-targets --no-default-features --features language,sqll015 -- -D warnings
-    - run: cargo clippy -p koine --all-targets --no-default-features --features language,yew023 -- -D warnings
-    - run: cargo clippy -p koine --no-default-features --features locale,serde,musli02,sqll015 -- -D warnings
-    - run: cargo clippy --workspace --all-targets --all-features -- -D warnings
+    - run: cargo clippy -p koine --all-targets --no-default-features
+    - run: cargo clippy -p koine --all-targets --no-default-features --features language
+    - run: cargo clippy -p koine --all-targets --no-default-features --features country
+    - run: cargo clippy -p koine --all-targets --no-default-features --features locale
+    - run: 'cargo clippy -p koine --all-targets --no-default-features --features alloc,locale'
+    - run: 'cargo clippy -p koine --all-targets --no-default-features --features language,serde'
+    - run: 'cargo clippy -p koine --all-targets --no-default-features --features language,musli02'
+    - run: 'cargo clippy -p koine --all-targets --no-default-features --features language,sqll015'
+    - run: 'cargo clippy -p koine --all-targets --no-default-features --features language,yew023'
+    - run: 'cargo clippy -p koine --no-default-features --features locale,serde,musli02,sqll015'
+    - run: cargo clippy --workspace --all-targets --all-features
 
   wasm:
     runs-on: ubuntu-latest
