@@ -6,11 +6,15 @@
 
 use std::fs::{self, File};
 use std::path::{Path, PathBuf};
+use std::process::ExitCode;
 
-use anyhow::{Context, Result, anyhow, bail};
+use because::Context;
 use clap::{Parser, Subcommand};
 
+use self::error::{Message, Result};
+
 mod cldr;
+mod error;
 mod generate;
 
 // Vendored source data, downloaded by the `download*` commands.
@@ -70,7 +74,17 @@ enum Command {
     Download,
 }
 
-fn main() -> Result<()> {
+fn main() -> ExitCode {
+    match run() {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(error) => {
+            eprintln!("Error: {error:#}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+fn run() -> Result<()> {
     let cli = Cli::parse();
     let root = workspace_root();
     let cldr_dir = cli.cldr_dir.clone().unwrap_or_else(|| root.join(CLDR_DIR));
@@ -104,10 +118,7 @@ fn main() -> Result<()> {
     }
 
     if !out.stale.is_empty() {
-        bail!(
-            "Out of date: {}. Run `cargo run -p tools` and review the diff.",
-            out.stale.join(", ")
-        );
+        return Err(Message::OutOfDate(out.stale.join(", ")).into());
     }
 
     Ok(())
@@ -132,14 +143,16 @@ fn generate_language(out: &mut Output<'_>, mapping_path: Option<&Path>) -> Resul
 
     if let Some(path) = mapping_path {
         let mut o = csv::Writer::from_writer(
-            File::create(path).with_context(|| anyhow!("Creating {}", path.display()))?,
+            File::create(path).with_context(|| Message::Creating(path.to_path_buf()))?,
         );
 
         for m in mapping {
-            o.serialize(m)?;
+            o.serialize(m)
+                .with_context(|| Message::Writing(path.to_path_buf()))?;
         }
 
-        o.flush()?;
+        o.flush()
+            .with_context(|| Message::Writing(path.to_path_buf()))?;
     }
 
     Ok(())
@@ -210,8 +223,8 @@ fn countries(out: &Output<'_>) -> Result<Vec<cldr::Country>> {
 
 fn download_languages(out: &mut Output<'_>) -> Result<()> {
     let body = download(generate::LANGUAGES_URL, "the ISO 639-3 table")?;
-    let body = String::from_utf8(body).context("The downloaded ISO 639-3 table is not UTF-8")?;
-    generate::validate_languages(&body).context("The downloaded ISO 639-3 table")?;
+    let body = String::from_utf8(body).context(Message::DownloadedLanguagesNotUtf8)?;
+    generate::validate_languages(&body).context(Message::DownloadedLanguages)?;
     out.write(LANGUAGES_TAB, &body)
 }
 
@@ -225,7 +238,7 @@ fn download_cldr(out: &mut Output<'_>) -> Result<()> {
             .iter()
             .find(|(path, _)| path == name)
             .map(|(_, body)| body.as_str())
-            .with_context(|| anyhow!("Nothing extracted for {name}"))
+            .with_context(|| Message::NothingExtracted(name.to_owned()))
     };
 
     cldr::countries(
@@ -233,10 +246,10 @@ fn download_cldr(out: &mut Output<'_>) -> Result<()> {
         find(cldr::SUPPLEMENTAL_DATA)?,
         find(cldr::ENGLISH)?,
     )
-    .context("The downloaded CLDR release")?;
+    .context(Message::DownloadedCldr)?;
 
-    cldr::date_pattern_rows(find(cldr::DATE_PATTERNS)?).context("The downloaded CLDR release")?;
-    cldr::date_name_rows(find(cldr::DATE_NAMES)?).context("The downloaded CLDR release")?;
+    cldr::date_pattern_rows(find(cldr::DATE_PATTERNS)?).context(Message::DownloadedCldr)?;
+    cldr::date_name_rows(find(cldr::DATE_NAMES)?).context(Message::DownloadedCldr)?;
 
     for (path, body) in &files {
         out.write(&format!("{CLDR_DIR}/{path}"), body)?;
@@ -250,9 +263,9 @@ fn download(url: &str, what: &str) -> Result<Vec<u8>> {
 
     let body = reqwest::blocking::get(url)
         .and_then(|response| response.error_for_status())
-        .with_context(|| anyhow!("Downloading {what}"))?
+        .with_context(|| Message::Downloading(what.to_owned()))?
         .bytes()
-        .with_context(|| anyhow!("Reading {what}"))?;
+        .with_context(|| Message::ReadingNamed(what.to_owned()))?;
 
     Ok(body.to_vec())
 }
@@ -270,15 +283,14 @@ impl Output<'_> {
     /// Read a vendored CLDR file, checking first that the vendored release is
     /// the pinned one.
     fn read_cldr(&self, relative: &str) -> Result<String> {
-        let version = read(&self.cldr_dir.join(cldr::VERSION_FILE))
-            .context("No CLDR data is vendored; run `cargo run -p tools -- download-cldr`")?;
+        let version = read(&self.cldr_dir.join(cldr::VERSION_FILE)).context(Message::NoCldrData)?;
 
         if version.trim() != cldr::VERSION {
-            bail!(
-                "The vendored CLDR data is version {}, but the tools pin {}; run `cargo run -p tools -- download-cldr`",
-                version.trim(),
-                cldr::VERSION
-            );
+            return Err(Message::CldrVersion {
+                found: version.trim().to_owned(),
+                pinned: cldr::VERSION,
+            }
+            .into());
         }
 
         read(&self.cldr_dir.join(relative))
@@ -293,7 +305,7 @@ impl Output<'_> {
     fn write(&mut self, relative: &str, body: &str) -> Result<()> {
         // The hand-maintained mapping has no upstream to restore it from.
         if relative == LANGUAGES_TO_3166 {
-            bail!("{relative} is maintained by hand and is never written by the tools");
+            return Err(Message::ReadOnly(relative.to_owned()).into());
         }
 
         let path = self.root.join(relative);
@@ -308,15 +320,15 @@ impl Output<'_> {
         }
 
         if let Some(parent) = path.parent() {
-            fs::create_dir_all(parent)?;
+            fs::create_dir_all(parent).with_context(|| Message::Creating(parent.to_path_buf()))?;
         }
 
-        fs::write(&path, body).with_context(|| anyhow!("Writing {}", path.display()))?;
+        fs::write(&path, body).with_context(|| Message::Writing(path.clone()))?;
         println!("Wrote {relative}");
         Ok(())
     }
 }
 
 fn read(path: &Path) -> Result<String> {
-    fs::read_to_string(path).with_context(|| anyhow!("Reading {}", path.display()))
+    fs::read_to_string(path).with_context(|| Message::Reading(path.to_path_buf()))
 }

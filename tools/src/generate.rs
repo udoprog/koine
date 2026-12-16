@@ -6,10 +6,11 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 
-use anyhow::{Context, Result, anyhow, bail};
+use because::Context;
 use serde::{Deserialize, Serialize};
 
 use crate::cldr::{self, Country};
+use crate::error::{Message, Result};
 
 /// Where `data/language/iso-639-3.tab` is downloaded from (SIL International,
 /// the ISO 639-3 registration authority).
@@ -53,7 +54,7 @@ impl Scope {
             "I" => Ok(Self::Individual),
             "M" => Ok(Self::Macrolanguage),
             "S" => Ok(Self::Special),
-            _ => bail!("Unknown scope code: {value}"),
+            _ => Err(Message::UnknownScope(value.to_owned()).into()),
         }
     }
 
@@ -83,7 +84,7 @@ impl Type {
             "H" => Ok(Self::Historical),
             "C" => Ok(Self::Constructed),
             "S" => Ok(Self::Special),
-            _ => bail!("Unknown language type code: {value}"),
+            _ => Err(Message::UnknownLanguageType(value.to_owned()).into()),
         }
     }
 
@@ -185,7 +186,7 @@ fn flag_map(
     let mut reader = csv::Reader::from_reader(csv.as_bytes());
 
     for (index, row) in reader.deserialize::<FlagRow>().enumerate() {
-        let row = row.with_context(|| anyhow!("Reading mapping entry #{index}"))?;
+        let row = row.context(Message::ReadingMapping(index))?;
         let country = row.iso_3166_1.trim().to_ascii_uppercase();
 
         if country.is_empty() {
@@ -193,10 +194,11 @@ fn flag_map(
         }
 
         if !valid_countries.contains(&country) {
-            bail!(
-                "to-3166.csv maps {} to {country:?}, which is not an ISO 3166-1 country in the vendored CLDR data",
-                row.iso_639_3
-            );
+            return Err(Message::UnknownCountry {
+                language: row.iso_639_3,
+                country,
+            }
+            .into());
         }
 
         if let Some(part1) = &row.iso_639_1 {
@@ -445,7 +447,7 @@ pub fn locale_module(
     }
 
     if entries.is_empty() {
-        bail!("No valid locale combinations found");
+        return Err(Message::NoCombinations.into());
     }
 
     let mut out = String::new();
@@ -540,7 +542,11 @@ pub fn defaults_module(
         };
 
         if duplicate {
-            bail!("timeData lists {} twice", entry.key);
+            return Err(Message::ListedTwice {
+                name: "timeData".to_owned(),
+                territory: entry.key.clone(),
+            }
+            .into());
         }
     }
 
@@ -621,7 +627,7 @@ pub fn defaults_module(
             let paper = match v.as_str() {
                 "A4" => "PaperSize::A4",
                 "US-Letter" => "PaperSize::UsLetter",
-                _ => bail!("Unknown paperSize {v:?}"),
+                _ => return Err(Message::UnknownPaperSize(v.clone()).into()),
             };
 
             Ok((k.clone(), paper.to_owned()))
@@ -681,7 +687,7 @@ fn by_country(
 ) -> Result<String> {
     let world = values
         .get("001")
-        .with_context(|| anyhow!("CLDR gives no world (001) value for {name}"))?;
+        .with_context(|| Message::NoWorldValue(name.to_owned()))?;
 
     let mut groups = BTreeMap::<&str, Vec<&str>>::new();
 
@@ -721,7 +727,7 @@ fn measurement_system(system: &str) -> Result<&'static str> {
         "metric" => "MeasurementSystem::Metric",
         "US" => "MeasurementSystem::Us",
         "UK" => "MeasurementSystem::Uk",
-        _ => bail!("Unknown measurementSystem {system:?}"),
+        _ => return Err(Message::UnknownMeasurementSystem(system.to_owned()).into()),
     })
 }
 
@@ -734,7 +740,7 @@ fn weekday(day: &str) -> Result<&'static str> {
         "fri" => "Weekday::Friday",
         "sat" => "Weekday::Saturday",
         "sun" => "Weekday::Sunday",
-        _ => bail!("Unknown weekData day {day:?}"),
+        _ => return Err(Message::UnknownDay(day.to_owned()).into()),
     })
 }
 
@@ -746,7 +752,7 @@ fn hour_cycle(symbol: &str) -> Result<String> {
         "h" | "hb" | "hB" => "H12",
         "K" => "H11",
         "k" => "H24",
-        _ => bail!("Unknown timeData hour symbol {symbol:?}"),
+        _ => return Err(Message::UnknownHourSymbol(symbol.to_owned()).into()),
     };
 
     Ok(format!("HourCycle::{cycle}"))
@@ -760,7 +766,7 @@ pub fn validate_languages(tab: &str) -> Result<()> {
 
 fn parse_rows(input: &str) -> Result<Vec<LanguageRow>> {
     if input.trim().is_empty() {
-        bail!("Dataset is empty");
+        return Err(Message::EmptyDataset.into());
     }
 
     let mut reader = csv::ReaderBuilder::new()
@@ -771,7 +777,7 @@ fn parse_rows(input: &str) -> Result<Vec<LanguageRow>> {
 
     for (index, row) in reader.deserialize::<RawLanguageRow>().enumerate() {
         let line_no = index + 2;
-        let row = row.with_context(|| anyhow!("Parsing row at line {line_no}"))?;
+        let row = row.context(Message::ParsingRow(line_no))?;
 
         let id = row.id.trim();
         let scope = row.scope.trim();
@@ -779,17 +785,19 @@ fn parse_rows(input: &str) -> Result<Vec<LanguageRow>> {
         let name = row.name.trim();
 
         if id.len() != 3 || !id.bytes().all(|b| b.is_ascii_lowercase()) {
-            bail!("Invalid language id at line {line_no}: {id:?}");
+            return Err(Message::InvalidLanguageId {
+                line: line_no,
+                id: id.to_owned(),
+            }
+            .into());
         }
 
         if name.is_empty() {
-            bail!("Empty ref name at line {line_no}");
+            return Err(Message::EmptyRefName(line_no).into());
         }
 
-        let scope =
-            Scope::parse(scope).with_context(|| anyhow!("Invalid scope at line {line_no}"))?;
-        let ty =
-            Type::parse(ty).with_context(|| anyhow!("Invalid language type at line {line_no}"))?;
+        let scope = Scope::parse(scope).context(Message::InvalidScope(line_no))?;
+        let ty = Type::parse(ty).context(Message::InvalidLanguageType(line_no))?;
 
         rows.push(LanguageRow {
             id: id.to_owned(),
@@ -804,7 +812,7 @@ fn parse_rows(input: &str) -> Result<Vec<LanguageRow>> {
     }
 
     if rows.is_empty() {
-        bail!("Dataset has no data rows");
+        return Err(Message::NoDataRows.into());
     }
 
     rows.sort_by(|a, b| a.id.cmp(&b.id));
@@ -871,8 +879,10 @@ pub fn dates_module(
         let mut resolved = [""; 8];
 
         for (i, slot) in out.into_iter().enumerate() {
-            resolved[i] =
-                slot.with_context(|| anyhow!("No pattern {i} for {id} or its parents"))?;
+            resolved[i] = slot.with_context(|| Message::NoPattern {
+                position: i,
+                id: id.to_owned(),
+            })?;
         }
 
         Ok(resolved)
@@ -888,11 +898,11 @@ pub fn dates_module(
         let mut set = [0; 8];
 
         for (slot, pattern) in set.iter_mut().zip(resolved) {
-            let next = u16::try_from(patterns.len())?;
+            let next = u16::try_from(patterns.len()).context(Message::Numbering)?;
             *slot = *patterns.entry(pattern.to_owned()).or_insert(next);
         }
 
-        let next = u16::try_from(sets.len())?;
+        let next = u16::try_from(sets.len()).context(Message::Numbering)?;
 
         Ok(*set_index.entry(set).or_insert_with(|| {
             sets.push(set);
@@ -992,7 +1002,11 @@ pub fn date_names_module(
                 aliases += 1;
 
                 if aliases > GROUPS {
-                    bail!("The aliases of {group:?} in {id} or its parents loop");
+                    return Err(Message::AliasLoop {
+                        group,
+                        id: id.to_owned(),
+                    }
+                    .into());
                 }
 
                 group = (group.0, context, width);
@@ -1001,7 +1015,12 @@ pub fn date_names_module(
             }
 
             if current == "root" {
-                bail!("No name {position} of {group:?} for {id} or its parents");
+                return Err(Message::NoDateName {
+                    position,
+                    group,
+                    id: id.to_owned(),
+                }
+                .into());
             }
 
             current = cldr_parent(&parents, current);
@@ -1023,12 +1042,12 @@ pub fn date_names_module(
 
                     for position in 0..kind.len() {
                         let name = lookup(id, (kind, context, width), position)?;
-                        let next = u16::try_from(names.len())?;
+                        let next = u16::try_from(names.len()).context(Message::Numbering)?;
                         group.push(*names.entry(name.to_owned()).or_insert(next));
                     }
 
                     let (list, index) = groups.entry(kind).or_default();
-                    let next = u16::try_from(list.len())?;
+                    let next = u16::try_from(list.len()).context(Message::Numbering)?;
 
                     set.push(*index.entry(group.clone()).or_insert_with(|| {
                         list.push(group);
@@ -1038,7 +1057,7 @@ pub fn date_names_module(
             }
         }
 
-        let next = u16::try_from(sets.len())?;
+        let next = u16::try_from(sets.len()).context(Message::Numbering)?;
 
         Ok(*set_index.entry(set.clone()).or_insert_with(|| {
             sets.push(set);
@@ -1085,7 +1104,7 @@ pub fn date_names_module(
             .iter()
             .map(|(name, _)| {
                 end += name.len();
-                Ok(u32::try_from(end)?.to_string())
+                Ok(u32::try_from(end).context(Message::Numbering)?.to_string())
             })
             .collect::<Result<Vec<_>>>()?;
 
@@ -1185,7 +1204,7 @@ fn cldr_locale_ids(
                     .insert((language.to_owned(), territory), id.to_owned())
                     .is_some()
                 {
-                    bail!("{id} names the same locale as another");
+                    return Err(Message::SameLocale(id.to_owned()).into());
                 }
             }
             (true, Some(territory)) => {

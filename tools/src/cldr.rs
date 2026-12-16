@@ -22,12 +22,15 @@
 //!   line. It is the release's file listing, not a file of the release:
 //!   the locale table needs the names alone, not the 1000-odd files.
 
+use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::{Cursor, Read as _};
 
-use anyhow::{Context, Result, anyhow, bail};
+use because::Context;
 use quick_xml::XmlVersion;
 use quick_xml::events::Event;
+
+use crate::error::{Message, Result};
 
 /// The pinned CLDR release. Bumping it is: change this, run
 /// `cargo run -p tools -- download-cldr`, regenerate, review the diff.
@@ -72,19 +75,19 @@ const LICENSE_NAMES: &[&str] = &[
 /// Pull the vendored files out of a downloaded release archive, as pairs of
 /// a path relative to `data/cldr/` and its contents.
 pub fn extract(zip: &[u8]) -> Result<Vec<(String, String)>> {
-    let mut archive = zip::ZipArchive::new(Cursor::new(zip)).context("Opening the CLDR archive")?;
+    let mut archive = zip::ZipArchive::new(Cursor::new(zip)).context(Message::OpeningArchive)?;
 
     let names = archive
         .file_names()
-        .map(|name| Ok(name?.into_owned()))
-        .collect::<Result<BTreeSet<_>>>()
-        .context("Reading CLDR archive file names")?;
+        .map(|name| name.map(Cow::into_owned))
+        .collect::<Result<BTreeSet<_>, _>>()
+        .context(Message::ReadingArchiveNames)?;
 
     // The archive may or may not put everything in a top-level directory.
     let prefix = names
         .iter()
         .find_map(|name| name.strip_suffix(REGION_VALIDITY))
-        .with_context(|| anyhow!("The archive has no {REGION_VALIDITY}"))?
+        .with_context(|| Message::ArchiveMissing(REGION_VALIDITY.to_owned()))?
         .to_owned();
 
     let mut files = Vec::new();
@@ -100,9 +103,7 @@ pub fn extract(zip: &[u8]) -> Result<Vec<(String, String)>> {
         .iter()
         .map(|name| format!("{prefix}{name}"))
         .find(|name| names.contains(name))
-        .with_context(|| {
-            anyhow!("The archive has no license file, looked for {LICENSE_NAMES:?}")
-        })?;
+        .context(Message::ArchiveWithoutLicense(LICENSE_NAMES))?;
 
     files.push((LICENSE.to_owned(), read(&mut archive, &license)?));
 
@@ -149,7 +150,7 @@ pub fn extract(zip: &[u8]) -> Result<Vec<(String, String)>> {
         };
 
         let xml = read(&mut archive, name)?;
-        let found = date_patterns(&xml).with_context(|| anyhow!("Reading {name}"))?;
+        let found = date_patterns(&xml).with_context(|| Message::ReadingNamed(name.clone()))?;
 
         if found.iter().any(Option::is_some) {
             patterns.push_str(stem);
@@ -162,7 +163,7 @@ pub fn extract(zip: &[u8]) -> Result<Vec<(String, String)>> {
             patterns.push('\n');
         }
 
-        let names = date_names(&xml).with_context(|| anyhow!("Reading {name}"))?;
+        let names = date_names(&xml).with_context(|| Message::ReadingNamed(name.clone()))?;
         write_date_names(&mut names_tsv, stem, &names);
     }
 
@@ -175,11 +176,11 @@ pub fn extract(zip: &[u8]) -> Result<Vec<(String, String)>> {
 fn read(archive: &mut zip::ZipArchive<Cursor<&[u8]>>, name: &str) -> Result<String> {
     let mut file = archive
         .by_name(name)
-        .with_context(|| anyhow!("The archive has no {name}"))?;
+        .with_context(|| Message::ArchiveMissing(name.to_owned()))?;
 
     let mut out = String::new();
     file.read_to_string(&mut out)
-        .with_context(|| anyhow!("Reading {name} from the archive"))?;
+        .with_context(|| Message::ReadingFromArchive(name.to_owned()))?;
     Ok(out)
 }
 
@@ -214,9 +215,7 @@ pub fn countries(region_xml: &str, supplemental_xml: &str, en_xml: &str) -> Resu
     let groups = containment(supplemental_xml)?;
     let names = territory_names(en_xml)?;
 
-    let regular = validity
-        .get("regular")
-        .context("region.xml lists no regular regions")?;
+    let regular = validity.get("regular").context(Message::NoRegularRegions)?;
 
     // The primary (not grouping, not deprecated) group directly containing
     // each region.
@@ -225,10 +224,12 @@ pub fn countries(region_xml: &str, supplemental_xml: &str, en_xml: &str) -> Resu
     for group in groups.iter().filter(|g| g.primary) {
         for child in &group.contains {
             if let Some(existing) = parent.insert(child, &group.code) {
-                bail!(
-                    "{child} is in two primary containment groups, {existing} and {}",
-                    group.code
-                );
+                return Err(Message::TwoPrimaryGroups {
+                    child: child.clone(),
+                    existing: existing.to_owned(),
+                    code: group.code.clone(),
+                }
+                .into());
             }
         }
     }
@@ -240,7 +241,7 @@ pub fn countries(region_xml: &str, supplemental_xml: &str, en_xml: &str) -> Resu
 
         let name = names
             .get(code)
-            .with_context(|| anyhow!("en.xml has no name for region {code}"))?;
+            .with_context(|| Message::NoRegionName(code.to_owned()))?;
 
         Ok(Some(Region {
             code: numeric,
@@ -265,7 +266,7 @@ pub fn countries(region_xml: &str, supplemental_xml: &str, en_xml: &str) -> Resu
 
         let name = names
             .get(alpha2)
-            .with_context(|| anyhow!("en.xml has no name for {alpha2}"))?;
+            .with_context(|| Message::NoTerritoryName(alpha2.clone()))?;
 
         // Country -> sub-region -> region -> world (001). A country directly
         // under a region has no sub-region; one under a non-M49 group, such as
@@ -290,7 +291,7 @@ pub fn countries(region_xml: &str, supplemental_xml: &str, en_xml: &str) -> Resu
     }
 
     if out.is_empty() {
-        bail!("No ISO 3166-1 countries found in the CLDR data");
+        return Err(Message::NoCountries.into());
     }
 
     Ok(out)
@@ -356,7 +357,7 @@ pub fn region_validity(xml: &str) -> Result<BTreeMap<String, BTreeSet<String>>> 
 
         let status = element
             .attr("idStatus")
-            .context("A region validity entry without idStatus")?;
+            .context(Message::ValidityWithoutStatus)?;
 
         let codes = out.entry(status.to_owned()).or_default();
 
@@ -376,17 +377,17 @@ fn expand_range(token: &str, out: &mut BTreeSet<String>) -> Result<()> {
     };
 
     let ([first @ .., from], [to]) = (start.as_bytes(), end.as_bytes()) else {
-        bail!("Unsupported range in region.xml: {token:?}");
+        return Err(Message::UnsupportedRange(token.to_owned()).into());
     };
 
     if from > to {
-        bail!("Backwards range in region.xml: {token:?}");
+        return Err(Message::BackwardsRange(token.to_owned()).into());
     }
 
     for last in *from..=*to {
         let mut code = first.to_vec();
         code.push(last);
-        out.insert(String::from_utf8(code).context("A non-ASCII range")?);
+        out.insert(String::from_utf8(code).context(Message::NonAsciiRange)?);
     }
 
     Ok(())
@@ -411,14 +412,16 @@ pub fn code_mappings(xml: &str) -> Result<BTreeMap<String, CodeMapping>> {
 
         let code = element
             .attr("type")
-            .context("A territoryCodes entry without type")?;
+            .context(Message::TerritoryCodesWithoutType)?;
 
         let numeric = element
             .attr("numeric")
             .filter(|n| !n.is_empty())
             .map(|n| {
-                n.parse::<u16>()
-                    .with_context(|| anyhow!("Numeric code {n:?} of {code}"))
+                n.parse::<u16>().with_context(|| Message::NumericCode {
+                    numeric: n.to_owned(),
+                    code: code.to_owned(),
+                })
             })
             .transpose()?;
 
@@ -456,7 +459,7 @@ pub fn containment(xml: &str) -> Result<Vec<Group>> {
             continue;
         }
 
-        let code = element.attr("type").context("A group without type")?;
+        let code = element.attr("type").context(Message::GroupWithoutType)?;
         let contains = element.attr("contains").unwrap_or_default();
 
         out.push(Group {
@@ -496,14 +499,20 @@ pub fn week_data(xml: &str) -> Result<WeekData> {
 
         let (value, map) = match name {
             "minDays" => {
-                let count = element.attr("count").context("A minDays without count")?;
+                let count = element
+                    .attr("count")
+                    .context(Message::MinDaysWithoutCount)?;
                 let count = count
                     .parse::<u8>()
-                    .with_context(|| anyhow!("minDays count {count:?}"))?;
+                    .with_context(|| Message::MinDaysCount(count.to_owned()))?;
 
                 for territory in territories.split_whitespace() {
                     if out.min_days.insert(territory.to_owned(), count).is_some() {
-                        bail!("minDays lists {territory} twice");
+                        return Err(Message::ListedTwice {
+                            name: name.to_owned(),
+                            territory: territory.to_owned(),
+                        }
+                        .into());
                     }
                 }
 
@@ -515,11 +524,15 @@ pub fn week_data(xml: &str) -> Result<WeekData> {
             _ => continue,
         };
 
-        let day = value.with_context(|| anyhow!("A {name} without day"))?;
+        let day = value.with_context(|| Message::WithoutDay(name.to_owned()))?;
 
         for territory in territories.split_whitespace() {
             if map.insert(territory.to_owned(), day.to_owned()).is_some() {
-                bail!("{name} lists {territory} twice");
+                return Err(Message::ListedTwice {
+                    name: name.to_owned(),
+                    territory: territory.to_owned(),
+                }
+                .into());
             }
         }
     }
@@ -547,11 +560,11 @@ pub fn time_data(xml: &str) -> Result<Vec<Hours>> {
 
         let preferred = element
             .attr("preferred")
-            .context("An hours entry without preferred")?;
+            .context(Message::HoursWithoutPreferred)?;
         let allowed = element.attr("allowed").unwrap_or(preferred);
         let regions = element
             .attr("regions")
-            .context("An hours entry without regions")?;
+            .context(Message::HoursWithoutRegions)?;
 
         for key in regions.split_whitespace() {
             out.push(Hours {
@@ -594,21 +607,25 @@ pub fn measurement_data(xml: &str) -> Result<MeasurementData> {
             ("measurementSystem", Some("temperature")) => &mut out.temperature,
             ("paperSize", None) => &mut out.paper_size,
             ("measurementSystem", Some(category)) => {
-                bail!("Unknown measurementSystem category {category:?}")
+                return Err(Message::UnknownMeasurementCategory(category.to_owned()).into());
             }
             _ => continue,
         };
 
         let value = element
             .attr("type")
-            .with_context(|| anyhow!("A {name} without type"))?;
+            .with_context(|| Message::WithoutType(name.to_owned()))?;
         let territories = element
             .attr("territories")
-            .with_context(|| anyhow!("A {name} without territories"))?;
+            .with_context(|| Message::WithoutTerritories(name.to_owned()))?;
 
         for territory in territories.split_whitespace() {
             if map.insert(territory.to_owned(), value.to_owned()).is_some() {
-                bail!("{name} lists {territory} twice");
+                return Err(Message::ListedTwice {
+                    name: name.to_owned(),
+                    territory: territory.to_owned(),
+                }
+                .into());
             }
         }
     }
@@ -629,7 +646,9 @@ pub fn territory_names(xml: &str) -> Result<BTreeMap<String, String>> {
             continue;
         }
 
-        let code = element.attr("type").context("A territory without type")?;
+        let code = element
+            .attr("type")
+            .context(Message::TerritoryWithoutType)?;
         out.insert(code.to_owned(), element.text.trim().to_owned());
     }
 
@@ -675,11 +694,11 @@ pub fn date_patterns(xml: &str) -> Result<DatePatterns> {
             "long" => 1,
             "medium" => 2,
             "short" => 3,
-            other => bail!("Unknown format length {other:?}"),
+            other => return Err(Message::UnknownLength(other.to_owned()).into()),
         };
 
         if element.text.contains(['\t', '\n']) {
-            bail!("The pattern {:?} has a tab or newline", element.text);
+            return Err(Message::PatternWhitespace(element.text.clone()).into());
         }
 
         out[base + offset] = Some(element.text.clone());
@@ -708,16 +727,16 @@ pub fn date_pattern_rows(tsv: &str) -> Result<BTreeMap<String, DatePatterns>> {
         }
 
         if count != 8 || columns.next().is_some() {
-            bail!("{DATE_PATTERNS}: {locale:?} does not have eight patterns");
+            return Err(Message::PatternCount(locale.to_owned()).into());
         }
 
         if out.insert(locale.to_owned(), patterns).is_some() {
-            bail!("{DATE_PATTERNS}: {locale:?} is listed twice");
+            return Err(Message::PatternTwice(locale.to_owned()).into());
         }
     }
 
     if !out.contains_key("root") {
-        bail!("{DATE_PATTERNS} has no root locale");
+        return Err(Message::PatternsWithoutRoot.into());
     }
 
     Ok(out)
@@ -755,7 +774,7 @@ impl NameKind {
         Self::ALL
             .into_iter()
             .find(|kind| kind.as_str() == value)
-            .with_context(|| anyhow!("Unknown name kind {value:?}"))
+            .with_context(|| Message::UnknownNameKind(value.to_owned()))
     }
 
     /// The elements of a group, its context and its width, and of a name.
@@ -842,12 +861,12 @@ pub fn date_names(xml: &str) -> Result<DateNames> {
         let context = CONTEXTS
             .iter()
             .position(|c| c == context_type)
-            .with_context(|| anyhow!("Unknown name context {context_type:?}"))?;
+            .with_context(|| Message::UnknownNameContext(context_type.clone()))?;
 
         let key = (kind, context, width);
 
         if element.name == "alias" {
-            let path = element.attr("path").context("An alias without path")?;
+            let path = element.attr("path").context(Message::AliasWithoutPath)?;
             out.aliases.insert(key, alias_target(path, context)?);
             continue;
         }
@@ -863,7 +882,7 @@ pub fn date_names(xml: &str) -> Result<DateNames> {
         let name = element.text.trim();
 
         if name.is_empty() || name.starts_with('=') || name.contains(['\t', '\n']) {
-            bail!("The name {name:?} is empty, starts with = or has a tab or newline");
+            return Err(Message::Name(name.to_owned()).into());
         }
 
         out.names
@@ -883,18 +902,21 @@ fn alias_target(path: &str, context: usize) -> Result<(usize, usize)> {
         .skip(1)
         .map(|rest| rest.split_once("']").map(|(ty, _)| ty))
         .collect::<Option<Vec<_>>>()
-        .with_context(|| anyhow!("Unreadable alias path {path:?}"))?;
+        .with_context(|| Message::UnreadableAliasPath(path.to_owned()))?;
 
     let find = |list: &[&str], ty: &str| {
         list.iter()
             .position(|item| *item == ty)
-            .with_context(|| anyhow!("Alias path {path:?} points at {ty:?}"))
+            .with_context(|| Message::AliasTarget {
+                path: path.to_owned(),
+                target: ty.to_owned(),
+            })
     };
 
     match types.as_slice() {
         [width] => Ok((context, find(&WIDTHS, width)?)),
         [context, width] => Ok((find(&CONTEXTS, context)?, find(&WIDTHS, width)?)),
-        _ => bail!("Unreadable alias path {path:?}"),
+        _ => Err(Message::UnreadableAliasPath(path.to_owned()).into()),
     }
 }
 
@@ -943,14 +965,14 @@ pub fn date_name_rows(tsv: &str) -> Result<BTreeMap<String, DateNames>> {
         let columns = line.split('\t').collect::<Vec<_>>();
 
         let [locale, kind, context, width, rest @ ..] = columns.as_slice() else {
-            bail!("{DATE_NAMES}: {line:?} is too short");
+            return Err(Message::NameLineTooShort(line.to_owned()).into());
         };
 
         let kind = NameKind::parse(kind)?;
         let position = |list: &[&str], value: &str| {
             list.iter()
                 .position(|item| *item == value)
-                .with_context(|| anyhow!("{DATE_NAMES}: unknown context or width {value:?}"))
+                .with_context(|| Message::UnknownNameKey(value.to_owned()))
         };
 
         let key = (
@@ -964,7 +986,7 @@ pub fn date_name_rows(tsv: &str) -> Result<BTreeMap<String, DateNames>> {
             [target] if target.starts_with('=') => {
                 let (to_context, to_width) = target[1..]
                     .split_once('/')
-                    .with_context(|| anyhow!("{DATE_NAMES}: unreadable alias {target:?}"))?;
+                    .with_context(|| Message::UnreadableAlias((*target).to_owned()))?;
                 let target = (
                     position(&CONTEXTS, to_context)?,
                     position(&WIDTHS, to_width)?,
@@ -978,16 +1000,16 @@ pub fn date_name_rows(tsv: &str) -> Result<BTreeMap<String, DateNames>> {
                     .collect();
                 names.names.insert(key, group).is_some() || names.aliases.contains_key(&key)
             }
-            _ => bail!("{DATE_NAMES}: {line:?} has the wrong number of names"),
+            _ => return Err(Message::NameCount(line.to_owned()).into()),
         };
 
         if duplicate {
-            bail!("{DATE_NAMES}: {line:?} lists a group twice");
+            return Err(Message::NameGroupTwice(line.to_owned()).into());
         }
     }
 
     if !out.contains_key("root") {
-        bail!("{DATE_NAMES} has no root locale");
+        return Err(Message::NamesWithoutRoot.into());
     }
 
     Ok(out)
@@ -1005,7 +1027,7 @@ pub fn parent_locales(xml: &str) -> Result<BTreeMap<String, String>> {
 
         let parent = element
             .attr("parent")
-            .context("A parentLocale without parent")?;
+            .context(Message::ParentLocaleWithoutParent)?;
         let locales = element.attr("locales").unwrap_or_default();
 
         for locale in locales.split_whitespace() {
@@ -1047,7 +1069,7 @@ fn elements(xml: &str) -> Result<Vec<Element>> {
     loop {
         let event = reader
             .read_event()
-            .with_context(|| anyhow!("Parsing XML at byte {}", reader.buffer_position()))?;
+            .with_context(|| Message::ParsingXml(reader.buffer_position()))?;
 
         let empty = matches!(event, Event::Empty(_));
 
@@ -1059,10 +1081,13 @@ fn elements(xml: &str) -> Result<Vec<Element>> {
                 let mut attrs = Vec::new();
 
                 for attr in start.attributes() {
-                    let attr = attr?;
+                    let attr =
+                        attr.with_context(|| Message::ParsingXml(reader.buffer_position()))?;
                     attrs.push((
                         attr.key.as_ref().to_owned(),
-                        attr.normalized_value(XmlVersion::Implicit1_0)?.into_owned(),
+                        attr.normalized_value(XmlVersion::Implicit1_0)
+                            .with_context(|| Message::ParsingXml(reader.buffer_position()))?
+                            .into_owned(),
                     ));
                 }
 
@@ -1091,7 +1116,7 @@ fn elements(xml: &str) -> Result<Vec<Element>> {
                 }
             }
             Event::End(_) => {
-                out.push(stack.pop().context("Unbalanced XML")?);
+                out.push(stack.pop().context(Message::UnbalancedXml)?);
             }
             Event::Text(text) => {
                 if let Some(element) = stack.last_mut() {
@@ -1108,7 +1133,11 @@ fn elements(xml: &str) -> Result<Vec<Element>> {
                     continue;
                 };
 
-                if let Some(c) = reference.resolve_char_ref()? {
+                let resolved = reference
+                    .resolve_char_ref()
+                    .with_context(|| Message::ParsingXml(reader.buffer_position()))?;
+
+                if let Some(c) = resolved {
                     element.text.push(c);
                     continue;
                 }
@@ -1119,7 +1148,7 @@ fn elements(xml: &str) -> Result<Vec<Element>> {
                     "gt" => '>',
                     "quot" => '"',
                     "apos" => '\'',
-                    other => bail!("Unknown XML entity &{other};"),
+                    other => return Err(Message::UnknownEntity(other.to_owned()).into()),
                 };
 
                 element.text.push(c);
