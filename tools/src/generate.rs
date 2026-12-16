@@ -311,6 +311,12 @@ fn language_maps(out: &mut String, rows: &[LanguageRow]) -> Result<()> {
 /// table ordered by alpha-2 code, and its `BY_ALPHA2` and `BY_ALPHA3`
 /// indexes.
 pub fn country_module(countries: &[Country]) -> Result<String> {
+    let mut alpha3 = BTreeSet::new();
+
+    if let Some(c) = countries.iter().find(|c| !alpha3.insert(&c.alpha3)) {
+        return Err(Message::DuplicateAlpha3(c.alpha3.clone()).into());
+    }
+
     let mut o = String::new();
     write_header(
         &mut o,
@@ -776,7 +782,7 @@ fn parse_rows(input: &str) -> Result<Vec<LanguageRow>> {
     let mut rows = Vec::new();
 
     for (index, row) in reader.deserialize::<RawLanguageRow>().enumerate() {
-        let line_no = index + 2;
+        let line_no = index.saturating_add(2);
         let row = row.context(Message::ParsingRow(line_no))?;
 
         let id = row.id.trim();
@@ -816,6 +822,22 @@ fn parse_rows(input: &str) -> Result<Vec<LanguageRow>> {
     }
 
     rows.sort_by(|a, b| a.id.cmp(&b.id));
+
+    let mut ids = BTreeSet::new();
+    let mut part1 = BTreeSet::new();
+
+    for row in &rows {
+        if !ids.insert(&row.id) {
+            return Err(Message::DuplicateLanguageCode(row.id.clone()).into());
+        }
+
+        if let Some(code) = &row.part1
+            && !part1.insert(code)
+        {
+            return Err(Message::DuplicateLanguageCode(code.clone()).into());
+        }
+    }
+
     Ok(rows)
 }
 
@@ -878,8 +900,8 @@ pub fn dates_module(
 
         let mut resolved = [""; 8];
 
-        for (i, slot) in out.into_iter().enumerate() {
-            resolved[i] = slot.with_context(|| Message::NoPattern {
+        for (i, (resolved, slot)) in resolved.iter_mut().zip(out).enumerate() {
+            *resolved = slot.with_context(|| Message::NoPattern {
                 position: i,
                 id: id.to_owned(),
             })?;
@@ -977,6 +999,7 @@ pub fn date_names_module(
     use cldr::{CONTEXTS, NameGroup, NameKind, WIDTHS};
 
     const GROUPS: usize = CONTEXTS.len() * WIDTHS.len();
+    const SET_LEN: usize = NameKind::ALL.len() * GROUPS;
 
     let rows = cldr::date_name_rows(names_tsv)?;
     let parents = cldr::parent_locales(supplemental_xml)?;
@@ -986,20 +1009,21 @@ pub fn date_names_module(
     // the group it points at.
     let lookup = |id: &str, mut group: NameGroup, position: usize| -> Result<&str> {
         let mut current = id;
-        let mut aliases = 0;
+        let mut aliases = 0_usize;
 
         loop {
             let row = rows.get(current);
 
             if let Some(name) = row
                 .and_then(|row| row.names.get(&group))
-                .and_then(|names| names[position].as_deref())
+                .and_then(|names| names.get(position))
+                .and_then(Option::as_deref)
             {
                 return Ok(name);
             }
 
             if let Some(&(context, width)) = row.and_then(|row| row.aliases.get(&group)) {
-                aliases += 1;
+                aliases = aliases.saturating_add(1);
 
                 if aliases > GROUPS {
                     return Err(Message::AliasLoop {
@@ -1097,13 +1121,13 @@ pub fn date_names_module(
     writeln!(o)?;
     writeln!(o, "pub(super) static ENDS: [u32; {}] = [", ordered.len())?;
 
-    let mut end = 0;
+    let mut end = 0_usize;
 
     for chunk in ordered.chunks(16) {
         let line = chunk
             .iter()
             .map(|(name, _)| {
-                end += name.len();
+                end = end.checked_add(name.len()).context(Message::Numbering)?;
                 Ok(u32::try_from(end).context(Message::Numbering)?.to_string())
             })
             .collect::<Result<Vec<_>>>()?;
@@ -1141,8 +1165,7 @@ pub fn date_names_module(
     writeln!(o)?;
     writeln!(
         o,
-        "pub(super) static SETS: [[u16; {}]; {}] = [",
-        NameKind::ALL.len() * GROUPS,
+        "pub(super) static SETS: [[u16; {SET_LEN}]; {}] = [",
         sets.len()
     )?;
 
@@ -1185,14 +1208,14 @@ fn cldr_locale_ids(
             continue;
         };
 
-        let mut rest = parts.collect::<Vec<_>>();
-        let script = rest.first().is_some_and(|part| part.len() == 4);
+        let rest = parts.collect::<Vec<_>>();
 
-        if script {
-            rest.remove(0);
-        }
+        let (script, rest) = match rest.split_first() {
+            Some((first, tail)) if first.len() == 4 => (true, tail),
+            _ => (false, rest.as_slice()),
+        };
 
-        let territory = match rest.as_slice() {
+        let territory = match rest {
             [] => None,
             [territory] if countries.contains(territory) => Some((*territory).to_owned()),
             _ => continue,
@@ -1317,6 +1340,7 @@ fn optional(value: Option<&str>) -> String {
 }
 
 #[cfg(test)]
+#[allow(clippy::string_slice)]
 mod tests {
     use std::collections::BTreeMap;
 
@@ -1653,5 +1677,25 @@ mod tests {
                     .collect::<Vec<_>>()
             )));
         assert_eq!(module.matches("\"PM\",").count(), 1, "deduplicated");
+    }
+
+    #[test]
+    fn duplicate_language_codes_are_rejected() {
+        let header = "Id\tPart2b\tPart2t\tPart1\tScope\tLanguage_Type\tRef_Name\tComment\n";
+        let tab = |rows: &str| format!("{header}{rows}");
+
+        let ids = tab("aaa\t\t\t\tI\tL\tOne\t\naaa\t\t\t\tI\tL\tTwo\t\n");
+        assert!(super::validate_languages(&ids).is_err());
+
+        let part1 = tab("aaa\t\t\taa\tI\tL\tOne\t\nbbb\t\t\taa\tI\tL\tTwo\t\n");
+        assert!(super::validate_languages(&part1).is_err());
+    }
+
+    #[test]
+    fn duplicate_alpha3_codes_are_rejected() {
+        let mut countries = fixture_countries();
+        countries.extend(countries.first().cloned());
+
+        assert!(super::country_module(&countries).is_err());
     }
 }

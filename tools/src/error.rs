@@ -69,6 +69,10 @@ pub enum Message {
     DownloadedLanguagesNotUtf8,
     #[message("Downloading {0}")]
     Downloading(String),
+    #[message("Two countries have the alpha-3 code {0:?}")]
+    DuplicateAlpha3(String),
+    #[message("Two languages have the code {0:?}")]
+    DuplicateLanguageCode(String),
     #[message("Dataset is empty")]
     EmptyDataset,
     #[message("Empty ref name at line {0}")]
@@ -109,6 +113,8 @@ pub enum Message {
     NoCombinations,
     #[message("No ISO 3166-1 countries found in the CLDR data")]
     NoCountries,
+    #[message("The tools crate is not inside a repository")]
+    NoRepositoryRoot,
     #[message("Dataset has no data rows")]
     NoDataRows,
     #[message("No name {position} of {group:?} for {id} or its parents")]

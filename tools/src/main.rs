@@ -5,6 +5,7 @@
 //! maintained by hand; no command here ever writes it.
 
 use std::fs::{self, File};
+use std::io::{self, Write as _};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
@@ -78,7 +79,7 @@ fn main() -> ExitCode {
     match run() {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
-            eprintln!("Error: {error:#}");
+            _ = writeln!(io::stderr(), "Error: {error:#}");
             ExitCode::FAILURE
         }
     }
@@ -86,7 +87,7 @@ fn main() -> ExitCode {
 
 fn run() -> Result<()> {
     let cli = Cli::parse();
-    let root = workspace_root();
+    let root = workspace_root()?;
     let cldr_dir = cli.cldr_dir.clone().unwrap_or_else(|| root.join(CLDR_DIR));
 
     let mut out = Output {
@@ -126,11 +127,12 @@ fn run() -> Result<()> {
 
 /// The repository root, from this crate's manifest dir (`<root>/tools`) at
 /// compile time, so paths don't depend on the current directory.
-fn workspace_root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
+fn workspace_root() -> Result<PathBuf> {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"))
         .parent()
-        .expect("the tools crate lives one level below the repository root")
-        .to_path_buf()
+        .context(Message::NoRepositoryRoot)?;
+
+    Ok(root.to_path_buf())
 }
 
 fn generate_language(out: &mut Output<'_>, mapping_path: Option<&Path>) -> Result<()> {
@@ -259,7 +261,7 @@ fn download_cldr(out: &mut Output<'_>) -> Result<()> {
 }
 
 fn download(url: &str, what: &str) -> Result<Vec<u8>> {
-    println!("Downloading {what} from {url}");
+    _ = writeln!(io::stdout(), "Downloading {what} from {url}");
 
     let body = reqwest::blocking::get(url)
         .and_then(|response| response.error_for_status())
@@ -324,7 +326,7 @@ impl Output<'_> {
         }
 
         fs::write(&path, body).with_context(|| Message::Writing(path.clone()))?;
-        println!("Wrote {relative}");
+        _ = writeln!(io::stdout(), "Wrote {relative}");
         Ok(())
     }
 }

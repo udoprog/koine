@@ -13,3 +13,10 @@ serde = { version = "1.0.229", features = ["derive"] }
 quick-xml = "0.42.0"
 zip = { version = "9.0.5", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 because = "0.2.2"
+
+[lints.clippy]
+expect_used = "warn"
+indexing_slicing = "warn"
+panic = "warn"
+string_slice = "warn"
+unwrap_used = "warn"

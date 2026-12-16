@@ -164,7 +164,7 @@ pub fn extract(zip: &[u8]) -> Result<Vec<(String, String)>> {
         }
 
         let names = date_names(&xml).with_context(|| Message::ReadingNamed(name.clone()))?;
-        write_date_names(&mut names_tsv, stem, &names);
+        write_date_names(&mut names_tsv, stem, &names)?;
     }
 
     files.push((DATE_PATTERNS.to_owned(), patterns));
@@ -701,7 +701,9 @@ pub fn date_patterns(xml: &str) -> Result<DatePatterns> {
             return Err(Message::PatternWhitespace(element.text.clone()).into());
         }
 
-        out[base + offset] = Some(element.text.clone());
+        if let Some(slot) = out.iter_mut().skip(base).nth(offset) {
+            *slot = Some(element.text.clone());
+        }
     }
 
     Ok(out)
@@ -718,17 +720,13 @@ pub fn date_pattern_rows(tsv: &str) -> Result<BTreeMap<String, DatePatterns>> {
 
         let mut columns = line.split('\t');
         let locale = columns.next().unwrap_or_default();
-        let mut patterns = DatePatterns::default();
-        let mut count = 0;
+        let patterns = columns
+            .map(|column| (!column.is_empty()).then(|| column.to_owned()))
+            .collect::<Vec<_>>();
 
-        for (slot, column) in patterns.iter_mut().zip(&mut columns) {
-            *slot = (!column.is_empty()).then(|| column.to_owned());
-            count += 1;
-        }
-
-        if count != 8 || columns.next().is_some() {
+        let Ok(patterns) = DatePatterns::try_from(patterns) else {
             return Err(Message::PatternCount(locale.to_owned()).into());
-        }
+        };
 
         if out.insert(locale.to_owned(), patterns).is_some() {
             return Err(Message::PatternTwice(locale.to_owned()).into());
@@ -871,7 +869,9 @@ pub fn date_names(xml: &str) -> Result<DateNames> {
             continue;
         }
 
-        if element.name != kind.elements()[3] {
+        let [.., name_element] = kind.elements();
+
+        if element.name != name_element {
             continue;
         }
 
@@ -885,9 +885,14 @@ pub fn date_names(xml: &str) -> Result<DateNames> {
             return Err(Message::Name(name.to_owned()).into());
         }
 
-        out.names
+        let group = out
+            .names
             .entry(key)
-            .or_insert_with(|| vec![None; kind.len()])[position] = Some(name.to_owned());
+            .or_insert_with(|| vec![None; kind.len()]);
+
+        if let Some(slot) = group.get_mut(position) {
+            *slot = Some(name.to_owned());
+        }
     }
 
     Ok(out)
@@ -920,17 +925,12 @@ fn alias_target(path: &str, context: usize) -> Result<(usize, usize)> {
     }
 }
 
-fn write_date_names(out: &mut String, locale: &str, names: &DateNames) {
+fn write_date_names(out: &mut String, locale: &str, names: &DateNames) -> Result<()> {
     use std::fmt::Write as _;
 
     for (&(kind, context, width), group) in &names.names {
-        _ = write!(
-            out,
-            "{locale}\t{}\t{}\t{}",
-            kind.as_str(),
-            CONTEXTS[context],
-            WIDTHS[width]
-        );
+        let (context, width) = name_keys(context, width)?;
+        write!(out, "{locale}\t{}\t{context}\t{width}", kind.as_str())?;
 
         for name in group {
             out.push('\t');
@@ -941,16 +941,28 @@ fn write_date_names(out: &mut String, locale: &str, names: &DateNames) {
     }
 
     for (&(kind, context, width), &(to_context, to_width)) in &names.aliases {
-        _ = writeln!(
+        let (context, width) = name_keys(context, width)?;
+        let (to_context, to_width) = name_keys(to_context, to_width)?;
+        writeln!(
             out,
-            "{locale}\t{}\t{}\t{}\t={}/{}",
-            kind.as_str(),
-            CONTEXTS[context],
-            WIDTHS[width],
-            CONTEXTS[to_context],
-            WIDTHS[to_width]
-        );
+            "{locale}\t{}\t{context}\t{width}\t={to_context}/{to_width}",
+            kind.as_str()
+        )?;
     }
+
+    Ok(())
+}
+
+/// The names of a context and width index.
+fn name_keys(context: usize, width: usize) -> Result<(&'static str, &'static str)> {
+    let context_name = CONTEXTS
+        .get(context)
+        .with_context(|| Message::UnknownNameKey(context.to_string()))?;
+    let width_name = WIDTHS
+        .get(width)
+        .with_context(|| Message::UnknownNameKey(width.to_string()))?;
+
+    Ok((context_name, width_name))
 }
 
 /// Parse `date-names.tsv` into the names of each locale it lists.
@@ -984,8 +996,9 @@ pub fn date_name_rows(tsv: &str) -> Result<BTreeMap<String, DateNames>> {
 
         let duplicate = match rest {
             [target] if target.starts_with('=') => {
-                let (to_context, to_width) = target[1..]
-                    .split_once('/')
+                let (to_context, to_width) = target
+                    .strip_prefix('=')
+                    .and_then(|alias| alias.split_once('/'))
                     .with_context(|| Message::UnreadableAlias((*target).to_owned()))?;
                 let target = (
                     position(&CONTEXTS, to_context)?,
@@ -1349,7 +1362,7 @@ mod tests {
         assert_eq!(found.aliases[&(NameKind::Months, 1, 2)], (0, 2));
 
         let mut tsv = String::new();
-        write_date_names(&mut tsv, "root", &found);
+        write_date_names(&mut tsv, "root", &found).unwrap();
         assert!(tsv.contains("root\tmonths\tformat\tabbreviated\t=format/wide\n"));
         assert_eq!(date_name_rows(&tsv).unwrap()["root"], found);
     }
