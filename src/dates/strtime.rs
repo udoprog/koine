@@ -12,9 +12,9 @@ impl Pattern<'_> {
     /// Convert the pattern to a [`jiff::fmt::strtime`] format.
     ///
     /// Only numeric fields can be converted, since names and day periods
-    /// depend on the language: `y`, `yy`, `yyyy`, `M`, `MM`, `d`, `dd`, `H`,
-    /// `HH`, `h`, `hh`, `m`, `mm`, `s` and `ss`. Any other field is an error
-    /// naming it. To format names and day periods, use
+    /// depend on the language: `y`, `yy`, `yyyy`, `M`, `MM`, `L`, `LL`, `d`,
+    /// `dd`, `H`, `HH`, `h`, `hh`, `m`, `mm`, `s` and `ss`. Any other field is
+    /// an error naming it. To format names and day periods, use
     /// [`format_date`][Self::format_date] and its siblings.
     ///
     /// ```

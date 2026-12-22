@@ -1,6 +1,7 @@
 //! Regional conventions of countries and locales, from [Unicode CLDR]: the
 //! first day of the week, the weekend, the minimum days in the first week of
-//! the year, and the preferred hour cycle.
+//! the year, the preferred hour cycle, the measurement system and the paper
+//! size.
 //!
 //! A country without data of its own gets the world (`001`) value, as
 //! [UTS #35] specifies, and so do [`Country::DEFAULT`] and a [`Locale`]
