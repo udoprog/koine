@@ -10,6 +10,8 @@
 //!   of each region (`codeMappings`) and the UN M49 containment tree
 //!   (`territoryContainment`), and the week and hour cycle conventions of
 //!   each territory (`weekData`, `timeData`, `measurementData`).
+//! * `common/supplemental/likelySubtags.xml`: the script a language is most
+//!   likely written in, by itself and in a country.
 //! * `common/main/en.xml`: the English names of countries, regions and
 //!   scripts.
 //! * `date-patterns.tsv`: the gregorian date and time patterns of each locale
@@ -43,10 +45,11 @@ pub fn url() -> String {
 }
 
 /// The files vendored verbatim, by their path in the release.
-pub const VENDORED: &[&str] = &[REGION_VALIDITY, SUPPLEMENTAL_DATA, ENGLISH];
+pub const VENDORED: &[&str] = &[REGION_VALIDITY, SUPPLEMENTAL_DATA, LIKELY_SUBTAGS, ENGLISH];
 
 pub const REGION_VALIDITY: &str = "common/validity/region.xml";
 pub const SUPPLEMENTAL_DATA: &str = "common/supplemental/supplementalData.xml";
+pub const LIKELY_SUBTAGS: &str = "common/supplemental/likelySubtags.xml";
 pub const ENGLISH: &str = "common/main/en.xml";
 
 /// The listing of `common/main`, written by the download.
@@ -1115,6 +1118,39 @@ pub fn parent_locales(xml: &str) -> Result<BTreeMap<String, String>> {
     Ok(out)
 }
 
+/// The script `likelySubtags.xml` gives each locale without one, such as
+/// `Hans` for `zh` and `Hant` for `zh_HK`.
+pub fn likely_scripts(xml: &str) -> Result<BTreeMap<String, String>> {
+    let mut out = BTreeMap::new();
+
+    for element in elements(xml)? {
+        if element.name != "likelySubtag" {
+            continue;
+        }
+
+        let from = element
+            .attr("from")
+            .context(Message::LikelySubtagIncomplete)?;
+        let to = element
+            .attr("to")
+            .context(Message::LikelySubtagIncomplete)?;
+
+        if from.split('_').skip(1).any(|part| part.len() == 4) {
+            continue;
+        }
+
+        if let Some(script) = to.split('_').nth(1).filter(|part| part.len() == 4) {
+            out.insert(from.to_owned(), script.to_owned());
+        }
+    }
+
+    if out.is_empty() {
+        return Err(Message::NoLikelyScripts.into());
+    }
+
+    Ok(out)
+}
+
 /// A leaf-level view of one XML element: what the parsers here need.
 struct Element {
     name: String,
@@ -1459,6 +1495,21 @@ mod tests {
         assert_eq!(parents["en_AU"], "en_001");
         assert_eq!(parents["zh_Hant"], "root");
         assert!(!parents.contains_key("en_001"));
+    }
+
+    #[test]
+    fn likely_scripts_parse() {
+        let xml = r#"<supplementalData><likelySubtags>
+            <likelySubtag from="zh" to="zh_Hans_CN"/>
+            <likelySubtag from="zh_HK" to="zh_Hant_HK"/>
+            <likelySubtag from="zh_Bopo" to="zh_Bopo_TW"/>
+        </likelySubtags></supplementalData>"#;
+
+        let scripts = likely_scripts(xml).unwrap();
+        assert_eq!(scripts["zh"], "Hans");
+        assert_eq!(scripts["zh_HK"], "Hant");
+        assert!(!scripts.contains_key("zh_Bopo"));
+        assert!(likely_scripts("<supplementalData/>").is_err());
     }
 
     #[test]

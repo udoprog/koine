@@ -91,6 +91,8 @@ pub enum Message {
     InvalidLanguageType(usize),
     #[message("Invalid scope at line {0}")]
     InvalidScope(usize),
+    #[message("A likelySubtag without from or to")]
+    LikelySubtagIncomplete,
     #[message("{name} lists {territory} twice")]
     ListedTwice { name: String, territory: String },
     #[message("minDays count {0:?}")]
@@ -125,6 +127,10 @@ pub enum Message {
         group: NameGroup,
         id: String,
     },
+    #[message("likelySubtags.xml settles on none of {0}")]
+    NoLikelyLocale(String),
+    #[message("likelySubtags.xml gives no scripts")]
+    NoLikelyScripts,
     #[message("No pattern {position} for {id} or its parents")]
     NoPattern { position: usize, id: String },
     #[message("region.xml lists no regular regions")]

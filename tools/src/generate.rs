@@ -919,13 +919,16 @@ where
 /// where that would not find its set anyway.
 ///
 /// `SCRIPTS` holds the script a language and country imply when none is
-/// given, where the only CLDR locale of the two has one (`zh_TW` is
-/// `zh_Hant_TW`). Locales with a variant, and territories that are not
+/// given, where CLDR only has locales of the two with one: that of the only
+/// such locale (`zh_TW` is `zh_Hant_TW`), else the one `likelySubtags.xml`
+/// gives the language in that country, or else the language alone (`zh_HK`
+/// is `zh_Hant_HK`). Locales with a variant, and territories that are not
 /// ISO 3166-1 countries, are skipped.
 pub fn dates_module(
     patterns_tsv: &str,
     listing: &str,
     supplemental_xml: &str,
+    likely_xml: &str,
     languages: &LanguageCodes,
     countries: &[Country],
 ) -> Result<String> {
@@ -964,7 +967,7 @@ pub fn dates_module(
         Ok(resolved)
     };
 
-    let locales = cldr_locale_ids(listing, &parents, languages, countries)?;
+    let locales = cldr_locale_ids(listing, &parents, likely_xml, languages, countries)?;
 
     let mut patterns = BTreeMap::<String, u16>::new();
     let mut sets = Vec::<[u16; 8]>::new();
@@ -997,9 +1000,10 @@ pub fn dates_module(
         &mut o,
         &[
             &format!(
-                "data/cldr/{} and the parentLocales of data/cldr/{}, from Unicode CLDR {} ({})",
+                "data/cldr/{}, the parentLocales of data/cldr/{} and data/cldr/{}, from Unicode CLDR {} ({})",
                 cldr::DATE_PATTERNS,
                 cldr::SUPPLEMENTAL_DATA,
+                cldr::LIKELY_SUBTAGS,
                 cldr::VERSION,
                 cldr::url()
             ),
@@ -1059,6 +1063,7 @@ pub fn date_names_module(
     names_tsv: &str,
     listing: &str,
     supplemental_xml: &str,
+    likely_xml: &str,
     languages: &LanguageCodes,
     countries: &[Country],
 ) -> Result<String> {
@@ -1155,7 +1160,7 @@ pub fn date_names_module(
         }))
     };
 
-    let locales = cldr_locale_ids(listing, &parents, languages, countries)?;
+    let locales = cldr_locale_ids(listing, &parents, likely_xml, languages, countries)?;
     let root = intern("root")?;
     let entries = locale_entries(&locales, root, &mut intern)?;
 
@@ -1167,9 +1172,10 @@ pub fn date_names_module(
         &mut o,
         &[
             &format!(
-                "data/cldr/{} and the parentLocales of data/cldr/{}, from Unicode CLDR {} ({})",
+                "data/cldr/{}, the parentLocales of data/cldr/{} and data/cldr/{}, from Unicode CLDR {} ({})",
                 cldr::DATE_NAMES,
                 cldr::SUPPLEMENTAL_DATA,
+                cldr::LIKELY_SUBTAGS,
                 cldr::VERSION,
                 cldr::url()
             ),
@@ -1267,6 +1273,7 @@ struct LocaleIds {
 fn cldr_locale_ids(
     listing: &str,
     parents: &BTreeMap<String, String>,
+    likely_xml: &str,
     languages: &LanguageCodes,
     countries: &[Country],
 ) -> Result<LocaleIds> {
@@ -1314,36 +1321,47 @@ fn cldr_locale_ids(
         }
     }
 
-    // `None` where several scripts are used.
-    let mut scripts = BTreeMap::<(String, String), Option<String>>::new();
+    let likely = cldr::likely_scripts(likely_xml)?;
+    let mut scripted = BTreeMap::<(String, String), Vec<(&LocaleKey, &String)>>::new();
 
-    for key in ids.keys() {
+    for (key, id) in &ids {
         if key.script.is_empty() || key.country.is_empty() {
             continue;
         }
 
-        scripts
+        scripted
             .entry((key.language.clone(), key.country.clone()))
-            .and_modify(|script| *script = None)
-            .or_insert_with(|| Some(key.script.clone()));
+            .or_default()
+            .push((key, id));
     }
 
-    let implied = scripts
-        .into_iter()
-        .filter_map(|((language, country), script)| {
-            let plain = LocaleKey {
-                language: language.clone(),
-                script: String::new(),
-                country: country.clone(),
-            };
+    let mut implied = BTreeMap::new();
 
-            if ids.contains_key(&plain) {
-                return None;
-            }
+    for ((language, country), locales) in scripted {
+        let plain = LocaleKey {
+            language: language.clone(),
+            script: String::new(),
+            country: country.clone(),
+        };
 
-            Some(((language, country), script?))
-        })
-        .collect();
+        if ids.contains_key(&plain) {
+            continue;
+        }
+
+        let key = match locales.as_slice() {
+            [(key, _)] => key,
+            locales => locales
+                .iter()
+                .find(|(_, id)| is_likely_script(&likely, id))
+                .map(|(key, _)| key)
+                .with_context(|| {
+                    let ids = locales.iter().map(|(_, id)| id.as_str());
+                    Message::NoLikelyLocale(ids.collect::<Vec<_>>().join(", "))
+                })?,
+        };
+
+        implied.insert((language, country), key.script.clone());
+    }
 
     // A language in a script it is not usually written in inherits from root,
     // not from the language, even where CLDR has no locale for it.
@@ -1357,6 +1375,23 @@ fn cldr_locale_ids(
     }
 
     Ok(LocaleIds { ids, implied })
+}
+
+/// Whether the script of `id`, an `ll_Ssss_TT` locale, is the likely one of
+/// `ll_TT`, or of `ll` where that has none of its own.
+fn is_likely_script(likely: &BTreeMap<String, String>, id: &str) -> bool {
+    let mut parts = id.split('_');
+
+    let (Some(language), Some(script), Some(territory)) =
+        (parts.next(), parts.next(), parts.next())
+    else {
+        return false;
+    };
+
+    likely
+        .get(&format!("{language}_{territory}"))
+        .or_else(|| likely.get(language))
+        .is_some_and(|likely| likely == script)
 }
 
 /// The locale `id` inherits from.
@@ -1681,6 +1716,7 @@ mod tests {
             ("pan", "GB"),
             ("srp", "BA"),
             ("swe", "SE"),
+            ("zho", "GB"),
         ]
         .map(|(l, c)| format!("Entry {{ language: {l:?}, country: {c:?} }},"));
 
@@ -1693,6 +1729,7 @@ mod tests {
             &fixture(crate::cldr::DATE_PATTERNS),
             &fixture("main-locales.txt"),
             &fixture(crate::cldr::SUPPLEMENTAL_DATA),
+            &fixture(crate::cldr::LIKELY_SUBTAGS),
             &languages(),
             &fixture_countries(),
         )
@@ -1721,8 +1758,14 @@ mod tests {
                 "(*b\"srp\", *b\"Latn\", *b\"BA\", 0),",
                 "(*b\"swe\", [0; 4], *b\"SE\", 5),",
                 "(*b\"yue\", *b\"Hant\", [0; 2], 0),",
-                // SCRIPTS: Bosnian Serbian uses two, so it implies none.
+                "(*b\"zho\", *b\"Hans\", *b\"GB\", 0),",
+                "(*b\"zho\", *b\"Hant\", *b\"GB\", 0),",
+                // SCRIPTS: the only one for pa_GB, that of sr for sr_BA,
+                // which has two and no likely one of its own, and that of
+                // zh_GB, not of zh.
                 "(*b\"pan\", *b\"GB\", *b\"Arab\"),",
+                "(*b\"srp\", *b\"BA\", *b\"Cyrl\"),",
+                "(*b\"zho\", *b\"GB\", *b\"Hant\"),",
             ]
         );
 
@@ -1733,11 +1776,29 @@ mod tests {
     }
 
     #[test]
+    fn unsettled_scripts_are_an_error() {
+        let result = super::dates_module(
+            &fixture(crate::cldr::DATE_PATTERNS),
+            &fixture("main-locales.txt"),
+            &fixture(crate::cldr::SUPPLEMENTAL_DATA),
+            r#"<likelySubtags><likelySubtag from="sr" to="sr_Cyrl_RS"/></likelySubtags>"#,
+            &languages(),
+            &fixture_countries(),
+        );
+
+        assert_eq!(
+            result.unwrap_err().to_string(),
+            "likelySubtags.xml settles on none of zh_Hans_GB, zh_Hant_GB"
+        );
+    }
+
+    #[test]
     fn date_names_from_cldr() {
         let module = super::date_names_module(
             &fixture(crate::cldr::DATE_NAMES),
             &fixture("main-locales.txt"),
             &fixture(crate::cldr::SUPPLEMENTAL_DATA),
+            &fixture(crate::cldr::LIKELY_SUBTAGS),
             &languages(),
             &fixture_countries(),
         )
@@ -1762,6 +1823,8 @@ mod tests {
                 "(*b\"srp\", *b\"Latn\", *b\"BA\", 0),",
                 "(*b\"swe\", [0; 4], *b\"SE\", 4),",
                 "(*b\"yue\", *b\"Hant\", [0; 2], 0),",
+                "(*b\"zho\", *b\"Hans\", *b\"GB\", 0),",
+                "(*b\"zho\", *b\"Hant\", *b\"GB\", 0),",
             ]
         );
 

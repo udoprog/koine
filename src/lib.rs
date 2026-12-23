@@ -175,7 +175,8 @@
 //!   are the gregorian `dateFormats` and `timeFormats` of each locale in
 //!   `common/main`, and the names in its gregorian `months`, `days` and the
 //!   `am` and `pm` of its `dayPeriods`, resolved through `parentLocales`,
-//!   `root` and root's aliases.
+//!   `root` and root's aliases. Where a country writes a language in several
+//!   scripts, a locale without one uses that of CLDR's `likelySubtags`.
 //! * **Language flags** ([`language::Entry::flag`]):
 //!   `data/language/to-3166.csv`, a mapping from each language to the
 //!   country whose flag can stand for it. It is written and maintained by

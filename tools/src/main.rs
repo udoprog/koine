@@ -207,6 +207,7 @@ fn generate_dates(out: &mut Output<'_>) -> Result<()> {
             &out.read_cldr(cldr::DATE_PATTERNS)?,
             &out.read_cldr(cldr::MAIN_LOCALES)?,
             &out.read_cldr(cldr::SUPPLEMENTAL_DATA)?,
+            &out.read_cldr(cldr::LIKELY_SUBTAGS)?,
             &languages,
             &countries,
         )?,
@@ -218,6 +219,7 @@ fn generate_dates(out: &mut Output<'_>) -> Result<()> {
             &out.read_cldr(cldr::DATE_NAMES)?,
             &out.read_cldr(cldr::MAIN_LOCALES)?,
             &out.read_cldr(cldr::SUPPLEMENTAL_DATA)?,
+            &out.read_cldr(cldr::LIKELY_SUBTAGS)?,
             &languages,
             &countries,
         )?,
@@ -260,6 +262,7 @@ fn download_cldr(out: &mut Output<'_>) -> Result<()> {
     )
     .context(Message::DownloadedCldr)?;
 
+    cldr::likely_scripts(find(cldr::LIKELY_SUBTAGS)?).context(Message::DownloadedCldr)?;
     cldr::scripts(find(cldr::ENGLISH)?).context(Message::DownloadedCldr)?;
     cldr::date_pattern_rows(find(cldr::DATE_PATTERNS)?).context(Message::DownloadedCldr)?;
     cldr::date_name_rows(find(cldr::DATE_NAMES)?).context(Message::DownloadedCldr)?;

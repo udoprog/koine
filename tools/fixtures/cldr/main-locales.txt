@@ -20,4 +20,6 @@ sr_Cyrl_BA
 sr_Latn_BA
 sv_SE
 yue_Hant_HK
+zh_Hans_GB
+zh_Hant_GB
 zz_US

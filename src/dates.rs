@@ -4,10 +4,10 @@
 //!
 //! A locale without patterns of its own gets those of its language, in its
 //! script where one is given (`sr-Latn`) or implied by the country (`zh-TW`
-//! is `zh-Hant-TW`). A
-//! locale CLDR lacks altogether (including [`Locale::DEFAULT`]) gets the
-//! ones of `root`, which are ISO 8601 style. See
-//! [Data sources](crate#data-sources).
+//! is `zh-Hant-TW`, and `sr-ME`, written in two, is `sr-Latn-ME`, the
+//! likelier). A locale CLDR lacks altogether (including
+//! [`Locale::DEFAULT`]) gets the ones of `root`, which are ISO 8601 style.
+//! See [Data sources](crate#data-sources).
 //!
 //! The month, weekday and AM/PM names the patterns' name fields stand for
 //! come from the same locale ([`Locale::month_name`],
@@ -182,6 +182,41 @@ mod tests {
         }
 
         assert_eq!(l("zh-Hans-TW").time_pattern(Short), "HH:mm");
+
+        // CLDR has these in several scripts, and the country's likely one is
+        // not always the language's.
+        for (code, script) in [
+            ("zh-CN", "zh-Hans-CN"),
+            ("zh-HK", "zh-Hant-HK"),
+            ("zh-MO", "zh-Hant-MO"),
+            ("sr-RS", "sr-Cyrl-RS"),
+            ("sr-ME", "sr-Latn-ME"),
+            ("pa-PK", "pa-Arab-PK"),
+        ] {
+            let (plain, scripted) = (l(code), l(script));
+
+            for length in [Full, Long, Medium, Short] {
+                assert_eq!(plain.date_pattern(length), scripted.date_pattern(length));
+                assert_eq!(plain.time_pattern(length), scripted.time_pattern(length));
+            }
+
+            for month in 1..=12 {
+                assert_eq!(
+                    plain.month_name(month, Context::Format, Width::Wide),
+                    scripted.month_name(month, Context::Format, Width::Wide),
+                    "{code}"
+                );
+            }
+        }
+
+        assert_eq!(l("zh-HK").date_pattern(Short), "d/M/y");
+        assert_eq!(l("zh-HK").time_pattern(Short), "ah:mm");
+        assert_eq!(l("zh-CN").date_pattern(Short), "y/M/d");
+        assert_eq!(l("zh-CN").time_pattern(Short), "HH:mm");
+
+        let january = |code| l(code).month_name(1, Context::Format, Width::Wide);
+        assert_eq!(january("sr-ME"), Some("januar"));
+        assert_eq!(january("sr-RS"), Some("јануар"));
 
         // A script CLDR has no locale for, which is the language's own.
         assert_eq!(l("en-Latn-US"), l("en-US").with_script(crate::Script::LATN));

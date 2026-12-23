@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE supplementalData SYSTEM "../../common/dtd/ldmlSupplemental.dtd">
+<!-- A cut-down fixture in the shape of CLDR's likelySubtags.xml. -->
+<supplementalData>
+	<version number="$Revision$"/>
+	<likelySubtags>
+		<likelySubtag from="sr" to="sr_Cyrl_RS"/>
+		<likelySubtag from="sr_ME" to="sr_Latn_ME"/>
+		<likelySubtag from="zh" to="zh_Hans_CN"/>
+		<likelySubtag from="zh_GB" to="zh_Hant_GB"/>
+		<likelySubtag from="zh_Bopo" to="zh_Bopo_TW"/>
+	</likelySubtags>
+</supplementalData>
