@@ -62,6 +62,9 @@ jobs:
     - run: cargo clippy -p koine --all-targets --no-default-features --features country
     - run: cargo clippy -p koine --all-targets --no-default-features --features script
     - run: cargo clippy -p koine --all-targets --no-default-features --features locale
+    - run: cargo clippy -p koine --all-targets --no-default-features --features defaults
+    - run: cargo clippy -p koine --all-targets --no-default-features --features dates
+    - run: cargo clippy -p koine --all-targets --no-default-features --features jiff
     - run: 'cargo clippy -p koine --all-targets --no-default-features --features alloc,locale'
     - run: 'cargo clippy -p koine --all-targets --no-default-features --features language,serde'
     - run: 'cargo clippy -p koine --all-targets --no-default-features --features language,musli02'

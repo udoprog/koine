@@ -28,7 +28,7 @@ rustdoc-args = ["--cfg", "koine_docsrs"]
 # can be added beside them.
 [features]
 default = ["std", "language", "country", "script", "locale"]
-std = ["alloc", "phf?/std", "serde?/std", "musli-core02?/std", "sqll-core?/std"]
+std = ["alloc", "phf?/std", "serde?/std", "musli-core02?/std", "sqll-core?/std", "jiff?/std"]
 alloc = ["serde?/alloc", "musli-core02?/alloc", "sqll-core?/alloc"]
 language = ["dep:phf"]
 country = ["dep:phf"]
