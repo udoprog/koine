@@ -1,5 +1,6 @@
 //! Locales: the [`Locale`] value type, a [`Language`] with an optional
-//! [`Country`], and the table of valid language+country combinations.
+//! [`Script`] and [`Country`], and the table of valid language+country
+//! combinations.
 //!
 //! The table lists each language and country that a locale in
 //! [Unicode CLDR]'s `common/main` combines, such as `en_US` or `sr_Latn_RS`
@@ -25,7 +26,7 @@
 use core::fmt;
 use core::str::FromStr;
 
-use crate::{Country, Language};
+use crate::{Country, Language, Script};
 
 /// A single valid language+country combination in the table.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -188,27 +189,68 @@ pub fn contains(language: &str, country: &str) -> bool {
     }
 }
 
-/// A locale: a [`Language`] and an optional [`Country`], for example `en-US`,
-/// `pt-BR` or a bare `en`.
+/// A locale: a [`Language`] with an optional [`Script`] and [`Country`], for
+/// example `en-US`, `zh-Hant-TW`, `sr-Latn` or a bare `en`.
 ///
-/// It displays as the language's [`Language::to_tag`], its ISO 639-1 code
-/// where it has one and its ISO 639-3 code otherwise, followed by `-` and
-/// the country when one is set, and parses from that form with either
-/// language code. [`Locale::display_name`] renders its English name
-/// instead, such as `English (United States)`.
+/// It displays as a BCP 47 language tag: the language's
+/// [`Language::to_tag`], its ISO 639-1 code where it has one and its
+/// ISO 639-3 code otherwise, followed by `-` and the script and `-` and the
+/// country when they are set. It parses from that form with either language
+/// code. [`Locale::display_name`] renders its English name instead, such as
+/// `English (United States)`.
 ///
-/// The 64-bit integer form ([`Locale::to_u64`]) keeps the language in the
-/// low 32 bits and the country in the high 32 bits, so a value whose high
-/// bits are zero is a bare [`Language`] with [`Country::DEFAULT`].
+/// The script is kept as given: `zh-Hant-TW` and `zh-TW` are different
+/// locales, although the script is implied in the second.
+///
+/// All three fit in eight bytes, also as a stable 64-bit integer
+/// ([`Locale::to_u64`]). Locales are ordered by language, then script, then
+/// country, an unset one first.
 ///
 /// [`Locale::DEFAULT`] (both components default) is a sentinel for "no
 /// locale". A locale that is not [`Locale::DEFAULT`] always names a real
 /// language. A locale need not be in the [table](crate::locale::contains):
-/// any language may pair with any country.
+/// any language may pair with any script and country.
 #[derive(Default, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub struct Locale {
-    language: Language,
-    country: Country,
+pub struct Locale(
+    /// The language's 3 letters in the high 24 bits, then 4 zero bits and the
+    /// script in 20 (see [`pack_script`]), then the country's 2 letters in the
+    /// low 16. Unset parts are zero. The derived ordering relies on this
+    /// layout, which is not the one of [`Locale::to_u64`].
+    u64,
+);
+
+/// Pack a script in 20 bits: 5 for each letter, counted from 1, the first
+/// letter highest. `DEFAULT` is 0.
+const fn pack_script(script: Script) -> u32 {
+    let [a, b, c, d] = script.to_raw();
+
+    // The low 5 bits of an ASCII letter in either case are its number.
+    const fn letter(b: u8) -> u32 {
+        (b & 0x1f) as u32
+    }
+
+    (letter(a) << 15) | (letter(b) << 10) | (letter(c) << 5) | letter(d)
+}
+
+/// The inverse of [`pack_script`], or `None` if the value is not a packed
+/// script. The script need not be in the table.
+const fn unpack_script(value: u32) -> Option<Script> {
+    if value == 0 {
+        return Some(Script::DEFAULT);
+    }
+
+    if value >> 20 != 0 {
+        return None;
+    }
+
+    // Anything but 1 to 26 makes a byte that is not a letter, which
+    // `from_raw_shape` rejects.
+    Script::from_raw_shape([
+        0x40 | (value >> 15) as u8,
+        0x60 | ((value >> 10) & 0x1f) as u8,
+        0x60 | ((value >> 5) & 0x1f) as u8,
+        0x60 | (value & 0x1f) as u8,
+    ])
 }
 
 /// Error produced when a string cannot be parsed as a [`Locale`].
@@ -222,6 +264,10 @@ pub struct Locale {
 /// let err = "zz-US".parse::<Locale>().unwrap_err();
 /// assert_eq!(err.kind(), ParseLocaleErrKind::UnknownLanguage);
 /// assert_eq!(err.to_string(), "unknown language in locale code");
+///
+/// let err = "en-Abcd".parse::<Locale>().unwrap_err();
+/// assert_eq!(err.kind(), ParseLocaleErrKind::UnknownScript);
+/// assert_eq!(err.to_string(), "unknown script in locale code");
 ///
 /// let err = "en-ZZ".parse::<Locale>().unwrap_err();
 /// assert_eq!(err.kind(), ParseLocaleErrKind::UnknownCountry);
@@ -245,10 +291,13 @@ pub enum ParseLocaleErrKind {
     /// The language part is a 2- or 3-letter code that is not in the ISO 639
     /// table, such as in `"zz-US"`.
     UnknownLanguage,
+    /// The script part is a 4-letter code that is not in the ISO 15924 table,
+    /// such as in `"en-Abcd"`.
+    UnknownScript,
     /// The country part is a 2-letter code that is not an assigned
     /// ISO 3166-1 alpha-2 code, such as in `"en-ZZ"`.
     UnknownCountry,
-    /// Not of the form `language[-country]`, such as `"en_US"`, `"en-"`,
+    /// Not of the form `language[-script][-country]`, such as `"en_US"`, `"en-"`,
     /// `"en-USA"` or `"default-US"`.
     Malformed,
 }
@@ -271,6 +320,7 @@ impl fmt::Display for ParseLocaleErr {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self.kind {
             ParseLocaleErrKind::UnknownLanguage => "unknown language in locale code",
+            ParseLocaleErrKind::UnknownScript => "unknown script in locale code",
             ParseLocaleErrKind::UnknownCountry => "unknown country in locale code",
             ParseLocaleErrKind::Malformed => "malformed locale code",
         })
@@ -280,12 +330,10 @@ impl fmt::Display for ParseLocaleErr {
 impl core::error::Error for ParseLocaleErr {}
 
 impl Locale {
-    /// The sentinel for "no locale": [`Language::DEFAULT`] and
-    /// [`Country::DEFAULT`]. It displays as `"default"`.
-    pub const DEFAULT: Locale = Locale {
-        language: Language::DEFAULT,
-        country: Country::DEFAULT,
-    };
+    /// The sentinel for "no locale": [`Language::DEFAULT`],
+    /// [`Script::DEFAULT`] and [`Country::DEFAULT`]. It displays as
+    /// `"default"`.
+    pub const DEFAULT: Locale = Locale(0);
 
     /// English (United States).
     ///
@@ -295,41 +343,78 @@ impl Locale {
     /// assert_eq!(Locale::EN_US, Locale::new(Language::ENG, Country::US));
     /// assert_eq!(Locale::EN_US.to_string(), "en-US");
     /// ```
-    pub const EN_US: Locale = Locale {
-        language: Language::ENG,
-        country: Country::US,
-    };
+    pub const EN_US: Locale = Locale::new(Language::ENG, Country::US);
 
     /// The locale of a string whose language is unknown: [`Language::UND`]
-    /// with no country.
-    pub const UNKNOWN: Locale = Locale {
-        language: Language::UND,
-        country: Country::DEFAULT,
-    };
+    /// with no script or country.
+    pub const UNKNOWN: Locale = Locale::new(Language::UND, Country::DEFAULT);
 
-    /// Construct a locale from its language and country components.
+    /// Construct a locale from its language and country components, with
+    /// [`Script::DEFAULT`]. Use [`Locale::with_script`] to give it a script.
     #[inline]
     pub const fn new(language: Language, country: Country) -> Self {
-        Self { language, country }
+        Self::from_parts(language, Script::DEFAULT, country)
+    }
+
+    #[inline]
+    const fn from_parts(language: Language, script: Script, country: Country) -> Self {
+        // A language is 3 letters and a country 2, so these shift out only
+        // padding.
+        let language = (u32::from_be_bytes(language.to_raw()) >> 8) as u64;
+        let country = (u32::from_be_bytes(country.to_raw()) >> 16) as u64;
+        Self((language << 40) | ((pack_script(script) as u64) << 16) | country)
+    }
+
+    /// This locale with its script replaced, or removed by
+    /// [`Script::DEFAULT`].
+    ///
+    /// ```
+    /// use koine::{Country, Language, Locale, Script};
+    ///
+    /// let locale = Locale::new(Language::new(b"zho"), Country::new(b"TW"));
+    /// assert_eq!(locale.with_script(Script::HANT).to_string(), "zh-Hant-TW");
+    /// assert_eq!(locale.with_script(Script::HANT).with_script(Script::DEFAULT), locale);
+    /// ```
+    #[inline]
+    #[must_use]
+    pub const fn with_script(self, script: Script) -> Self {
+        Self::from_parts(self.language(), script, self.country())
     }
 
     /// The language component.
     #[inline]
     pub const fn language(&self) -> Language {
-        self.language
+        Language::from_raw_unchecked((((self.0 >> 40) as u32) << 8).to_be_bytes())
+    }
+
+    /// The script component, [`Script::DEFAULT`] when none is given.
+    ///
+    /// ```
+    /// use koine::{Locale, Script};
+    ///
+    /// assert_eq!("sr-Latn-RS".parse::<Locale>()?.script(), Script::LATN);
+    /// assert_eq!("sr-RS".parse::<Locale>()?.script(), Script::DEFAULT);
+    /// # Ok::<_, koine::locale::ParseLocaleErr>(())
+    /// ```
+    #[inline]
+    pub const fn script(&self) -> Script {
+        match unpack_script((self.0 >> 16) as u32 & 0xff_ffff) {
+            Some(script) => script,
+            None => Script::DEFAULT,
+        }
     }
 
     /// The country component.
     #[inline]
     pub const fn country(&self) -> Country {
-        self.country
+        Country::from_raw_unchecked(((self.0 as u32) << 16).to_be_bytes())
     }
 
     /// Whether the language is [`Language::DEFAULT`], which is what makes
     /// this the [`Locale::DEFAULT`] sentinel.
     #[inline]
     pub const fn is_default(&self) -> bool {
-        self.language.is_default()
+        self.language().is_default()
     }
 
     /// This locale, or `other` if this is [`Locale::DEFAULT`].
@@ -360,15 +445,16 @@ impl Locale {
     /// assert_eq!(Locale::DEFAULT.flag(), None);
     /// ```
     pub fn flag(&self) -> Option<&'static str> {
-        if !self.country.is_default() {
-            return self.country.to_iso().map(|c| c.alpha2);
+        if !self.country().is_default() {
+            return self.country().to_iso().map(|c| c.alpha2);
         }
 
-        self.language.to_iso().and_then(|l| l.flag)
+        self.language().to_iso().and_then(|l| l.flag)
     }
 
     /// Whether this language and country are a valid combination in the
-    /// [table](crate::locale::contains). A locale without a country is not.
+    /// [table](crate::locale::contains), whatever the script. A locale without
+    /// a country is not.
     ///
     /// ```
     /// use koine::{Locale, Language, Country};
@@ -377,26 +463,51 @@ impl Locale {
     /// assert!(!Locale::new(Language::ENG, Country::DEFAULT).is_listed());
     /// ```
     pub fn is_listed(&self) -> bool {
-        match (self.language.to_id(), self.country.to_iso()) {
+        match (self.language().to_id(), self.country().to_iso()) {
             (Some(language), Some(country)) => contains(language, country.alpha2),
             _ => false,
         }
     }
 
     /// The 64-bit integer representation: country in the high 32 bits,
-    /// language in the low 32 bits, each its four raw bytes big-endian.
+    /// language in the low 32 bits, each its four raw bytes big-endian, and
+    /// the script in the bits those leave as padding.
+    ///
+    /// The script takes 20 bits, 5 for each letter with `a` as 1 and the first
+    /// letter highest. Its low 8 bits are bits 0 to 7 of the integer and its
+    /// high 12 bits are bits 32 to 43. They are zero without a script. This
+    /// format is stable.
     ///
     /// ```
     /// use koine::Locale;
     ///
     /// assert_eq!(Locale::from_u64(Locale::EN_US.to_u64()), Locale::EN_US);
     /// assert_eq!(Locale::DEFAULT.to_u64(), 0);
+    ///
+    /// let zh_hant_tw: Locale = "zh-Hant-TW".parse()?;
+    /// assert_eq!(zh_hant_tw.to_u64(), 0x5457_0405_7a68_6fd4);
+    /// # Ok::<_, koine::locale::ParseLocaleErr>(())
     /// ```
     #[inline]
     pub const fn to_u64(self) -> u64 {
-        let language = u32::from_be_bytes(self.language.to_raw()) as u64;
-        let country = u32::from_be_bytes(self.country.to_raw()) as u64;
-        (country << 32) | language
+        let language = u32::from_be_bytes(self.language().to_raw()) as u64;
+        let country = u32::from_be_bytes(self.country().to_raw()) as u64;
+        let script = pack_script(self.script()) as u64;
+        ((country | (script >> 8)) << 32) | language | (script & 0xff)
+    }
+
+    /// Split the integer of [`Locale::to_u64`] into the raw language, packed
+    /// script and raw country.
+    #[inline]
+    const fn split_u64(value: u64) -> ([u8; 4], u32, [u8; 4]) {
+        let high = (value >> 32) as u32;
+        let low = value as u32;
+
+        (
+            (low & 0xffff_ff00).to_be_bytes(),
+            ((high & 0xffff) << 8) | (low & 0xff),
+            (high & 0xffff_0000).to_be_bytes(),
+        )
     }
 
     /// Rebuild a locale from its 64-bit integer representation, the inverse
@@ -404,18 +515,22 @@ impl Locale {
     /// its `DEFAULT`.
     #[inline]
     pub const fn from_u64(value: u64) -> Self {
-        Self {
-            language: Language::new(&(value as u32).to_be_bytes()),
-            country: Country::new(&((value >> 32) as u32).to_be_bytes()),
-        }
+        let (language, script, country) = Self::split_u64(value);
+
+        let script = match unpack_script(script) {
+            Some(script) => Script::new(&script.to_raw()),
+            None => Script::DEFAULT,
+        };
+
+        Self::from_parts(Language::new(&language), script, Country::new(&country))
     }
 
     /// Rebuild a locale from its 64-bit integer representation like
     /// [`Locale::from_u64`], but keep a component that is missing from the
-    /// current tables as long as it is well formed: a lowercase language code
-    /// and an uppercase country code of up to four ASCII letters padded with
-    /// zero bytes, or zero. A code retired from the tables after it was stored
-    /// therefore reads back intact. Returns `None` if either component is
+    /// current tables as long as it is well formed: a language code of 3
+    /// lowercase letters, a script of 4 letters and a country code of 2
+    /// uppercase letters, or zero. A code retired from the tables after it was
+    /// stored therefore reads back intact. Returns `None` if any component is
     /// malformed.
     ///
     /// ```
@@ -435,21 +550,27 @@ impl Locale {
     /// ```
     #[inline]
     pub const fn from_u64_lossless(value: u64) -> Option<Self> {
-        let Some(language) = Language::from_raw_shape((value as u32).to_be_bytes()) else {
+        let (language, script, country) = Self::split_u64(value);
+
+        let Some(language) = Language::from_raw_shape(language) else {
             return None;
         };
 
-        let Some(country) = Country::from_raw_shape(((value >> 32) as u32).to_be_bytes()) else {
+        let Some(script) = unpack_script(script) else {
             return None;
         };
 
-        Some(Self { language, country })
+        let Some(country) = Country::from_raw_shape(country) else {
+            return None;
+        };
+
+        Some(Self::from_parts(language, script, country))
     }
 
-    /// Build from a `language[-country]` ISO code (case-insensitive), such as
-    /// `"en-US"`, `"eng-US"` or `"en"`. An empty string or `"default"` maps
-    /// to [`Locale::DEFAULT`]. Returns `None` for anything else, including a
-    /// language or country part of `"default"`.
+    /// Build from a `language[-script][-country]` code (case-insensitive),
+    /// such as `"en-US"`, `"eng-US"`, `"zh-Hant-TW"` or `"en"`. An empty
+    /// string or `"default"` maps to [`Locale::DEFAULT`]. Returns `None` for
+    /// anything else, including a part of `"default"`.
     ///
     /// Use this to read back a stored or serialized value, where
     /// `"default"` has to round-trip. For input that must name a real
@@ -473,6 +594,7 @@ impl Locale {
     fn parse(code: &str) -> Result<Self, ParseLocaleErr> {
         use crate::country::ParseCountryErrKind;
         use crate::language::ParseLanguageErrKind;
+        use crate::script::ParseScriptErrKind;
 
         const MALFORMED: ParseLocaleErr = ParseLocaleErr::new(ParseLocaleErrKind::Malformed);
 
@@ -482,9 +604,19 @@ impl Locale {
             return Ok(Self::DEFAULT);
         }
 
-        let (language, country) = match code.split_once('-') {
-            Some((language, country)) => (language, Some(country)),
+        let (language, rest) = match code.split_once('-') {
+            Some((language, rest)) => (language, Some(rest)),
             None => (code, None),
+        };
+
+        // Only a script has 4 characters.
+        let (script, country) = match rest {
+            None => (None, None),
+            Some(rest) => match rest.split_once('-') {
+                Some((script, country)) => (Some(script), Some(country)),
+                None if rest.len() == 4 => (Some(rest), None),
+                None => (None, Some(rest)),
+            },
         };
 
         let language = match Language::parse(language) {
@@ -494,6 +626,16 @@ impl Locale {
                 return Err(ParseLocaleErr::new(ParseLocaleErrKind::UnknownLanguage));
             }
             Err(_) => return Err(MALFORMED),
+        };
+
+        let script = match script.map(Script::parse) {
+            None => Script::DEFAULT,
+            Some(Ok(script)) if script.is_default() => return Err(MALFORMED),
+            Some(Ok(script)) => script,
+            Some(Err(e)) if e.kind() == ParseScriptErrKind::Unknown => {
+                return Err(ParseLocaleErr::new(ParseLocaleErrKind::UnknownScript));
+            }
+            Some(Err(_)) => return Err(MALFORMED),
         };
 
         let country = match country.map(Country::parse) {
@@ -506,13 +648,12 @@ impl Locale {
             Some(Err(_)) => return Err(MALFORMED),
         };
 
-        Ok(Self { language, country })
+        Ok(Self::from_parts(language, script, country))
     }
 
-    /// Build from a `language[-country]` ISO code (case-insensitive), like
-    /// [`Locale::from_iso`], but never returns [`Locale::DEFAULT`]: an empty
-    /// string, `"default"` and a language or country part of `"default"` all
-    /// give `None`.
+    /// Build from a `language[-script][-country]` code (case-insensitive),
+    /// like [`Locale::from_iso`], but never returns [`Locale::DEFAULT`]: an
+    /// empty string, `"default"` and a part of `"default"` all give `None`.
     ///
     /// Use this for input that must name a real locale, such as user or
     /// browser input.
@@ -533,8 +674,9 @@ impl Locale {
     }
 
     /// The English name of this locale for display: the language's
-    /// [name](Language::name), followed by the country's
-    /// [name](Country::name) in parentheses when one is set. A code missing
+    /// [name](Language::name), followed in parentheses by the script's
+    /// [name](crate::script::Entry::qualifier) and the country's
+    /// [name](Country::name) when they are set. A code missing
     /// from its table shows as the code, and [`Locale::DEFAULT`] as
     /// `"default"`, as in its string form.
     ///
@@ -546,6 +688,10 @@ impl Locale {
     /// assert_eq!(Locale::EN_US.display_name().to_string(), "English (United States)");
     /// assert_eq!(Locale::new(Language::ENG, Country::DEFAULT).display_name().to_string(), "English");
     /// assert_eq!(Locale::DEFAULT.display_name().to_string(), "default");
+    ///
+    /// let zh_hant_tw: Locale = "zh-Hant-TW".parse()?;
+    /// assert_eq!(zh_hant_tw.display_name().to_string(), "Chinese (Traditional, Taiwan)");
+    /// # Ok::<_, koine::locale::ParseLocaleErr>(())
     /// ```
     #[inline]
     pub fn display_name(&self) -> impl fmt::Display + use<> {
@@ -558,7 +704,9 @@ struct DisplayName(Locale);
 
 impl fmt::Display for DisplayName {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let Locale { language, country } = self.0;
+        let language = self.0.language();
+        let script = self.0.script();
+        let country = self.0.country();
 
         if language.is_default() {
             return f.write_str("default");
@@ -566,9 +714,20 @@ impl fmt::Display for DisplayName {
 
         f.write_str(language.name().unwrap_or(language.as_str()))?;
 
+        let mut separator = " (";
+
+        if !script.is_default() {
+            f.write_str(separator)?;
+            f.write_str(script.to_iso().map_or(script.as_str(), |s| s.qualifier))?;
+            separator = ", ";
+        }
+
         if !country.is_default() {
-            f.write_str(" (")?;
+            f.write_str(separator)?;
             f.write_str(country.name().unwrap_or(country.as_str()))?;
+        }
+
+        if !script.is_default() || !country.is_default() {
             f.write_str(")")?;
         }
 
@@ -582,13 +741,17 @@ impl fmt::Display for Locale {
             return f.write_str("default");
         }
 
-        match self.language.to_tag() {
-            Some(tag) => f.write_str(tag)?,
-            None => f.write_str(self.language.as_str())?,
+        let language = self.language();
+        let script = self.script();
+        let country = self.country();
+        f.write_str(language.to_tag().unwrap_or(language.as_str()))?;
+
+        if !script.is_default() {
+            write!(f, "-{script}")?;
         }
 
-        if !self.country.is_default() {
-            write!(f, "-{}", self.country)?;
+        if !country.is_default() {
+            write!(f, "-{country}")?;
         }
 
         Ok(())
@@ -640,7 +803,7 @@ impl<'de> serde::Deserialize<'de> for Locale {
 
             #[inline]
             fn expecting(&self, formatter: &mut fmt::Formatter) -> fmt::Result {
-                formatter.write_str("a 'language[-country]' locale code or 'default'")
+                formatter.write_str("a 'language[-script][-country]' locale code or 'default'")
             }
 
             #[inline]
@@ -673,8 +836,8 @@ macro_rules! locale_musli {
                 // Not `musli::display::encode`: it formats through
                 // `Encoder::collect_string`, which allocates a buffer from the
                 // context's allocator. The longest form is a 3-letter
-                // language, `-` and a 2-letter country, so a stack buffer
-                // does.
+                // language, a 4-letter script and a 2-letter country with `-`
+                // between, so a stack buffer does.
                 let mut buf = Buf::default();
                 fmt::write(&mut buf, format_args!("{self}")).map_err(|_| {
                     $musli::Context::message(encoder.cx(), "locale longer than expected")
@@ -861,6 +1024,16 @@ mod tests {
             ("zz-US", UnknownLanguage),
             ("zzz-US", UnknownLanguage),
             ("zz-USA", UnknownLanguage),
+            ("zz-Hant-TW", UnknownLanguage),
+            ("zh-Abcd", UnknownScript),
+            ("zh-Abcd-TW", UnknownScript),
+            ("zh-Hant-ZZ", UnknownCountry),
+            ("zh-Hant-", Malformed),
+            ("zh--TW", Malformed),
+            ("zh-TW-Hant", Malformed),
+            ("zh-default-TW", Malformed),
+            ("zh-Hant-TW-x", Malformed),
+            ("de-1996", Malformed),
             ("en-ZZ", UnknownCountry),
             ("eng-zz", UnknownCountry),
             ("en_US", Malformed),
@@ -921,6 +1094,81 @@ mod tests {
             Country::from_raw_unchecked(*b"QQ\0\0"),
         );
         assert_eq!(locale.display_name().to_string(), "Swedish (QQ)");
+    }
+
+    #[test]
+    fn scripts_round_trip() {
+        for entry in crate::script::iter() {
+            let script = entry.to_script();
+            assert_eq!(unpack_script(pack_script(script)), Some(script));
+
+            for country in [Country::DEFAULT, Country::US] {
+                let locale = Locale::new(Language::ENG, country).with_script(script);
+                assert_eq!(locale.language(), Language::ENG);
+                assert_eq!(locale.script(), script);
+                assert_eq!(locale.country(), country);
+                assert_eq!(locale.to_string().parse::<Locale>(), Ok(locale));
+                assert_eq!(Locale::from_u64(locale.to_u64()), locale);
+                assert_eq!(Locale::from_u64_lossless(locale.to_u64()), Some(locale));
+            }
+        }
+    }
+
+    #[test]
+    fn parses_scripts_in_any_case() {
+        for code in ["zh-Hant-TW", "zh-hant-tw", "ZH-HANT-TW", "zho-hANT-Tw"] {
+            assert_eq!(code.parse::<Locale>().unwrap().to_string(), "zh-Hant-TW");
+        }
+    }
+
+    #[test]
+    fn is_eight_bytes() {
+        assert_eq!(size_of::<Locale>(), 8);
+    }
+
+    #[test]
+    fn orders_by_language_script_country() {
+        let sorted = [
+            "default",
+            "sr",
+            "sr-BA",
+            "sr-RS",
+            "sr-Cyrl",
+            "sr-Cyrl-RS",
+            "sr-Latn",
+            "sr-Latn-BA",
+            "zh",
+            "zh-TW",
+            "zh-Hans",
+            "zh-Hant",
+            "zh-Hant-HK",
+        ]
+        .map(|code| code.parse::<Locale>().unwrap());
+
+        assert!(sorted.is_sorted());
+    }
+
+    /// An unknown script is dropped by `from_u64` and kept by
+    /// `from_u64_lossless`; bits that are not a script are rejected.
+    #[test]
+    fn unknown_and_malformed_packed_scripts() {
+        let en_us = Locale::EN_US.to_u64();
+        // "Abcd".
+        let value = en_us | (0x88 << 32) | 0x64;
+        assert_eq!(Locale::from_u64(value), Locale::EN_US);
+        let locale = Locale::from_u64_lossless(value).unwrap();
+        assert_eq!(locale.to_string(), "en-Abcd-US");
+        assert_eq!(locale.to_u64(), value);
+        assert_eq!(
+            locale.display_name().to_string(),
+            "English (Abcd, United States)"
+        );
+
+        // One letter alone, a letter past Z, and above the 20 bits.
+        for bits in [0x01, 0x0fff_0000_00ff, 0x1000_0000_0000] {
+            assert_eq!(Locale::from_u64_lossless(en_us | bits), None, "{bits:#x}");
+            assert_eq!(Locale::from_u64(en_us | bits), Locale::EN_US, "{bits:#x}");
+        }
     }
 
     #[test]

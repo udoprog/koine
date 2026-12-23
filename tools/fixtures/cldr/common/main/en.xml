@@ -7,6 +7,14 @@
 		<language type="en"/>
 	</identity>
 	<localeDisplayNames>
+		<scripts>
+			<script type="Arab">Arabic</script>
+			<script type="Arab" alt="variant">Perso-Arabic</script>
+			<script type="Hant">Traditional</script>
+			<script type="Hant" alt="stand-alone">Traditional Han</script>
+			<script type="Latn">Latin</script>
+			<script type="Qaag">Zawgyi</script>
+		</scripts>
 		<territories>
 			<territory type="001">world</territory>
 			<territory type="002">Africa</territory>

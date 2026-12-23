@@ -2,7 +2,9 @@
 //! medium and short formats of each locale, as the pattern strings of
 //! [UTS #35] with their quotes intact (`M/d/yy`, `h:mm a`, `'kl'. HH.mm`).
 //!
-//! A locale without patterns of its own gets those of its language, and a
+//! A locale without patterns of its own gets those of its language, in its
+//! script where one is given (`sr-Latn`) or implied by the country (`zh-TW`
+//! is `zh-Hant-TW`). A
 //! locale CLDR lacks altogether (including [`Locale::DEFAULT`]) gets the
 //! ones of `root`, which are ISO 8601 style. See
 //! [Data sources](crate#data-sources).
@@ -65,22 +67,38 @@ pub enum FormatLength {
     Short,
 }
 
-/// The set a locale uses in a generated table of language and country
-/// entries: its own, else its language's, else set 0 (`root`'s).
-fn entry(locale: &Locale, entries: &[([u8; 3], [u8; 2], u16)]) -> u16 {
-    let language = locale.language().to_raw();
-    let language = [language[0], language[1], language[2]];
-    let country = locale.country().to_raw();
+/// An entry of a generated table: a language, script and country, zeros where
+/// not given, and the set they use.
+type Entry = ([u8; 3], [u8; 4], [u8; 2], u16);
 
-    let find = |country: [u8; 2]| {
-        entries
+/// The set a locale uses in a generated table: its own, else the one without
+/// its country, without its script, or of its language alone, else set 0
+/// (`root`'s).
+fn entry(locale: &Locale, entries: &[Entry]) -> u16 {
+    let [a, b, c, _] = locale.language().to_raw();
+    let language = [a, b, c];
+    let [a, b, ..] = locale.country().to_raw();
+    let country = [a, b];
+
+    let script = if locale.script().is_default() {
+        generated::SCRIPTS
             .binary_search_by(|(l, c, _)| (l, c).cmp(&(&language, &country)))
-            .ok()
-            .map(|i| entries[i].2)
+            .map_or([0; 4], |i| generated::SCRIPTS[i].2)
+    } else {
+        locale.script().to_raw()
     };
 
-    find([country[0], country[1]])
-        .or_else(|| find([0; 2]))
+    let find = |script: [u8; 4], country: [u8; 2]| {
+        entries
+            .binary_search_by(|(l, s, c, _)| (l, s, c).cmp(&(&language, &script, &country)))
+            .ok()
+            .map(|i| entries[i].3)
+    };
+
+    find(script, country)
+        .or_else(|| find(script, [0; 2]))
+        .or_else(|| find([0; 4], country))
+        .or_else(|| find([0; 4], [0; 2]))
         .unwrap_or(0)
 }
 
@@ -151,6 +169,28 @@ mod tests {
         // CLDR's zh_TW is zh_Hant_TW.
         assert_eq!(l("zh-TW").date_pattern(Short), "y/M/d");
         assert_eq!(l("zh").date_pattern(Short), "y/M/d");
+    }
+
+    #[test]
+    fn scripts() {
+        use FormatLength::*;
+
+        // Given, implied by the country, and without a country.
+        for code in ["zh-Hant-TW", "zh-TW", "zh-Hant"] {
+            assert_eq!(l(code).date_pattern(Medium), "y年M月d日", "{code}");
+            assert_eq!(l(code).time_pattern(Short), "Bh:mm", "{code}");
+        }
+
+        assert_eq!(l("zh-Hans-TW").time_pattern(Short), "HH:mm");
+
+        // A script CLDR has no locale for, which is the language's own.
+        assert_eq!(l("en-Latn-US"), l("en-US").with_script(crate::Script::LATN));
+        assert_eq!(l("en-Latn-US").date_pattern(Short), "M/d/yy");
+        assert_eq!(l("en-Latn-AU").date_pattern(Short), "d/M/yy");
+
+        // Somali is not usually in Arabic, so it does not use Somali's.
+        assert_eq!(l("so-Arab").date_pattern(Short), "y-MM-dd");
+        assert_ne!(l("so").date_pattern(Short), "y-MM-dd");
     }
 
     #[test]

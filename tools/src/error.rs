@@ -113,6 +113,8 @@ pub enum Message {
     NoCombinations,
     #[message("No ISO 3166-1 countries found in the CLDR data")]
     NoCountries,
+    #[message("en.xml names no scripts")]
+    NoScripts,
     #[message("The tools crate is not inside a repository")]
     NoRepositoryRoot,
     #[message("Dataset has no data rows")]
@@ -173,6 +175,10 @@ pub enum Message {
     ReadOnly(String),
     #[message("{0} names the same locale as another")]
     SameLocale(String),
+    #[message("en.xml names a script {0:?}, which is not an ISO 15924 code")]
+    ScriptCode(String),
+    #[message("A script without type")]
+    ScriptWithoutType,
     #[message("A territoryCodes entry without type")]
     TerritoryCodesWithoutType,
     #[message("A territory without type")]

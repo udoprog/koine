@@ -4,7 +4,7 @@ version = "0.4.0"
 authors = ["John-John Tedro <udoprog@tedro.se>"]
 edition = "2024"
 rust-version = "1.95"
-description = "Locale primitives: ISO 639 languages, ISO 3166-1 countries and valid language+country locales, as compact value types over generated static tables."
+description = "Locale primitives: ISO 639 languages, ISO 3166-1 countries, ISO 15924 scripts and locales combining them, as compact value types over generated static tables."
 documentation = "https://docs.rs/koine"
 readme = "README.md"
 repository = "https://github.com/udoprog/koine"
@@ -27,12 +27,13 @@ rustdoc-args = ["--cfg", "koine_docsrs"]
 # Pre-1.0 public dependencies are named after their version so a later one
 # can be added beside them.
 [features]
-default = ["std", "language", "country", "locale"]
+default = ["std", "language", "country", "script", "locale"]
 std = ["alloc", "phf?/std", "serde?/std", "musli-core02?/std", "sqll-core?/std"]
 alloc = ["serde?/alloc", "musli-core02?/alloc", "sqll-core?/alloc"]
 language = ["dep:phf"]
 country = ["dep:phf"]
-locale = ["language", "country"]
+script = ["dep:phf"]
+locale = ["language", "country", "script"]
 defaults = ["country"]
 dates = ["locale"]
 serde = ["dep:serde"]

@@ -26,6 +26,7 @@ jobs:
     - run: cargo test --workspace --all-features --all-targets
     - run: cargo test -p koine --no-default-features --features language
     - run: cargo test -p koine --no-default-features --features country
+    - run: cargo test -p koine --no-default-features --features script
     - run: cargo test -p koine --no-default-features --features locale
     - run: cargo test -p koine --no-default-features --features alloc,locale
     - run: cargo test --workspace --all-features --doc
@@ -59,6 +60,7 @@ jobs:
     - run: cargo clippy -p koine --all-targets --no-default-features
     - run: cargo clippy -p koine --all-targets --no-default-features --features language
     - run: cargo clippy -p koine --all-targets --no-default-features --features country
+    - run: cargo clippy -p koine --all-targets --no-default-features --features script
     - run: cargo clippy -p koine --all-targets --no-default-features --features locale
     - run: 'cargo clippy -p koine --all-targets --no-default-features --features alloc,locale'
     - run: 'cargo clippy -p koine --all-targets --no-default-features --features language,serde'

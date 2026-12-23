@@ -29,6 +29,7 @@ const LANGUAGES_TO_3166: &str = "data/language/to-3166.csv";
 // Generated, committed table modules.
 const LANGUAGE_GENERATED: &str = "src/language/generated.rs";
 const COUNTRY_GENERATED: &str = "src/country/generated.rs";
+const SCRIPT_GENERATED: &str = "src/script/generated.rs";
 const LOCALE_GENERATED: &str = "src/locale/generated.rs";
 const DEFAULTS_GENERATED: &str = "src/defaults/generated.rs";
 const DATES_GENERATED: &str = "src/dates/generated.rs";
@@ -60,6 +61,8 @@ enum Command {
     Language,
     /// Regenerate `src/country/generated.rs`.
     Country,
+    /// Regenerate `src/script/generated.rs`.
+    Script,
     /// Regenerate `src/locale/generated.rs`.
     Locale,
     /// Regenerate `src/defaults/generated.rs`.
@@ -69,7 +72,7 @@ enum Command {
     /// Download the ISO 639-3 table into `data/language/iso-639-3.tab`.
     DownloadLanguages,
     /// Download the pinned Unicode CLDR release and vendor the files the
-    /// country, locale, defaults and dates tables need into `data/cldr/`.
+    /// country, script, locale, defaults and dates tables need into `data/cldr/`.
     DownloadCldr,
     /// Download every data file. Regenerate afterwards and review the diff.
     Download,
@@ -101,12 +104,14 @@ fn run() -> Result<()> {
         None | Some(Command::Generate) => {
             generate_language(&mut out, cli.mapping_path.as_deref())?;
             generate_country(&mut out)?;
+            generate_script(&mut out)?;
             generate_locale(&mut out)?;
             generate_defaults(&mut out)?;
             generate_dates(&mut out)?;
         }
         Some(Command::Language) => generate_language(&mut out, cli.mapping_path.as_deref())?,
         Some(Command::Country) => generate_country(&mut out)?,
+        Some(Command::Script) => generate_script(&mut out)?,
         Some(Command::Locale) => generate_locale(&mut out)?,
         Some(Command::Defaults) => generate_defaults(&mut out)?,
         Some(Command::Dates) => generate_dates(&mut out)?,
@@ -163,6 +168,11 @@ fn generate_language(out: &mut Output<'_>, mapping_path: Option<&Path>) -> Resul
 fn generate_country(out: &mut Output<'_>) -> Result<()> {
     let countries = countries(out)?;
     out.write(COUNTRY_GENERATED, &generate::country_module(&countries)?)
+}
+
+fn generate_script(out: &mut Output<'_>) -> Result<()> {
+    let scripts = cldr::scripts(&out.read_cldr(cldr::ENGLISH)?)?;
+    out.write(SCRIPT_GENERATED, &generate::script_module(&scripts)?)
 }
 
 fn generate_locale(out: &mut Output<'_>) -> Result<()> {
@@ -250,6 +260,7 @@ fn download_cldr(out: &mut Output<'_>) -> Result<()> {
     )
     .context(Message::DownloadedCldr)?;
 
+    cldr::scripts(find(cldr::ENGLISH)?).context(Message::DownloadedCldr)?;
     cldr::date_pattern_rows(find(cldr::DATE_PATTERNS)?).context(Message::DownloadedCldr)?;
     cldr::date_name_rows(find(cldr::DATE_NAMES)?).context(Message::DownloadedCldr)?;
 

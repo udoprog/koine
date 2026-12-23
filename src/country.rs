@@ -183,7 +183,8 @@ define_code! {
     /// assert_eq!(Country::new(b"ZZ"), Country::DEFAULT);
     /// ```
     const fn new valid by is_valid_alpha2;
-    case to_ascii_uppercase, is_ascii_uppercase;
+    letters 2;
+    case to_upper, is_upper;
     expecting "a 2-letter ISO 3166-1 country code or 'default'";
     stored error "invalid stored country code";
 }

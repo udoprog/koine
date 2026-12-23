@@ -220,7 +220,8 @@ define_code! {
     /// assert_eq!(Language::new(b"zzz"), Language::DEFAULT);
     /// ```
     const fn new valid by is_valid_id;
-    case to_ascii_lowercase, is_ascii_lowercase;
+    letters 3;
+    case to_lower, is_lower;
     expecting "a 2- or 3-letter ISO 639 language code or 'default'";
     stored error "invalid stored language code";
 }

@@ -392,6 +392,59 @@ fn region(region: Option<&cldr::Region>) -> String {
     }
 }
 
+/// Generate `src/script/generated.rs`.
+pub fn script_module(scripts: &[cldr::Script]) -> Result<String> {
+    let mut o = String::new();
+    write_header(
+        &mut o,
+        &[&format!(
+            "data/cldr/{}, from Unicode CLDR {} ({})",
+            cldr::ENGLISH,
+            cldr::VERSION,
+            cldr::url()
+        )],
+    )?;
+
+    writeln!(o, "use super::Entry;")?;
+    writeln!(o)?;
+    writeln!(
+        o,
+        "pub(super) const fn is_valid_code(code: &[u8]) -> bool {{"
+    )?;
+    writeln!(o, "    match code {{")?;
+
+    for s in scripts {
+        writeln!(o, "        b{:?} => true,", s.code)?;
+    }
+
+    writeln!(o, "        _ => false,")?;
+    writeln!(o, "    }}")?;
+    writeln!(o, "}}")?;
+    writeln!(o)?;
+    writeln!(o, "pub(super) const ENTRIES: &[Entry] = &[")?;
+
+    let mut by_code = phf_codegen::Map::new();
+
+    for (i, s) in scripts.iter().enumerate() {
+        writeln!(
+            o,
+            "    Entry {{ code: {:?}, name: {:?}, qualifier: {:?} }},",
+            s.code, s.name, s.qualifier
+        )?;
+        by_code.entry(s.code.as_str(), i.to_string());
+    }
+
+    writeln!(o, "];")?;
+    writeln!(o)?;
+    writeln!(
+        o,
+        "pub(super) static BY_CODE: phf::Map<&'static str, usize> = {};",
+        by_code.build()
+    )?;
+
+    Ok(o)
+}
+
 /// The ISO 639-3 ids of the language table, and the ISO 639-1 code -> id map.
 pub struct LanguageCodes {
     ids: BTreeSet<String>,
@@ -859,15 +912,16 @@ where
 ///
 /// `PATTERNS` holds each distinct pattern once, `SETS` each distinct set of
 /// eight (full, long, medium and short date, then time) as indexes into it,
-/// with set 0 being `root`'s, and `ENTRIES` maps a language and country (the
-/// country `\0\0` for the language alone) to a set, sorted for a binary
-/// search. A locale is listed only where its set differs from what a lookup
-/// falls back to: its language's, else `root`'s.
+/// with set 0 being `root`'s, and `ENTRIES` maps a language, script and
+/// country (zeros where not given) to a set, sorted for a binary search. A
+/// lookup tries the locale, then without its country, then without its
+/// script, then the language alone, then `root`; a locale is listed only
+/// where that would not find its set anyway.
 ///
-/// Script subtags are dropped as in the locale table: a language and country
-/// uses the locale of that name, else the one script-bearing locale of it
-/// (`zh_TW` is `zh_Hant_TW`), else its language's. Locales with a variant,
-/// and territories that are not ISO 3166-1 countries, are skipped.
+/// `SCRIPTS` holds the script a language and country imply when none is
+/// given, where the only CLDR locale of the two has one (`zh_TW` is
+/// `zh_Hant_TW`). Locales with a variant, and territories that are not
+/// ISO 3166-1 countries, are skipped.
 pub fn dates_module(
     patterns_tsv: &str,
     listing: &str,
@@ -910,7 +964,7 @@ pub fn dates_module(
         Ok(resolved)
     };
 
-    let plain = cldr_locale_ids(listing, languages, countries)?;
+    let locales = cldr_locale_ids(listing, &parents, languages, countries)?;
 
     let mut patterns = BTreeMap::<String, u16>::new();
     let mut sets = Vec::<[u16; 8]>::new();
@@ -933,7 +987,7 @@ pub fn dates_module(
     };
 
     let root = intern(resolve("root")?)?;
-    let entries = locale_entries(&plain, root, |id| intern(resolve(id)?))?;
+    let entries = locale_entries(&locales, root, |id| intern(resolve(id)?))?;
 
     let mut ordered = patterns.iter().collect::<Vec<_>>();
     ordered.sort_by_key(|(_, index)| **index);
@@ -973,7 +1027,19 @@ pub fn dates_module(
 
     writeln!(o, "];")?;
     writeln!(o)?;
-    write_locale_entries(&mut o, "ENTRIES", &entries)?;
+    write_locale_entries(&mut o, &entries)?;
+    writeln!(o)?;
+    writeln!(
+        o,
+        "pub(super) static SCRIPTS: [([u8; 3], [u8; 2], [u8; 4]); {}] = [",
+        locales.implied.len()
+    )?;
+
+    for ((language, country), script) in &locales.implied {
+        writeln!(o, "    (*b{language:?}, *b{country:?}, *b{script:?}),")?;
+    }
+
+    writeln!(o, "];")?;
     Ok(o)
 }
 
@@ -1089,9 +1155,9 @@ pub fn date_names_module(
         }))
     };
 
-    let plain = cldr_locale_ids(listing, languages, countries)?;
+    let locales = cldr_locale_ids(listing, &parents, languages, countries)?;
     let root = intern("root")?;
-    let entries = locale_entries(&plain, root, &mut intern)?;
+    let entries = locale_entries(&locales, root, &mut intern)?;
 
     let mut ordered = names.iter().collect::<Vec<_>>();
     ordered.sort_by_key(|(_, index)| **index);
@@ -1175,26 +1241,64 @@ pub fn date_names_module(
 
     writeln!(o, "];")?;
     writeln!(o)?;
-    write_locale_entries(&mut o, "ENTRIES", &entries)?;
+    write_locale_entries(&mut o, &entries)?;
     Ok(o)
 }
 
-/// The CLDR locale each language and country (`None` for the language
-/// alone) takes its data from, as described on [`dates_module`].
+/// A language, script and country of the dates tables, with an empty string
+/// for a script or country that is not given.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+struct LocaleKey {
+    language: String,
+    script: String,
+    country: String,
+}
+
+/// The CLDR locales the dates tables are made from.
+struct LocaleIds {
+    /// The CLDR locale each key takes its data from.
+    ids: BTreeMap<LocaleKey, String>,
+    /// The script a language and country imply, as described on
+    /// [`dates_module`].
+    implied: BTreeMap<(String, String), String>,
+}
+
+/// Find the CLDR locales, as described on [`dates_module`].
 fn cldr_locale_ids(
     listing: &str,
+    parents: &BTreeMap<String, String>,
     languages: &LanguageCodes,
     countries: &[Country],
-) -> Result<BTreeMap<(String, Option<String>), String>> {
+) -> Result<LocaleIds> {
     let countries = countries
         .iter()
         .map(|c| c.alpha2.as_str())
         .collect::<BTreeSet<_>>();
 
-    // Plain `ll` and `ll_TT` locales, and the script-bearing `ll_Ssss_TT`
-    // ones standing in for a `ll_TT` that is not there.
-    let mut plain = BTreeMap::<(String, Option<String>), String>::new();
-    let mut scripted = BTreeMap::<(String, String), Vec<String>>::new();
+    let parse = |id: &str| -> Option<LocaleKey> {
+        let mut parts = id.split('_');
+        let language = languages.resolve(parts.next()?)?;
+        let rest = parts.collect::<Vec<_>>();
+
+        let (script, rest) = match rest.split_first() {
+            Some((first, tail)) if first.len() == 4 => (*first, tail),
+            _ => ("", rest.as_slice()),
+        };
+
+        let country = match rest {
+            [] => "",
+            [country] if countries.contains(country) => country,
+            _ => return None,
+        };
+
+        Some(LocaleKey {
+            language: language.to_owned(),
+            script: script.to_owned(),
+            country: country.to_owned(),
+        })
+    };
+
+    let mut ids = BTreeMap::new();
 
     for line in listing.lines() {
         let id = line.trim();
@@ -1203,52 +1307,56 @@ fn cldr_locale_ids(
             continue;
         }
 
-        let mut parts = id.split('_');
-        let Some(language) = parts.next().and_then(|code| languages.resolve(code)) else {
+        if let Some(key) = parse(id)
+            && ids.insert(key, id.to_owned()).is_some()
+        {
+            return Err(Message::SameLocale(id.to_owned()).into());
+        }
+    }
+
+    // `None` where several scripts are used.
+    let mut scripts = BTreeMap::<(String, String), Option<String>>::new();
+
+    for key in ids.keys() {
+        if key.script.is_empty() || key.country.is_empty() {
             continue;
-        };
+        }
 
-        let rest = parts.collect::<Vec<_>>();
+        scripts
+            .entry((key.language.clone(), key.country.clone()))
+            .and_modify(|script| *script = None)
+            .or_insert_with(|| Some(key.script.clone()));
+    }
 
-        let (script, rest) = match rest.split_first() {
-            Some((first, tail)) if first.len() == 4 => (true, tail),
-            _ => (false, rest.as_slice()),
-        };
+    let implied = scripts
+        .into_iter()
+        .filter_map(|((language, country), script)| {
+            let plain = LocaleKey {
+                language: language.clone(),
+                script: String::new(),
+                country: country.clone(),
+            };
 
-        let territory = match rest {
-            [] => None,
-            [territory] if countries.contains(territory) => Some((*territory).to_owned()),
-            _ => continue,
-        };
-
-        match (script, territory) {
-            (false, territory) => {
-                if plain
-                    .insert((language.to_owned(), territory), id.to_owned())
-                    .is_some()
-                {
-                    return Err(Message::SameLocale(id.to_owned()).into());
-                }
+            if ids.contains_key(&plain) {
+                return None;
             }
-            (true, Some(territory)) => {
-                scripted
-                    .entry((language.to_owned(), territory))
-                    .or_default()
-                    .push(id.to_owned());
-            }
-            (true, None) => {}
+
+            Some(((language, country), script?))
+        })
+        .collect();
+
+    // A language in a script it is not usually written in inherits from root,
+    // not from the language, even where CLDR has no locale for it.
+    for (id, parent) in parents {
+        if parent == "root"
+            && let Some(key) = parse(id)
+            && !key.script.is_empty()
+        {
+            ids.entry(key).or_insert_with(|| id.clone());
         }
     }
 
-    for ((language, territory), ids) in scripted {
-        if let [id] = ids.as_slice() {
-            plain
-                .entry((language, Some(territory)))
-                .or_insert_with(|| id.clone());
-        }
-    }
-
-    Ok(plain)
+    Ok(LocaleIds { ids, implied })
 }
 
 /// The locale `id` inherits from.
@@ -1259,58 +1367,75 @@ fn cldr_parent<'a>(parents: &'a BTreeMap<String, String>, id: &'a str) -> &'a st
     }
 }
 
-/// The language and country entries of a table of sets, `set` giving the set
-/// of a CLDR locale: each locale whose set differs from its language's, else
-/// `root`'s, sorted.
+/// The entries of a table of sets, `set` giving the set of a CLDR locale,
+/// sorted. A locale is left out where a lookup without it finds the same set.
 fn locale_entries(
-    plain: &BTreeMap<(String, Option<String>), String>,
+    locales: &LocaleIds,
     root: u16,
     mut set: impl FnMut(&str) -> Result<u16>,
-) -> Result<Vec<(&str, &str, u16)>> {
-    let mut by_language = BTreeMap::<&str, u16>::new();
-    let mut entries = Vec::new();
+) -> Result<BTreeMap<&LocaleKey, u16>> {
+    let mut languages = BTreeMap::<(&str, &str), u16>::new();
+    let mut entries = BTreeMap::new();
 
-    for ((language, territory), id) in plain {
-        if territory.is_none() {
-            let set = set(id)?;
-            by_language.insert(language, set);
+    for (key, id) in &locales.ids {
+        if !key.country.is_empty() {
+            continue;
+        }
 
-            if set != root {
-                entries.push((language.as_str(), "", set));
-            }
+        let set = set(id)?;
+        languages.insert((&key.language, &key.script), set);
+
+        // One with a script is always listed, or a lookup could go on to a
+        // country's entry that is in another script.
+        if !key.script.is_empty() || set != root {
+            entries.insert(key, set);
         }
     }
 
-    for ((language, territory), id) in plain {
-        if let Some(territory) = territory {
-            let set = set(id)?;
-            let fallback = by_language.get(language.as_str()).copied().unwrap_or(root);
+    for (key, id) in &locales.ids {
+        if key.country.is_empty() {
+            continue;
+        }
 
-            if set != fallback {
-                entries.push((language.as_str(), territory.as_str(), set));
-            }
+        let set = set(id)?;
+
+        let fallback = languages
+            .get(&(key.language.as_str(), key.script.as_str()))
+            .copied()
+            .or_else(|| key.script.is_empty().then_some(root));
+
+        if fallback != Some(set) {
+            entries.insert(key, set);
         }
     }
 
-    entries.sort();
     Ok(entries)
 }
 
-fn write_locale_entries(o: &mut String, name: &str, entries: &[(&str, &str, u16)]) -> Result<()> {
+/// A Rust expression for the bytes of a code, zeros for an empty one.
+fn code_bytes(code: &str, len: usize) -> String {
+    if code.is_empty() {
+        format!("[0; {len}]")
+    } else {
+        format!("*b{code:?}")
+    }
+}
+
+fn write_locale_entries(o: &mut String, entries: &BTreeMap<&LocaleKey, u16>) -> Result<()> {
     writeln!(
         o,
-        "pub(super) static {name}: [([u8; 3], [u8; 2], u16); {}] = [",
+        "pub(super) static ENTRIES: [crate::dates::Entry; {}] = [",
         entries.len()
     )?;
 
-    for (language, territory, set) in entries {
-        let territory = if territory.is_empty() {
-            "[0; 2]".to_owned()
-        } else {
-            format!("*b{territory:?}")
-        };
-
-        writeln!(o, "    (*b{language:?}, {territory}, {set}),")?;
+    for (key, set) in entries {
+        writeln!(
+            o,
+            "    (*b{:?}, {}, {}, {set}),",
+            key.language,
+            code_bytes(&key.script, 4),
+            code_bytes(&key.country, 2)
+        )?;
     }
 
     writeln!(o, "];")?;
@@ -1439,6 +1564,27 @@ mod tests {
         assert_eq!(find("US").name, "United States");
     }
 
+    /// The `alt` forms other than `stand-alone` and the private use codes are
+    /// left out.
+    #[test]
+    fn scripts_from_cldr() {
+        let scripts = crate::cldr::scripts(&fixture(crate::cldr::ENGLISH)).unwrap();
+
+        let scripts = scripts
+            .iter()
+            .map(|s| (s.code.as_str(), s.name.as_str(), s.qualifier.as_str()))
+            .collect::<Vec<_>>();
+
+        assert_eq!(
+            scripts,
+            [
+                ("Arab", "Arabic", "Arabic"),
+                ("Hant", "Traditional Han", "Traditional"),
+                ("Latn", "Latin", "Latin"),
+            ]
+        );
+    }
+
     fn languages() -> super::LanguageCodes {
         let tab = std::fs::read_to_string(concat!(
             env!("CARGO_MANIFEST_DIR"),
@@ -1559,17 +1705,24 @@ mod tests {
             .collect::<Vec<_>>();
 
         // Sets are numbered in order of first use, root being 0. en_US is en
-        // and de_DE is de, so neither is listed; sr_*_BA are ambiguous and
-        // fall back to root; en_GB inherits en_001's through parentLocales
-        // and sv_SE (there is no sv in the listing) sv's.
+        // and de_DE is de, so neither is listed; en_GB inherits en_001's
+        // through parentLocales and sv_SE (there is no sv in the listing)
+        // sv's. Entries with a script are listed even with root's set, unless
+        // the language and script alone have it. yue_Hant comes from
+        // parentLocales alone.
         assert_eq!(
             entries,
             [
-                "(*b\"deu\", [0; 2], 1),",
-                "(*b\"eng\", [0; 2], 2),",
-                "(*b\"eng\", *b\"GB\", 3),",
-                "(*b\"pan\", *b\"GB\", 4),",
-                "(*b\"swe\", *b\"SE\", 5),",
+                "(*b\"deu\", [0; 4], [0; 2], 1),",
+                "(*b\"eng\", [0; 4], [0; 2], 2),",
+                "(*b\"eng\", [0; 4], *b\"GB\", 3),",
+                "(*b\"pan\", *b\"Arab\", *b\"GB\", 4),",
+                "(*b\"srp\", *b\"Cyrl\", *b\"BA\", 0),",
+                "(*b\"srp\", *b\"Latn\", *b\"BA\", 0),",
+                "(*b\"swe\", [0; 4], *b\"SE\", 5),",
+                "(*b\"yue\", *b\"Hant\", [0; 2], 0),",
+                // SCRIPTS: Bosnian Serbian uses two, so it implies none.
+                "(*b\"pan\", *b\"GB\", *b\"Arab\"),",
             ]
         );
 
@@ -1601,10 +1754,14 @@ mod tests {
         assert_eq!(
             entries,
             [
-                "(*b\"deu\", [0; 2], 1),",
-                "(*b\"eng\", [0; 2], 2),",
-                "(*b\"eng\", *b\"GB\", 3),",
-                "(*b\"swe\", *b\"SE\", 4),",
+                "(*b\"deu\", [0; 4], [0; 2], 1),",
+                "(*b\"eng\", [0; 4], [0; 2], 2),",
+                "(*b\"eng\", [0; 4], *b\"GB\", 3),",
+                "(*b\"pan\", *b\"Arab\", *b\"GB\", 0),",
+                "(*b\"srp\", *b\"Cyrl\", *b\"BA\", 0),",
+                "(*b\"srp\", *b\"Latn\", *b\"BA\", 0),",
+                "(*b\"swe\", [0; 4], *b\"SE\", 4),",
+                "(*b\"yue\", *b\"Hant\", [0; 2], 0),",
             ]
         );
 

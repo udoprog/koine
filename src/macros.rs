@@ -1,5 +1,41 @@
-/// Define a code type stored as up to four ASCII letters padded with `0`,
-/// where the all-zero value is the `DEFAULT` sentinel.
+/// Letter cases of a code, by the position of the letter in it.
+#[allow(dead_code)]
+pub(crate) mod case {
+    pub(crate) const fn to_lower(_: usize, b: u8) -> u8 {
+        b.to_ascii_lowercase()
+    }
+
+    pub(crate) const fn is_lower(_: usize, b: u8) -> bool {
+        b.is_ascii_lowercase()
+    }
+
+    pub(crate) const fn to_upper(_: usize, b: u8) -> u8 {
+        b.to_ascii_uppercase()
+    }
+
+    pub(crate) const fn is_upper(_: usize, b: u8) -> bool {
+        b.is_ascii_uppercase()
+    }
+
+    pub(crate) const fn to_title(n: usize, b: u8) -> u8 {
+        if n == 0 {
+            b.to_ascii_uppercase()
+        } else {
+            b.to_ascii_lowercase()
+        }
+    }
+
+    pub(crate) const fn is_title(n: usize, b: u8) -> bool {
+        if n == 0 {
+            b.is_ascii_uppercase()
+        } else {
+            b.is_ascii_lowercase()
+        }
+    }
+}
+
+/// Define a code type stored as exactly `letters` ASCII letters padded with
+/// `0` to four bytes, where the all-zero value is the `DEFAULT` sentinel.
 ///
 /// The defining module provides `parse`, which `FromStr`, serde and musli
 /// decoding parse through, and a `Debug` implementation.
@@ -19,6 +55,7 @@ macro_rules! define_code {
         }
         $(#[$new_meta:meta])*
         const fn new valid by $valid:path;
+        letters $letters:literal;
         case $to_case:ident, $is_case:ident;
         expecting $expecting:literal;
         stored error $stored_msg:literal;
@@ -97,7 +134,7 @@ macro_rules! define_code {
                 let mut n = 0;
 
                 while n < bytes.len() {
-                    out[n] = bytes[n].$to_case();
+                    out[n] = $crate::macros::case::$to_case(n, bytes[n]);
                     n += 1;
                 }
 
@@ -115,25 +152,28 @@ macro_rules! define_code {
             }
 
             /// Build from the raw representation checking only its shape:
-            /// letters in the stored case followed by zero padding, or all
-            /// zero for `DEFAULT`. A code missing from the current tables is
-            /// kept.
+            /// the code's number of letters in the stored case followed by
+            /// zero padding, or all zero for `DEFAULT`. A code missing from
+            /// the current tables is kept.
             #[allow(dead_code)]
             #[inline]
             pub(crate) const fn from_raw_shape(bytes: [u8; 4]) -> Option<Self> {
-                let mut n = 0;
-
-                while n < bytes.len() && bytes[n] != 0 {
-                    // `as_raw_code` relies on the letters being ASCII.
-                    if !bytes[n].$is_case() {
-                        return None;
-                    }
-
-                    n += 1;
+                if matches!(bytes, [0, 0, 0, 0]) {
+                    return Some(Self::DEFAULT);
                 }
 
+                let mut n = 0;
+
                 while n < bytes.len() {
-                    if bytes[n] != 0 {
+                    // `as_raw_code` relies on the letters being ASCII, and
+                    // `Locale` on there being exactly this many.
+                    let valid = if n < $letters {
+                        $crate::macros::case::$is_case(n, bytes[n])
+                    } else {
+                        bytes[n] == 0
+                    };
+
+                    if !valid {
                         return None;
                     }
 
@@ -204,12 +244,12 @@ macro_rules! define_code {
                     return None;
                 }
 
-                for (b, o) in bytes.iter().zip(buf.iter_mut()) {
+                for (n, (b, o)) in bytes.iter().zip(buf.iter_mut()).enumerate() {
                     if !b.is_ascii_alphabetic() {
                         return None;
                     }
 
-                    *o = b.$to_case();
+                    *o = $crate::macros::case::$to_case(n, *b);
                 }
 
                 ::core::str::from_utf8(&buf[..bytes.len()]).ok()

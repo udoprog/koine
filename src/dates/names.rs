@@ -162,6 +162,24 @@ mod tests {
     }
 
     #[test]
+    fn scripts() {
+        let january = |code: &str| l(code).month_name(1, Format, Wide).unwrap();
+
+        assert_eq!(january("sr-RS"), "јануар");
+        assert_eq!(january("sr-Cyrl-RS"), "јануар");
+        assert_eq!(january("sr-Latn-RS"), "januar");
+        assert_eq!(january("sr-Latn"), "januar");
+
+        // Uzbek in Afghanistan implies Arabic, unless given a script.
+        assert_eq!(january("uz-AF"), january("uz-Arab"));
+        assert_eq!(january("uz-Latn-AF"), january("uz-UZ"));
+        assert_ne!(january("uz-AF"), january("uz-UZ"));
+
+        // Mongolian in China implies Mongolian script, not given Cyrillic.
+        assert_eq!(january("mn-Cyrl-CN"), january("mn-MN"));
+    }
+
+    #[test]
     fn root_is_the_fallback() {
         let root = Locale::DEFAULT;
         assert_eq!(root.month_name(1, Format, Wide), Some("M01"));

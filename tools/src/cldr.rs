@@ -10,7 +10,8 @@
 //!   of each region (`codeMappings`) and the UN M49 containment tree
 //!   (`territoryContainment`), and the week and hour cycle conventions of
 //!   each territory (`weekData`, `timeData`, `measurementData`).
-//! * `common/main/en.xml`: the English names of countries and regions.
+//! * `common/main/en.xml`: the English names of countries, regions and
+//!   scripts.
 //! * `date-patterns.tsv`: the gregorian date and time patterns of each locale
 //!   in `common/main`, taken from the files of the release (see
 //!   [`DatePatterns`]). Like the listing below, it is a digest, not a file of
@@ -653,6 +654,69 @@ pub fn territory_names(xml: &str) -> Result<BTreeMap<String, String>> {
     }
 
     Ok(out)
+}
+
+/// One ISO 15924 script, as it appears in the generated table.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Script {
+    pub code: String,
+    /// The name on its own: the `stand-alone` form where there is one.
+    pub name: String,
+    /// The name beside a language, such as "Traditional".
+    pub qualifier: String,
+}
+
+/// The scripts `en.xml` names, ordered by code, without the ones of
+/// ISO 15924's private use range (`Qaaa` to `Qabx`, such as `Qaag`).
+pub fn scripts(xml: &str) -> Result<Vec<Script>> {
+    let mut names = BTreeMap::new();
+    let mut stand_alone = BTreeMap::new();
+
+    for element in elements(xml)? {
+        if element.name != "script" || element.parent != "scripts" {
+            continue;
+        }
+
+        let map = match element.attr("alt") {
+            None => &mut names,
+            Some("stand-alone") => &mut stand_alone,
+            Some(_) => continue,
+        };
+
+        let code = element.attr("type").context(Message::ScriptWithoutType)?;
+
+        let [first, rest @ ..] = code.as_bytes() else {
+            return Err(Message::ScriptCode(code.to_owned()).into());
+        };
+
+        if rest.len() != 3
+            || !first.is_ascii_uppercase()
+            || !rest.iter().all(u8::is_ascii_lowercase)
+        {
+            return Err(Message::ScriptCode(code.to_owned()).into());
+        }
+
+        if ("Qaaa"..="Qabx").contains(&code) {
+            continue;
+        }
+
+        map.insert(code.to_owned(), element.text.trim().to_owned());
+    }
+
+    if names.is_empty() {
+        return Err(Message::NoScripts.into());
+    }
+
+    Ok(names
+        .into_iter()
+        .map(|(code, qualifier)| Script {
+            name: stand_alone
+                .remove(&code)
+                .unwrap_or_else(|| qualifier.clone()),
+            code,
+            qualifier,
+        })
+        .collect())
 }
 
 /// The eight date and time patterns of a locale: full, long, medium and short

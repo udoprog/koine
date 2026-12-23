@@ -6,7 +6,20 @@
     any(feature = "serde", feature = "musli02", feature = "sqll")
 ))]
 
-use koine::{Country, Language, Locale};
+use koine::{Country, Language, Locale, Script};
+
+#[cfg(feature = "serde")]
+#[test]
+fn serde_scripts() {
+    let locale = Locale::new(Language::new(b"zho"), Country::new(b"TW")).with_script(Script::HANT);
+    let value = (Script::HANT, Script::DEFAULT, locale);
+    let json = serde_json::to_string(&value).unwrap();
+    assert_eq!(json, r#"["Hant","default","zh-Hant-TW"]"#);
+    assert_eq!(
+        serde_json::from_str::<(Script, Script, Locale)>(&json).unwrap(),
+        value
+    );
+}
 
 #[cfg(feature = "serde")]
 #[test]
@@ -46,6 +59,21 @@ macro_rules! musli_tests {
                     ::$musli::json::from_str::<(Language, Country, Locale, Locale)>(&json).unwrap(),
                     value
                 );
+            }
+
+            #[test]
+            fn musli_scripts() {
+                // The longest a locale gets: 3, 4 and 2 letters.
+                let locale = Locale::new(Language::new(b"yue"), Country::new(b"HK"))
+                    .with_script(Script::HANT);
+                let value = (Script::HANT, locale);
+                let bytes = ::$musli::storage::to_vec(&value).unwrap();
+                assert_eq!(
+                    ::$musli::storage::from_slice::<(Script, Locale)>(&bytes).unwrap(),
+                    value
+                );
+                let json = ::$musli::json::to_string(&value).unwrap();
+                assert_eq!(json, r#"["Hant","yue-Hant-HK"]"#);
             }
 
             /// `["eng","US","en-US","default"]` in the storage format.
@@ -228,6 +256,27 @@ mod sqll_tests {
             assert_eq!(load(raw)?, values);
         }
 
+        Ok(())
+    }
+
+    /// As `stored_values`, for scripts.
+    #[test]
+    fn stored_scripts() -> Result<()> {
+        for (code, raw) in [
+            ("zh-Hant-TW", 0x5457_0405_7a68_6fd4),
+            ("sr-Latn", 0x0000_0606_7372_708e),
+        ] {
+            let locale = code.parse::<Locale>().unwrap();
+            let mut stmt = Integers::default();
+            locale.bind_value(&mut stmt, Index::BIND)?;
+            assert_eq!(stmt.0[0], raw, "{code}: {:#x}", stmt.0[0]);
+            assert_eq!(<(Locale,)>::from_row(&mut stmt)?, (locale,));
+        }
+
+        let mut stmt = Integers::default();
+        Script::HANT.bind_value(&mut stmt, Index::BIND)?;
+        assert_eq!(stmt.0[0], 0x4861_6e74);
+        assert_eq!(<(Script,)>::from_row(&mut stmt)?, (Script::HANT,));
         Ok(())
     }
 

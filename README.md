@@ -5,13 +5,13 @@
 [<img alt="docs.rs" src="https://img.shields.io/badge/docs.rs-koine-66c2a5?style=for-the-badge&logoColor=white&logo=data:image/svg+xml;base64,PHN2ZyByb2xlPSJpbWciIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyIgdmlld0JveD0iMCAwIDUxMiA1MTIiPjxwYXRoIGZpbGw9IiNmNWY1ZjUiIGQ9Ik00ODguNiAyNTAuMkwzOTIgMjE0VjEwNS41YzAtMTUtOS4zLTI4LjQtMjMuNC0zMy43bC0xMDAtMzcuNWMtOC4xLTMuMS0xNy4xLTMuMS0yNS4zIDBsLTEwMCAzNy41Yy0xNC4xIDUuMy0yMy40IDE4LjctMjMuNCAzMy43VjIxNGwtOTYuNiAzNi4yQzkuMyAyNTUuNSAwIDI2OC45IDAgMjgzLjlWMzk0YzAgMTMuNiA3LjcgMjYuMSAxOS45IDMyLjJsMTAwIDUwYzEwLjEgNS4xIDIyLjEgNS4xIDMyLjIgMGwxMDMuOS01MiAxMDMuOSA1MmMxMC4xIDUuMSAyMi4xIDUuMSAzMi4yIDBsMTAwLTUwYzEyLjItNi4xIDE5LjktMTguNiAxOS45LTMyLjJWMjgzLjljMC0xNS05LjMtMjguNC0yMy40LTMzLjd6TTM1OCAyMTQuOGwtODUgMzEuOXYtNjguMmw4NS0zN3Y3My4zek0xNTQgMTA0LjFsMTAyLTM4LjIgMTAyIDM4LjJ2LjZsLTEwMiA0MS40LTEwMi00MS40di0uNnptODQgMjkxLjFsLTg1IDQyLjV2LTc5LjFsODUtMzguOHY3NS40em0wLTExMmwtMTAyIDQxLjQtMTAyLTQxLjR2LS42bDEwMi0zOC4yIDEwMiAzOC4ydi42em0yNDAgMTEybC04NSA0Mi41di03OS4xbDg1LTM4Ljh2NzUuNHptMC0xMTJsLTEwMiA0MS40LTEwMi00MS40di0uNmwxMDItMzguMiAxMDIgMzguMnYuNnoiPjwvcGF0aD48L3N2Zz4K" height="20">](https://docs.rs/koine)
 [<img alt="build status" src="https://img.shields.io/github/actions/workflow/status/udoprog/koine/ci.yml?branch=main&style=for-the-badge" height="20">](https://github.com/udoprog/koine/actions?query=branch%3Amain)
 
-Locale primitives: ISO 639 languages, ISO 3166-1 countries and the valid
-language+country locales, as compact `Copy` value types over generated
-static tables.
+Locale primitives: ISO 639 languages, ISO 15924 scripts, ISO 3166-1
+countries and the locales combining them, as compact `Copy` value types
+over generated static tables.
 
-[`Language`], [`Country`] and [`Locale`] are four, four and eight bytes,
-hash and order cheaply, display as their codes (`eng`, `SE`, `pt-BR`) and
-parse from them in any case. Each is validated against its table, and
+[`Language`], [`Script`] and [`Country`] are four bytes and [`Locale`] is
+eight. They hash and order cheaply, display as their codes (`eng`, `Latn`,
+`SE`, `pt-BR`, `zh-Hant-TW`) and parse from them in any case. Each is validated against its table, and
 reaches the table's entry for names and other codes. The `no_std` tables
 are generated ahead of time, so building koine runs no build script and
 reads no files.
@@ -37,7 +37,7 @@ assert_eq!(country.alpha3, "SWE");
 
 ## Features
 
-The default features give you all three types and their tables, with the
+The default features give you all four types and their tables, with the
 standard library:
 
 ```toml
@@ -60,7 +60,8 @@ largest.
 |---|---|---|
 | `language` | yes | Use [`Language`] and look up any ISO 639-3 language: its ISO 639-1 and 639-2 codes, English name, scope and type, and a country whose flag can stand for it. See the [`language` module][crate::language]. |
 | `country` | yes | Use [`Country`] and look up any ISO 3166-1 country: its alpha-2, alpha-3 and numeric codes, English name, and UN M49 region and sub-region. See the [`country` module][crate::country]. |
-| `locale` | yes | Use [`Locale`], a language with an optional country such as `pt-BR`, and check whether a language and country form a known locale. Turns on `language` and `country`. See the [`locale` module][crate::locale]. |
+| `script` | yes | Use [`Script`] and look up any ISO 15924 script: its code and English name. See the [`script` module][crate::script]. |
+| `locale` | yes | Use [`Locale`], a language with an optional script and country such as `pt-BR` or `zh-Hant-TW`, and check whether a language and country form a known locale. Turns on `language`, `script` and `country`. See the [`locale` module][crate::locale]. |
 | `defaults` | no | Look up a country's or locale's regional conventions from CLDR: first day of the week, weekend, minimum days in the first week, preferred hour cycle, measurement system and paper size. Turns on `country`. See [`defaults`]. |
 | `dates` | no | Look up a locale's date and time patterns from CLDR (`M/d/yy`, `HH:mm`) at full, long, medium and short length, as strings, and its month, weekday and AM/PM names. Turns on `locale`. See [`dates`]. |
 
@@ -124,10 +125,15 @@ upgrade.
 
 * A [`Language`] is its code's ASCII bytes, padded with zero bytes to four
   and read as a big-endian 32-bit integer: `eng` is `0x656e6700`.
+* A [`Script`] is its code stored the same way: `Latn` is `0x4c61746e`.
 * A [`Country`] is its alpha-2 code stored the same way: `US` is
   `0x55530000`.
 * A [`Locale`] is [`Locale::to_u64`]: the country's integer in the high 32
-  bits and the language's in the low 32 bits.
+  bits and the language's in the low 32 bits. A script is packed into the
+  bits those leave as padding, 5 bits a letter: `zh-Hant-TW` is
+  `0x545704057a686fd4`. They are zero without a script, so locales stored
+  before koine had scripts read back the same; koine 0.4 and earlier
+  reject a locale that has one.
 * The `DEFAULT` value of each type is `0`.
 
 The byte order is fixed, so the stored value is the same on every
@@ -154,13 +160,15 @@ from keeps its own terms:
   published on [iso639-3.sil.org], which is credited here as the source
   of the codes; the identifiers are used as published, neither modified
   nor extended.
-* **Countries, locales and conventions** (`country`, `locale`,
-  `defaults`, `dates`): [Unicode CLDR] release 48.2, from [unicode.org], under the
+* **Countries, scripts, locales and conventions** (`country`, `script`,
+  `locale`, `defaults`, `dates`): [Unicode CLDR] release 48.2, from [unicode.org], under the
   [Unicode License v3]
   (`Unicode-3.0`), whose text ships with this crate as
   `data/cldr/LICENSE`. The countries are the regular CLDR regions with an
   ISO 3166-1 alpha-3 and numeric code, with their English names and
-  their UN M49 regions from CLDR's territory containment. The locales are
+  their UN M49 regions from CLDR's territory containment. The scripts are
+  the ISO 15924 codes CLDR has English names for, without the private use
+  ones. The locales are
   each language and country combined by a locale in CLDR's `common/main`.
   The regional conventions (`defaults`) are CLDR's `weekData`,
   `timeData` and `measurementData`. The date and time patterns (`dates`)
@@ -202,8 +210,10 @@ CLDR release is pinned in `tools/src/cldr.rs`. The hand-maintained
 [`Language`]: https://docs.rs/koine/latest/koine/language/struct.Language.html
 [`language::Entry::flag`]: https://docs.rs/koine/latest/koine/language/struct.Entry.html#structfield.flag
 [`Locale`]: https://docs.rs/koine/latest/koine/locale/struct.Locale.html
+[`Script`]: https://docs.rs/koine/latest/koine/script/struct.Script.html
 [`Locale::to_u64`]: https://docs.rs/koine/latest/koine/locale/struct.Locale.html#method.to_u64
 [crate::country]: https://docs.rs/koine/latest/koine/country/index.html
 [crate::language]: https://docs.rs/koine/latest/koine/language/index.html
 [crate::locale]: https://docs.rs/koine/latest/koine/locale/index.html
+[crate::script]: https://docs.rs/koine/latest/koine/script/index.html
 [jiff::fmt::strtime]: https://docs.rs/jiff/latest/jiff/fmt/strtime/index.html
