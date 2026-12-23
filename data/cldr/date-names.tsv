@@ -1,4 +1,4 @@
-# The gregorian month, weekday and AM/PM names of each locale in common/main of CLDR 48.2:
+# The gregorian month, weekday and AM/PM names of each locale in common/main of CLDR 49:
 # the locale, the kind, context and width, then the names (months from 1, weekdays from Monday, am and pm),
 # or `=context/width` for an alias to another context and width of the same kind.
 # An empty column is inherited. Written by `cargo run -p tools -- download-cldr`; do not edit by hand.
@@ -17,6 +17,11 @@ ab	months	stand-alone	narrow	Жь	Жə	Хə	М	Л	Р	Гә	Н	Цә	Ҭ	Б	Ҷ
 ab	days	format	abbreviated	Ашә	Аҩ	Ах	Аԥ	Ахә	Ас	Ам
 ab	days	format	wide	Ашәахьа	Аҩаша	Ахаша	Аԥшьаша	Ахәаша	Асабша	Амҽыша
 ab	days	stand-alone	narrow	Шә	Ҩ	Х	Ԥ	Хә	С	М
+ady	months	format	wide	щылэмазэм	мэзаем	гъэтхапэм	мэлылъфэгъум	жъоныгъуакӏэм	мэкъуогъум	бэдзэогъум	шышъхьэӏум	ӏоныгъум	чъэпыогъум	шэкӏогъум	тыгъэгъазэм
+ady	months	stand-alone	wide	щылэмаз	мэзай	гъэтхапэ	мэлылъфэгъу	жъоныгъуакӏ	мэкъуогъу	бэдзэогъу	шышъхьэӏу	ӏоныгъу	чъэпыогъу	шэкӏогъу	тыгъэгъаз
+ady	days	format	wide	блыпэ	гъубдж	бэрэскэжъый	мэфэкъу	бэрэскэшху	шэмбэт	тхьаумаф
+ady	days	stand-alone	wide	блыпэ	гъубдж	бэрэскэжъый	мэфэкъу	бэрэскэшху	шэмбэт	тхьаумаф
+ady_TR	days	format	wide						мэфэзакъу	
 af	months	format	abbreviated	Jan.	Feb.	Mrt.	Apr.	Mei	Jun.	Jul.	Aug.	Sep.	Okt.	Nov.	Des.
 af	months	format	wide	Januarie	Februarie	Maart	April	Mei	Junie	Julie	Augustus	September	Oktober	November	Desember
 af	months	stand-alone	narrow	J	F	M	A	M	J	J	A	S	O	N	D
@@ -37,15 +42,9 @@ ak	months	format	narrow	Ɔp	Ɔg	Ɔb	O	K	A	Ku	A	S	O	N	D
 ak	months	stand-alone	narrow	Ɔ	Ɔ	Ɔ	O	K	A	K	Ɔ	Ɛ	A	O	Ɔ
 ak	days	format	abbreviated	Dwo	Ben	Wuk	Yaw	Fia	Mem	Kwa
 ak	days	format	wide	Dwoada	Benada	Wukuada	Yawoada	Fiada	Memeneda	Sun
-ak	days	stand-alone	abbreviated	Dwo	Ben	Wuk	Yaw	Fia	Mem	Kwa
-ak	days	stand-alone	wide	Dwoada	Benada	Wukuada	Yawoada	Fiada	Memeneda	Sun
 ak	days	stand-alone	narrow	D	B	W	Y	F	M	K
 ak	dayPeriods	format	abbreviated	AN	ANW
-ak	dayPeriods	format	wide	AN	ANW
 ak	dayPeriods	format	narrow	an	anw
-ak	dayPeriods	stand-alone	abbreviated	AN	ANW
-ak	dayPeriods	stand-alone	wide	AN	ANW
-ak	dayPeriods	stand-alone	narrow	AN	ANW
 am	months	format	abbreviated	ጃን	ፌብ	ማርች	ኤፕሪ	ሜይ	ጁን	ጁላይ	ኦገስ	ሴፕቴ	ኦክቶ	ኖቬም	ዲሴም
 am	months	format	wide	ጃንዋሪ	ፌብሩዋሪ	ማርች	ኤፕሪል	ሜይ	ጁን	ጁላይ	ኦገስት	ሴፕቴምበር	ኦክቶበር	ኖቬምበር	ዲሴምበር
 am	months	stand-alone	narrow	ጃ	ፌ	ማ	ኤ	ሜ	ጁ	ጁ	ኦ	ሴ	ኦ	ኖ	ዲ
@@ -96,7 +95,8 @@ as	months	format	wide	জানুৱাৰী	ফেব্ৰুৱাৰী	�
 as	months	stand-alone	narrow	জ	ফ	ম	এ	ম	জ	জ	আ	ছ	অ	ন	ড
 as	days	format	abbreviated	সোম	মঙ্গল	বুধ	বৃহ	শুক্ৰ	শনি	দেও
 as	days	format	wide	সোমবাৰ	মঙ্গলবাৰ	বুধবাৰ	বৃহস্পতিবাৰ	শুক্ৰবাৰ	শনিবাৰ	দেওবাৰ
-as	days	stand-alone	narrow	স	ম	ব	ব	শ	শ	দ
+as	days	format	narrow	সো	ম	বু	বৃ	শু	শ	দে
+as	days	stand-alone	narrow	সো	ম	বু	বৃ	শু	শ	দে
 as	dayPeriods	format	abbreviated	পূৰ্বাহ্ন	অপৰাহ্ন
 asa	months	format	abbreviated	Jan	Feb	Mac	Apr	Mei	Jun	Jul	Ago	Sep	Okt	Nov	Dec
 asa	months	format	wide	Januari	Februari	Machi	Aprili	Mei	Juni	Julai	Agosti	Septemba	Oktoba	Novemba	Desemba
@@ -119,8 +119,10 @@ ast	dayPeriods	stand-alone	wide	mañana	tarde
 ast	dayPeriods	stand-alone	narrow	a	p
 az	months	format	abbreviated	yan	fev	mar	apr	may	iyn	iyl	avq	sen	okt	noy	dek
 az	months	format	wide	yanvar	fevral	mart	aprel	may	iyun	iyul	avqust	sentyabr	oktyabr	noyabr	dekabr
+az	months	format	narrow	01	02	03	04	05	06	07	08	09	o	n	d
+az	months	stand-alone	narrow	y	f	m	a	m	i	i	a	s	o	n	d
 az	days	format	abbreviated	B.e.	Ç.a.	Ç.	C.a.	C.	Ş.	B.
-az	days	format	wide	bazar ertəsi	çərşənbə axşamı	çərşənbə	cümə axşamı	cümə	şənbə	bazar
+az	days	format	wide	Bazar ertəsi	Çərşənbə axşamı	Çərşənbə	Cümə axşamı	Cümə	Şənbə	Bazar
 az	days	stand-alone	abbreviated	B.E.	Ç.A.	Ç.	C.A.	C.	Ş.	B.
 az	days	stand-alone	narrow	1	2	3	4	5	6	7
 az	dayPeriods	format	narrow	a	p
@@ -134,15 +136,9 @@ az_Cyrl	dayPeriods	format	abbreviated	АМ	ПМ
 az_Cyrl	dayPeriods	format	narrow	а	п
 ba	months	format	abbreviated	ғин.	фев.	мар.	апр.	май	июн.	июл.	авг.	сент.	окт.	нояб.	дек.
 ba	months	format	wide	ғинуар	февраль	март	апрель	май	июнь	июль	август	сентябрь	октябрь	ноябрь	декабрь
-ba	months	format	narrow	Ғ	Ф	М	А	М	И	И	А	С	О	Н	Д
-ba	months	stand-alone	abbreviated	ғин.	фев.	мар.	апр.	май	июн.	июл.	авг.	сент.	окт.	нояб.	дек.
-ba	months	stand-alone	wide	ғинуар	февраль	март	апрель	май	июнь	июль	август	сентябрь	октябрь	ноябрь	декабрь
 ba	months	stand-alone	narrow	Ғ	Ф	М	А	М	И	И	А	С	О	Н	Д
 ba	days	format	abbreviated	дүш.	шиш.	шар.	кес.	йом.	шәм.	йәк.
 ba	days	format	wide	дүшәмбе	шишәмбе	шаршамбы	кесаҙна	йома	шәмбе	йәкшәмбе
-ba	days	format	narrow	Д	Ш	Ш	К	Й	Ш	Й
-ba	days	stand-alone	abbreviated	дүш.	шиш.	шар.	кес.	йом.	шәм.	йәк.
-ba	days	stand-alone	wide	дүшәмбе	шишәмбе	шаршамбы	кесаҙна	йома	шәмбе	йәкшәмбе
 ba	days	stand-alone	narrow	Д	Ш	Ш	К	Й	Ш	Й
 bal	months	format	abbreviated	جن	پر	مار	اپر	مئیی	جون	جۆل	اگست	ستم	اکت	نئوم	دسم
 bal	months	format	wide	جنوری	پروری	مارچ	اپرێل	مئیی	جون	جۆلایی	اگست	ستمبر	اکتوبر	نئومبر	دسمبر
@@ -215,7 +211,6 @@ bg	days	format	abbreviated	пн	вт	ср	чт	пт	сб	нд
 bg	days	format	wide	понеделник	вторник	сряда	четвъртък	петък	събота	неделя
 bg	days	stand-alone	narrow	п	в	с	ч	п	с	н
 bg	dayPeriods	format	abbreviated	am	pm
-bg	dayPeriods	format	wide	пр.об.	сл.об.
 bgc	months	format	wide	जनवरी	फरवरी	मार्च	अप्रैल	मई	जून	जुलाई	अगस्त	सितम्बर	अक्टूबर	नवम्बर	दिसंबर
 bgc	days	format	wide	सोमवार	मंगलवार	बुधवार	बृहस्पतवार	शुक्रवार	शनिवार	ऐतवार
 bgc	dayPeriods	format	wide	तडके	सांझ
@@ -237,8 +232,7 @@ bm	days	format	wide	ntɛnɛ	tarata	araba	alamisa	juma	sibiri	kari
 bm	days	stand-alone	narrow	N	T	A	A	J	S	K
 bn	months	format	abbreviated	জানু	ফেব	মার্চ	এপ্রি	মে	জুন	জুল	আগ	সেপ	অক্টো	নভে	ডিসে
 bn	months	format	wide	জানুয়ারি	ফেব্রুয়ারি	মার্চ	এপ্রিল	মে	জুন	জুলাই	আগস্ট	সেপ্টেম্বর	অক্টোবর	নভেম্বর	ডিসেম্বর
-bn	months	stand-alone	abbreviated	জানু	ফেব	মার্চ	এপ্রিল	মে	জুন	জুলাই	আগস্ট	সেপ্ট	অক্টো	নভেম্বর	ডিসে
-bn	months	stand-alone	wide	জানুয়ারি	ফেব্রুয়ারি	মার্চ	এপ্রিল	মে	জুন	জুলাই	আগস্ট	সেপ্টেম্বর	অক্টোবর	নভেম্বর	ডিসেম্বর
+bn	months	stand-alone	abbreviated	জানু	ফেব	মার্চ	এপ্রিল	মে	জুন	জুলাই	আগস্ট	সেপ্ট	অক্টো	নভে	ডিসে
 bn	months	stand-alone	narrow	জা	ফে	মা	এ	মে	জুন	জু	আ	সে	অ	ন	ডি
 bn	days	format	abbreviated	সোম	মঙ্গল	বুধ	বৃহস্পতি	শুক্র	শনি	রবি
 bn	days	format	wide	সোমবার	মঙ্গলবার	বুধবার	বৃহস্পতিবার	শুক্রবার	শনিবার	রবিবার
@@ -254,8 +248,17 @@ bo	days	format	wide	གཟའ་ཟླ་བ་	གཟའ་མིག་དམ�
 bo	days	stand-alone	narrow	ཟླ	མིག	ལྷག	ཕུར	སངས	སྤེན	ཉི
 bo	dayPeriods	format	abbreviated	སྔ་དྲོ་	ཕྱི་དྲོ་
 bqi	months	format	wide	ژانویه	فوریه	مارس	آوریل	مهٔ	ژوئن	ژوئیه	اوت	سپتامبر	اکتبر	نوامبر	دسامبر
+bqi	months	format	narrow	ژ	ف	م	آ	م	ژ	ژ	آ	س	ا	ن	د
+bqi	months	stand-alone	narrow	ژ	ف	م	آ	م	ژ	ژ	آ	س	ا	ن	د
 bqi	days	format	wide	دوشمبه	سه شمبه	چار شمبه	پنجشمبه	جومه	شمبه	یه شمبه
+bqi	days	format	narrow	د	س	چ	پ	ج	ش	ی
+bqi	days	stand-alone	narrow	د	س	چ	پ	ج	ش	ی
+bqi	dayPeriods	format	abbreviated	پ.ظ.	ب.ظ.
 bqi	dayPeriods	format	wide	پیش ز ظهر	بعد ز ظهر
+bqi	dayPeriods	format	narrow	پ	ب
+bqi	dayPeriods	stand-alone	abbreviated	پ.ظ.	ب.ظ.
+bqi	dayPeriods	stand-alone	wide	پیش ز ظهر	بعد ز ظهر
+bqi	dayPeriods	stand-alone	narrow	پ.ظ.	ب.ظ.
 br	months	format	abbreviated	Gen.	Cʼhwe.	Meur.	Ebr.	Mae	Mezh.	Goue.	Eost	Gwen.	Here	Du	Kzu.
 br	months	format	wide	Genver	Cʼhwevrer	Meurzh	Ebrel	Mae	Mezheven	Gouere	Eost	Gwengolo	Here	Du	Kerzu
 br	months	stand-alone	narrow	01	02	03	04	05	06	07	08	09	10	11	12
@@ -264,6 +267,16 @@ br	days	format	wide	Lun	Meurzh	Mercʼher	Yaou	Gwener	Sadorn	Sul
 br	days	stand-alone	narrow	L	Mz	Mc	Y	G	Sa	Su
 br	dayPeriods	format	abbreviated	A.M.	G.M.
 br	dayPeriods	format	narrow	am	gm
+brh	months	format	abbreviated	جنوری	فروری	مارچ	اپریل	مئی	جون	جولائی	اگست	ستمبر	اکتوبر	نومبر	دسمبر
+brh	months	format	wide	جنوری	فروری	مارچ	اپریل	مئی	جون	جولائی	اگست	ستمبر	اکتوبر	نومبر	دسمبر
+brh	months	stand-alone	abbreviated	جنوری	فروری	مارچ	اپریل	مئی	جون	جولائی	اگست	ستمبر	اکتوبر	نومبر	دسمبر
+brh	months	stand-alone	wide	جنوری	فروری	مارچ	اپریل	مئی	جون	جولائی	اگست	ستمبر	اکتوبر	نومبر	دسمبر
+brh	days	format	abbreviated	دو شنبہ	سہ شنبہ	چار شنبہ	پنچ شنبہ	جمعہ	شنبہ	یک شنبہ
+brh	days	format	wide	دو شنبہ	سہ شنبہ	چار شنبہ	پنچ شنبہ	جمعہ	شنبہ	یک شنبہ
+brh	days	format	narrow	د	س	چ	پ	ج	ش	ی
+brh	days	stand-alone	abbreviated	دو شنبہ	سہ شنبہ	چار شنبہ	پنچ شنبہ	جمعہ	شنبہ	یک شنبہ
+brh	days	stand-alone	wide	دو شنبہ	سہ شنبہ	چار شنبہ	پنچ شنبہ	جمعہ	شنبہ	یک شنبہ
+brh	days	stand-alone	narrow	د	س	چ	پ	ج	ش	ی
 brx	months	format	abbreviated	जान	फेब	मार्च	एप्रि	मे	जुन	जुल	आग	सेप	अक्ट’	नवे	डिसे
 brx	months	format	wide	जानुवारी	फेब्रूवारी	मार्च	एप्रिल	मे	जुन	जुलाई	आगष्ट	सेप्थेम्बर	अक्ट’बर	नवेम्बर	डिसेम्बर
 brx	months	stand-alone	narrow	ज	फ	म	ए	म	ज	ज	आ	स	अ	न	ड
@@ -275,7 +288,7 @@ brx	dayPeriods	format	abbreviated	फुं	बेलासे
 brx	dayPeriods	format	narrow	फुं	बे
 bs	months	format	abbreviated	jan	feb	mar	apr	maj	jun	jul	aug	sep	okt	nov	dec
 bs	months	format	wide	januar	februar	mart	april	maj	juni	juli	august	septembar	oktobar	novembar	decembar
-bs	months	format	narrow	jan	feb	mar	apr	may	jun	jul	aug	sep	okt	nov	dec
+bs	months	format	narrow	jan	feb	mar	apr	maj	jun	jul	aug	sep	okt	nov	dec
 bs	months	stand-alone	narrow	j	f	m	a	m	j	j	a	s	o	n	d
 bs	days	format	abbreviated	pon	uto	sri	čet	pet	sub	ned
 bs	days	format	wide	ponedjeljak	utorak	srijeda	četvrtak	petak	subota	nedjelja
@@ -284,7 +297,7 @@ bs	days	stand-alone	narrow	p	u	s	č	p	s	n
 bs	dayPeriods	format	abbreviated	a. m.	p. m.
 bs	dayPeriods	format	wide	prijepodne	popodne
 bs	dayPeriods	stand-alone	wide	prijepodne	popodne
-bs	dayPeriods	stand-alone	narrow	prijepodne	popodne
+bs	dayPeriods	stand-alone	narrow	AM	PM
 bs_Cyrl	months	format	abbreviated	јан	феб	мар	апр	мај	јун	јул	ауг	сеп	окт	нов	дец
 bs_Cyrl	months	format	wide	јануар	фебруар	март	април	мај	јуни	јули	аугуст	септембар	октобар	новембар	децембар
 bs_Cyrl	months	stand-alone	narrow	ј	ф	м	а	м	ј	ј	а	с	о	н	д
@@ -339,7 +352,6 @@ ce	days	format	narrow	ор	ши	кха	еа	пӀе	шуо	кӀи
 ce	days	stand-alone	narrow	о	ш	кх	е	пӀ	ш	кӀ
 ceb	months	format	abbreviated	Ene	Peb	Mar	Abr	May	Hun	Hul	Ago	Sep	Okt	Nob	Dis
 ceb	months	format	wide	Enero	Pebrero	Marso	Abril	Mayo	Hunyo	Hulyo	Agosto	Septiyembre	Oktubre	Nobyembre	Disyembre
-ceb	months	stand-alone	wide	Enero	Pebrero	Marso	Abril	Mayo	Hunyo	Hulyo	Agosto	Septiyembre	Oktubre	Nobyembre	Disyembre
 ceb	months	stand-alone	narrow	E	P	M	A	M	H	H	A	S	O	N	D
 ceb	days	format	abbreviated	Lun	Mar	Miy	Huw	Biy	Sab	Dom
 ceb	days	format	wide	Lunes	Martes	Miyerkules	Huwebes	Biyernes	Sabado	Domingo
@@ -375,24 +387,22 @@ co	months	stand-alone	narrow	G	F	M	A	M	G	L	A	S	O	N	D
 co	days	format	abbreviated	lun.	mar.	mer.	ghj.	ven.	sab.	dum.
 co	days	format	wide	luni	marti	mercuri	ghjovi	venneri	sabbatu	dumenica
 co	days	stand-alone	narrow	L	M	M	G	V	S	D
-cop	months	format	abbreviated	ⲓⲁⲛⲟⲩⲁⲣⲓ	ⲫⲉⲃⲣⲟⲩⲁⲣⲓ	ⲙⲁⲣⲧⲓ	ⲁⲡⲣⲓⲗⲓ	ⲙⲁⲓⲟ	ⲓⲟⲩⲛⲓⲟⲩ	ⲓⲟⲩⲗⲓⲟⲩ	ⲁⲩⲅⲟⲩⲥⲑⲟⲩ	ⲥⲉⲡⲧⲉⲙⲃⲣⲓ	ⲟⲕⲧⲱⲃⲣⲓ	ⲛⲟⲉⲙⲃⲣⲓ	ⲇⲉⲕⲉⲙⲃⲣⲓ
-cop	months	format	wide	ⲓⲁⲛⲟⲩⲁⲣⲓ	ⲫⲉⲃⲣⲟⲩⲁⲣⲓ	ⲙⲁⲣⲧⲓ	ⲁⲡⲣⲓⲗⲓ	ⲙⲁⲓⲟ	ⲓⲟⲩⲛⲓⲟⲩ	ⲓⲟⲩⲗⲓⲟⲩ	ⲁⲩⲅⲟⲩⲥⲑⲟⲩ	ⲥⲉⲡⲧⲉⲙⲃⲣⲓ	ⲟⲕⲧⲱⲃⲣⲓ	ⲛⲟⲉⲙⲃⲣⲓ	ⲇⲉⲕⲉⲙⲃⲣⲓ
-cop	months	format	narrow	Ⲓ	Ⲫ	Ⲙ	Ⲁ	Ⲙ	Ⲓ	Ⲓ	Ⲁ	Ⲥ	Ⲟ	Ⲛ	Ⲇ
-cop	months	stand-alone	abbreviated	ⲓⲁⲛⲟⲩⲁⲣⲓ	ⲫⲉⲃⲣⲟⲩⲁⲣⲓ	ⲙⲁⲣⲧⲓ	ⲁⲡⲣⲓⲗⲓ	ⲙⲁⲓⲟ	ⲓⲟⲩⲛⲓⲟⲩ	ⲓⲟⲩⲗⲓⲟⲩ	ⲁⲩⲅⲟⲩⲥⲑⲟⲩ	ⲥⲉⲡⲧⲉⲙⲃⲣⲓ	ⲟⲕⲧⲱⲃⲣⲓ	ⲛⲟⲉⲙⲃⲣⲓ	ⲇⲉⲕⲉⲙⲃⲣⲓ
-cop	months	stand-alone	wide	ⲓⲁⲛⲟⲩⲁⲣⲓ	ⲫⲉⲃⲣⲟⲩⲁⲣⲓ	ⲙⲁⲣⲧⲓ	ⲁⲡⲣⲓⲗⲓ	ⲙⲁⲓⲟ	ⲓⲟⲩⲛⲓⲟⲩ	ⲓⲟⲩⲗⲓⲟⲩ	ⲁⲩⲅⲟⲩⲥⲑⲟⲩ	ⲥⲉⲡⲧⲉⲙⲃⲣⲓ	ⲟⲕⲧⲱⲃⲣⲓ	ⲛⲟⲉⲙⲃⲣⲓ	ⲇⲉⲕⲉⲙⲃⲣⲓ
-cop	months	stand-alone	narrow	Ⲓ	Ⲫ	Ⲙ	Ⲁ	Ⲙ	Ⲓ	Ⲓ	Ⲁ	Ⲥ	Ⲟ	Ⲛ	Ⲇ
+cop	months	format	abbreviated	ⲓ̅ⲁ̅ⲛ̅	ⲫ̅ⲉ̅ⲃ̅	ⲙ̅ⲁ̅ⲣ̅	ⲁ̅ⲡ̅ⲣ̅	ⲙ̅ⲁ̅ⲓ̅	ⲓ̅ⲩ̅ⲛ̅	ⲓ̅ⲩ̅ⲗ̅	ⲁ̅ⲩ̅ⲅ̅	ⲥ̅ⲉ̅ⲡ̅	ⲟ̅ⲕ̅ⲧ̅	ⲛ̅ⲟ̅ⲉ̅	ⲇ̅ⲉ̅ⲕ̅
+cop	months	format	wide	ⲓⲁⲛⲟⲩⲁ̀ⲣⲓⲟⲥ	ⲫⲉⲃⲣⲟⲩⲁ̀ⲣⲓⲟⲥ	ⲙⲁⲣⲧⲟⲥ	ⲁ̀ⲡⲣⲓⲗⲓⲟⲥ	ⲙⲁⲓⲟⲥ	ⲓⲟⲩⲛⲓⲟⲥ	ⲓⲟⲩⲗⲓⲟⲥ	ⲁⲩⲅⲟⲩⲥⲧⲟⲥ	ⲥⲉⲡⲧⲉⲙⲃⲣⲓⲟⲥ	ⲟ̀ⲕⲧⲟⲙⲃⲣⲓⲟⲥ	ⲛⲟⲉⲙⲃⲣⲓⲟⲥ	ⲇⲉⲕⲉⲙⲃⲣⲓⲟⲥ
+cop	months	format	narrow	J	F	M	A	M	J	J	A	S	O	N	D
+cop	months	stand-alone	abbreviated	ⲓ̅ⲁ̅ⲛ̅	ⲫ̅ⲉ̅ⲃ̅	ⲙ̅ⲁ̅ⲣ̅	ⲁ̅ⲡ̅ⲣ̅	ⲙ̅ⲁ̅ⲓ̅	ⲓ̅ⲩ̅ⲛ̅	ⲓ̅ⲩ̅ⲗ̅	ⲁ̅ⲩ̅ⲅ̅	ⲥ̅ⲉ̅ⲡ̅	ⲟ̅ⲕ̅ⲧ̅	ⲛ̅ⲟ̅ⲉ̅	ⲇ̅ⲉ̅ⲕ̅
+cop	months	stand-alone	wide	ⲓⲁⲛⲟⲩⲁ̀ⲣⲓⲟⲥ	ⲫⲉⲃⲣⲟⲩⲁ̀ⲣⲓⲟⲥ	ⲙⲁⲣⲧⲟⲥ	ⲁ̀ⲡⲣⲓⲗⲓⲟⲥ	ⲙⲁⲓⲟⲥ	ⲓⲟⲩⲛⲓⲟⲥ	ⲓⲟⲩⲗⲓⲟⲥ	ⲁⲩⲅⲟⲩⲥⲧⲟⲥ	ⲥⲉⲡⲧⲉⲙⲃⲣⲓⲟⲥ	ⲟ̀ⲕⲧⲟⲙⲃⲣⲓⲟⲥ	ⲛⲟⲉⲙⲃⲣⲓⲟⲥ	ⲇⲉⲕⲉⲙⲃⲣⲓⲟⲥ
+cop	months	stand-alone	narrow	J	F	M	A	M	J	J	A	S	O	N	D
 cop	days	format	abbreviated	ⲡⲓⲃ̅	ⲡⲓⲅ̅	ⲡⲓⲇ̅	ⲡⲓⲉ̅	ⲡⲓⲋ̅	ⲡⲓⲍ̅	ⲡⲓⲁ̅
-cop	days	format	wide	ⲡⲓⲥ̀ⲛⲁⲩ	ⲡⲓϣⲟⲙⲧ	ⲡⲓϥ̀ⲧⲟⲩ	ⲡⲓⲧ̀ⲓⲟⲩ	ⲡⲓⲥⲟⲟⲩ	ⲡⲓϣⲁϣϥ	ⲡⲓⲟⲩⲁⲓ
-cop	days	format	narrow	ⲡⲓⲃ̅	ⲡⲓⲅ̅	ⲡⲓⲇ̅	ⲡⲓⲉ̅	ⲡⲓⲋ̅	ⲡⲓⲍ̅	ⲡⲓⲁ̅
-cop	days	stand-alone	abbreviated	ⲡⲓⲃ̅	ⲡⲓⲅ̅	ⲡⲓⲇ̅	ⲡⲓⲉ̅	ⲡⲓⲋ̅	ⲡⲓⲍ̅	ⲡⲓⲁ̅
-cop	days	stand-alone	wide	ⲡⲓⲥ̀ⲛⲁⲩ	ⲡⲓϣⲟⲙⲧ	ⲡⲓϥ̀ⲧⲟⲩ	ⲡⲓⲧ̀ⲓⲟⲩ	ⲡⲓⲥⲟⲟⲩ	ⲡⲓϣⲁϣϥ	ⲡⲓⲟⲩⲁⲓ
+cop	days	format	wide	ⲡⲓⲥⲛⲁⲩ	ⲡⲓϣⲟⲙⲧ	ⲡⲓϥⲧⲱⲟⲩ	ⲡⲓⲧⲓⲟⲩ	ϯⲡⲁⲣⲁⲥⲕⲉⲩⲏ̀	ⲡⲓⲥⲁⲃⲃⲁⲧⲟⲛ	ϯⲕⲩⲣⲓⲁ̀ⲕⲏ
+cop	days	stand-alone	wide	ⲡⲓⲥⲛⲁⲩ	ⲡⲓϣⲟⲙⲧ	ⲡⲓϥⲧⲱⲟⲩ	ⲡⲓⲧⲓⲟⲩ	ϯⲡⲁⲣⲁⲥⲕⲉⲩⲏ̀	ⲡⲓⲥⲁⲃⲃⲁⲧⲟⲛ	ϯⲕⲩⲣⲓⲁ̀ⲕⲏ
 cop	days	stand-alone	narrow	ⲡⲓⲃ̅	ⲡⲓⲅ̅	ⲡⲓⲇ̅	ⲡⲓⲉ̅	ⲡⲓⲋ̅	ⲡⲓⲍ̅	ⲡⲓⲁ̅
-cop	dayPeriods	format	abbreviated	Ϧ︦Ⲙ︦	Ⲙ︦Ⲙ︦
-cop	dayPeriods	format	wide	ϧⲁϫⲉⲛ ⲙⲉⲣⲓ	ⲙⲉⲛⲉⲛⲥⲁ ⲙⲉⲣⲓ
-cop	dayPeriods	format	narrow	Ϧ︦Ⲙ︦	Ⲙ︦Ⲙ︦
-cop	dayPeriods	stand-alone	abbreviated	Ϧ︦Ⲙ︦	Ⲙ︦Ⲙ︦
-cop	dayPeriods	stand-alone	wide	ϧⲁϫⲉⲛ ⲙⲉⲣⲓ	ⲙⲉⲛⲉⲛⲥⲁ ⲙⲉⲣⲓ
-cop	dayPeriods	stand-alone	narrow	Ϧ︦Ⲙ︦	Ⲙ︦Ⲙ︦
+cop	dayPeriods	format	abbreviated	ϧⲙ	ⲙⲙ
+cop	dayPeriods	format	wide	ϧⲙ	ⲙⲙ
+cop	dayPeriods	format	narrow	ϧ	ⲙ
+cop	dayPeriods	stand-alone	abbreviated	ϧⲙ	ⲙⲙ
+cop	dayPeriods	stand-alone	wide	ϧⲙ	ⲙⲙ
+cop	dayPeriods	stand-alone	narrow	ϧⲙ	ⲙⲙ
 cs	months	format	abbreviated	led	úno	bře	dub	kvě	čvn	čvc	srp	zář	říj	lis	pro
 cs	months	format	wide	ledna	února	března	dubna	května	června	července	srpna	září	října	listopadu	prosince
 cs	months	stand-alone	wide	leden	únor	březen	duben	květen	červen	červenec	srpen	září	říjen	listopad	prosinec
@@ -426,27 +436,20 @@ cu	days	stand-alone	narrow	П	В	С	Ч	П	С	Н
 cu	dayPeriods	format	abbreviated	ДП	ПП
 cv	months	format	abbreviated	кӑр.	нар.	пуш	ака	ҫу	ҫӗрт.	утӑ	ҫур.	авӑн	юпа	чӳк	раш.
 cv	months	format	wide	кӑрлач	нарӑс	пуш	ака	ҫу	ҫӗртме	утӑ	ҫурла	авӑн	юпа	чӳк	раштав
-cv	months	stand-alone	abbreviated	кӑр.	нар.	пуш	ака	ҫу	ҫӗрт.	утӑ	ҫур.	авӑн	юпа	чӳк	раш.
 cv	months	stand-alone	narrow	К	Н	П	А	Ҫ	Ҫ	У	Ҫ	А	Ю	Ч	Р
 cv	days	format	abbreviated	тн	ыт	юн	кҫ	эр	шм	вр
 cv	days	format	wide	тунти кун	ытлари кун	юн кун	кӗҫнерни кун	эрне кун	шӑмат кун	вырсарни кун
-cv	days	stand-alone	abbreviated	тн	ыт	юн	кҫ	эр	шм	вр
-cv	days	stand-alone	wide	тунти кун	ытлари кун	юн кун	кӗҫнерни кун	эрне кун	шӑмат кун	вырсарни кун
 cv	days	stand-alone	narrow	Т	Ы	Ю	К	Э	Ш	В
 cv	dayPeriods	format	abbreviated	к. у.	к. х.
-cv	dayPeriods	format	wide	к. у.	к. х.
-cv	dayPeriods	format	narrow	к. у.	к. х.
-cv	dayPeriods	stand-alone	abbreviated	к. у.	к. х.
-cv	dayPeriods	stand-alone	wide	к. у.	к. х.
-cv	dayPeriods	stand-alone	narrow	к. у.	к. х.
 cy	months	format	abbreviated	Ion	Chwef	Maw	Ebr	Mai	Meh	Gorff	Awst	Medi	Hyd	Tach	Rhag
 cy	months	format	wide	Ionawr	Chwefror	Mawrth	Ebrill	Mai	Mehefin	Gorffennaf	Awst	Medi	Hydref	Tachwedd	Rhagfyr
 cy	months	stand-alone	abbreviated	Ion	Chw	Maw	Ebr	Mai	Meh	Gor	Awst	Medi	Hyd	Tach	Rhag
 cy	months	stand-alone	narrow	I	Ch	M	E	M	M	G	A	M	H	T	Rh
 cy	days	format	abbreviated	Llun	Maw	Mer	Iau	Gwen	Sad	Sul
 cy	days	format	wide	Dydd Llun	Dydd Mawrth	Dydd Mercher	Dydd Iau	Dydd Gwener	Dydd Sadwrn	Dydd Sul
+cy	days	format	narrow	Ll	Ma	Me	I	G	Sa	Su
 cy	days	stand-alone	abbreviated	Llun	Maw	Mer	Iau	Gwe	Sad	Sul
-cy	days	stand-alone	narrow	Ll	M	M	I	G	S	S
+cy	days	stand-alone	narrow	Ll	Ma	Me	I	G	Sa	Su
 cy	dayPeriods	format	wide	yb	yh
 cy	dayPeriods	format	narrow	b	h
 da	months	format	abbreviated	jan.	feb.	mar.	apr.	maj	jun.	jul.	aug.	sep.	okt.	nov.	dec.
@@ -480,7 +483,6 @@ de_IT	months	format	abbreviated	Jän.	Feb.	März	Apr.	Mai	Juni	Juli	Aug.	Sep.	Ok
 de_IT	months	format	wide	Jänner	Februar	März	April	Mai	Juni	Juli	August	September	Oktober	November	Dezember
 de_IT	months	stand-alone	abbreviated	Jän	Feb	Mär	Apr	Mai	Jun	Jul	Aug	Sep	Okt	Nov	Dez
 de_LI	dayPeriods	stand-alone	narrow	vm.	nm.
-de_LU	dayPeriods	format	narrow	vorm.	nachm.
 dje	months	format	abbreviated	Žan	Fee	Mar	Awi	Me	Žuw	Žuy	Ut	Sek	Okt	Noo	Dee
 dje	months	format	wide	Žanwiye	Feewiriye	Marsi	Awiril	Me	Žuweŋ	Žuyye	Ut	Sektanbur	Oktoobur	Noowanbur	Deesanbur
 dje	months	stand-alone	narrow	Ž	F	M	A	M	Ž	Ž	U	S	O	N	D
@@ -587,8 +589,6 @@ en_001	dayPeriods	format	wide	am	pm
 en_001	dayPeriods	stand-alone	abbreviated	am	pm
 en_001	dayPeriods	stand-alone	wide	am	pm
 en_001	dayPeriods	stand-alone	narrow	am	pm
-en_AU	months	format	abbreviated	Jan	Feb	Mar	Apr	May	June	July	Aug	Sept	Oct	Nov	Dec
-en_AU	days	format	narrow	M.	Tu.	W.	Th.	F.	Sa.	Su.
 en_AU	dayPeriods	format	narrow	am	pm
 en_CA	dayPeriods	format	abbreviated	a.m.	p.m.
 en_CA	dayPeriods	format	wide	a.m.	p.m.
@@ -604,6 +604,11 @@ en_Dsrt	days	format	wide	𐐣𐐲𐑌𐐼𐐩	𐐓𐐭𐑆𐐼𐐩	𐐎𐐯𐑌�
 en_Dsrt	days	stand-alone	narrow	𐐣	𐐓	𐐎	𐐛	𐐙	𐐝	𐐝
 en_Dsrt	dayPeriods	format	abbreviated	𐐈𐐣	𐐑𐐣
 en_IE	dayPeriods	format	wide	a.m.	p.m.
+en_IN	dayPeriods	format	abbreviated	AM	PM
+en_IN	dayPeriods	format	wide	AM	PM
+en_IN	dayPeriods	stand-alone	abbreviated	AM	PM
+en_IN	dayPeriods	stand-alone	wide	AM	PM
+en_IN	dayPeriods	stand-alone	narrow	AM	PM
 en_Shaw	months	format	abbreviated	·𐑡𐑨	·𐑓𐑧	·𐑥𐑸	·𐑱𐑐	·𐑥𐑱	·𐑡𐑵	·𐑡𐑫	·𐑪𐑜	·𐑕𐑧	·𐑷𐑒	·𐑯𐑴	·𐑛𐑭
 en_Shaw	months	format	wide	·𐑡𐑨𐑙𐑘𐑭𐑢𐑺𐑰	·𐑓𐑧𐑚𐑘𐑵𐑢𐑺𐑰	·𐑥𐑸𐑗	·𐑱𐑐𐑮𐑭𐑤	·𐑥𐑱	·𐑡𐑵𐑯	·𐑡𐑫𐑤𐑲	·𐑪𐑜𐑭𐑕𐑑	·𐑕𐑧𐑐𐑑𐑧𐑥𐑚𐑸	·𐑷𐑒𐑑𐑴𐑚𐑸	·𐑯𐑴𐑝𐑧𐑥𐑚𐑸	·𐑛𐑭𐑕𐑧𐑥𐑚𐑸
 en_Shaw	months	format	narrow	𐑡	𐑓	𐑥	𐑱	𐑥	𐑡	𐑡	𐑷	𐑕	𐑪	𐑯	𐑛
@@ -632,6 +637,8 @@ es	days	stand-alone	narrow	L	M	X	J	V	S	D
 es	dayPeriods	format	abbreviated	a. m.	p. m.
 es	dayPeriods	format	wide	a. m.	p. m.
 es	dayPeriods	stand-alone	wide	a. m.	p. m.
+es_419	months	format	abbreviated	ene	feb	mar	abr	may	jun	jul	ago	sep	oct	nov	dic
+es_419	months	stand-alone	abbreviated	ene	feb	mar	abr	may	jun	jul	ago	sep	oct	nov	dic
 es_419	days	stand-alone	narrow	L	M	M	J	V	S	D
 es_419	dayPeriods	format	abbreviated	a.m.	p.m.
 es_419	dayPeriods	format	wide	a.m.	p.m.
@@ -685,7 +692,6 @@ es_HN	dayPeriods	format	wide	a. m.	p. m.
 es_HN	dayPeriods	stand-alone	abbreviated	a. m.	p. m.
 es_HN	dayPeriods	stand-alone	wide	a. m.	p. m.
 es_HN	dayPeriods	stand-alone	narrow	a. m.	p. m.
-es_MX	months	format	abbreviated	ene	feb	mar	abr	may	jun	jul	ago	sep	oct	nov	dic
 es_MX	dayPeriods	format	narrow	a. m.	p. m.
 es_MX	dayPeriods	stand-alone	abbreviated	a. m.	p. m.
 es_NI	dayPeriods	format	abbreviated	a. m.	p. m.
@@ -760,7 +766,7 @@ ewo	days	format	wide	mɔ́ndi	sɔ́ndɔ məlú mə́bɛ̌	sɔ́ndɔ məlú mə́
 ewo	days	stand-alone	narrow	m	s	s	s	f	s	s
 ewo	dayPeriods	format	abbreviated	kíkíríg	ngəgógəle
 fa	months	format	abbreviated	ژانویه	فوریه	مارس	آوریل	مه	ژوئن	ژوئیه	اوت	سپتامبر	اکتبر	نوامبر	دسامبر
-fa	months	format	wide	ژانویهٔ	فوریهٔ	مارس	آوریل	مهٔ	ژوئن	ژوئیهٔ	اوت	سپتامبر	اکتبر	نوامبر	دسامبر
+fa	months	format	wide	ژانویه	فوریه	مارس	آوریل	مه	ژوئن	ژوئیه	اوت	سپتامبر	اکتبر	نوامبر	دسامبر
 fa	months	stand-alone	wide	ژانویه	فوریه	مارس	آوریل	مه	ژوئن	ژوئیه	اوت	سپتامبر	اکتبر	نوامبر	دسامبر
 fa	months	stand-alone	narrow	ژ	ف	م	آ	م	ژ	ژ	ا	س	ا	ن	د
 fa	days	format	wide	دوشنبه	سه‌شنبه	چهارشنبه	پنجشنبه	جمعه	شنبه	یکشنبه
@@ -835,7 +841,7 @@ frr	months	stand-alone	narrow	J	F	M	A	M	J	J	A	S	O	N	D
 frr	days	format	abbreviated	Mun	Tei	Wed	Tür	Fre	San	Sön
 frr	days	format	wide	Mundai	Teisdai	Weedensdai	Tüürsdai	Freidai	Saninj	Söndai
 frr	dayPeriods	format	abbreviated	i/m	e/m
-frr	dayPeriods	format	wide	de iarmade	de eftermade
+frr	dayPeriods	format	wide	iarmade	eftermade
 frr	dayPeriods	format	narrow	i	e
 frr	dayPeriods	stand-alone	wide	iarmade	eftermade
 frr	dayPeriods	stand-alone	narrow	i	e
@@ -942,7 +948,6 @@ he	months	format	wide	ינואר	פברואר	מרץ	אפריל	מאי	יוני	
 he	days	format	abbreviated	יום ב׳	יום ג׳	יום ד׳	יום ה׳	יום ו׳	שבת	יום א׳
 he	days	format	wide	יום שני	יום שלישי	יום רביעי	יום חמישי	יום שישי	יום שבת	יום ראשון
 he	days	stand-alone	narrow	ב׳	ג׳	ד׳	ה׳	ו׳	ש׳	א׳
-he	dayPeriods	stand-alone	narrow	לפנה״צ	אחה״צ
 hi	months	format	abbreviated	जन॰	फ़र॰	मार्च	अप्रैल	मई	जून	जुल॰	अग॰	सित॰	अक्टू॰	नव॰	दिस॰
 hi	months	format	wide	जनवरी	फ़रवरी	मार्च	अप्रैल	मई	जून	जुलाई	अगस्त	सितंबर	अक्टूबर	नवंबर	दिसंबर
 hi	months	stand-alone	narrow	ज	फ़	मा	अ	म	जू	जु	अ	सि	अ	न	दि
@@ -957,10 +962,6 @@ hi_Latn	days	format	narrow	So	Ma	Bu	Gu	Sh	Sha	Ra
 hi_Latn	days	stand-alone	abbreviated	Som	Mangal	Budh	Guru	Shukra	Shani	Ravi
 hi_Latn	days	stand-alone	wide	Somwaar	Mangalwaar	Budhwaar	Guruwaar	Shukrawaar	Shaniwaar	Raviwaar
 hi_Latn	days	stand-alone	narrow	So	Ma	Bu	Gu	Sh	Sha	Ra
-hi_Latn	dayPeriods	format	abbreviated	AM	PM
-hi_Latn	dayPeriods	format	wide	AM	PM
-hi_Latn	dayPeriods	stand-alone	wide	AM	PM
-hi_Latn	dayPeriods	stand-alone	narrow	AM	PM
 hnj	months	format	wide	𞄆𞄬	𞄛𞄨𞄱𞄄𞄤𞄲𞄨	𞄒𞄫𞄰𞄒𞄪𞄱	𞄤𞄨𞄱	𞄀𞄪𞄴	𞄛𞄤𞄱𞄞𞄤𞄦	𞄔𞄩𞄴𞄆𞄨𞄰	𞄕𞄩𞄲𞄔𞄄𞄰𞄤	𞄛𞄤𞄱𞄒𞄤𞄰	𞄪𞄱𞄀𞄤𞄴	𞄚𞄦𞄲𞄤𞄚𞄄𞄰𞄫	𞄒𞄩𞄱𞄔𞄬𞄴
 hnj	days	stand-alone	wide	𞄈𞄦	𞄆𞄨𞄰	𞄗𞄄𞄤𞄰𞄦	𞄙𞄤𞄱𞄨	𞄑𞄤𞄱𞄨	𞄊𞄧𞄳	𞄎𞄤𞄲
 hr	months	format	abbreviated	sij	velj	ožu	tra	svi	lip	srp	kol	ruj	lis	stu	pro
@@ -972,6 +973,8 @@ hr	days	format	wide	ponedjeljak	utorak	srijeda	četvrtak	petak	subota	nedjelja
 hr	days	format	narrow	P	U	S	Č	P	S	N
 hr	days	stand-alone	narrow	p	u	s	č	p	s	n
 hr_BA	days	stand-alone	narrow	P	U	S	Č	P	S	N
+hrx	months	format	wide	Januer	Februer	Merz	April	Maai	Juni	Juli	Aagust	September	Oktover	November	Dezember
+hrx	days	format	wide	Montach	Dinstach	Mittwoch	Donnerstach	Freitach	Samstach	Sunntach
 hsb	months	format	abbreviated	jan.	feb.	měr.	apr.	mej.	jun.	jul.	awg.	sep.	okt.	now.	dec.
 hsb	months	format	wide	januara	februara	měrca	apryla	meje	junija	julija	awgusta	septembra	oktobra	nowembra	decembra
 hsb	months	stand-alone	abbreviated	jan	feb	měr	apr	mej	jun	jul	awg	sep	okt	now	dec
@@ -997,7 +1000,6 @@ hy	months	stand-alone	narrow	Հ	Փ	Մ	Ա	Մ	Հ	Հ	Օ	Ս	Հ	Ն	Դ
 hy	days	format	abbreviated	երկ	երք	չրք	հնգ	ուր	շբթ	կիր
 hy	days	format	wide	երկուշաբթի	երեքշաբթի	չորեքշաբթի	հինգշաբթի	ուրբաթ	շաբաթ	կիրակի
 hy	days	stand-alone	narrow	Ե	Ե	Չ	Հ	Ո	Շ	Կ
-hy	dayPeriods	format	narrow	ա	հ
 ia	months	format	abbreviated	jan	feb	mar	apr	mai	jun	jul	aug	sep	oct	nov	dec
 ia	months	format	wide	januario	februario	martio	april	maio	junio	julio	augusto	septembre	octobre	novembre	decembre
 ia	months	format	narrow	j	f	m	a	m	j	j	a	s	o	n	d
@@ -1075,7 +1077,11 @@ jv	months	stand-alone	narrow	J	F	M	A	M	J	J	A	S	O	N	D
 jv	days	format	abbreviated	Sen	Sel	Rab	Kam	Jum	Sab	Ahad
 jv	days	format	wide	Senin	Selasa	Rabu	Kamis	Jumat	Sabtu	Ahad
 jv	days	stand-alone	narrow	S	S	R	K	J	S	A
-jv	dayPeriods	format	abbreviated	Isuk	Wengi
+jv	dayPeriods	format	wide	AM	PM
+jv	dayPeriods	format	narrow	a	p
+jv	dayPeriods	stand-alone	abbreviated	AM	PM
+jv	dayPeriods	stand-alone	wide	AM	PM
+jv	dayPeriods	stand-alone	narrow	AM	PM
 ka	months	format	abbreviated	იან	თებ	მარ	აპრ	მაი	ივნ	ივლ	აგვ	სექ	ოქტ	ნოე	დეკ
 ka	months	format	wide	იანვარი	თებერვალი	მარტი	აპრილი	მაისი	ივნისი	ივლისი	აგვისტო	სექტემბერი	ოქტომბერი	ნოემბერი	დეკემბერი
 ka	months	stand-alone	narrow	ი	თ	მ	ა	მ	ი	ი	ა	ს	ო	ნ	დ
@@ -1085,23 +1091,17 @@ ka	days	stand-alone	narrow	ო	ს	ო	ხ	პ	შ	კ
 ka	dayPeriods	format	narrow	a	p
 kaa	months	format	abbreviated	янв	фев	мар	апр	май	июн	июл	авг	сен	окт	ноя	дек
 kaa	months	format	wide	январь	февраль	март	апрель	май	июнь	июль	август	сентябрь	октябрь	ноябрь	декабрь
-kaa	months	format	narrow	Я	Ф	М	А	М	И	И	А	С	О	Н	Д
 kaa	months	stand-alone	abbreviated	Янв	Фев	Мар	Апр	Май	Июн	Июл	Авг	Сен	Окт	Ноя	Дек
 kaa	months	stand-alone	wide	Январь	Февраль	Март	Апрель	Май	Июнь	Июль	Август	Сентябрь	Октябрь	Ноябрь	Декабрь
 kaa	months	stand-alone	narrow	Я	Ф	М	А	М	И	И	А	С	О	Н	Д
 kaa	days	format	abbreviated	Дүй	Сий	Сәр	Пий	Жум	Шем	Екш
 kaa	days	format	wide	дүйшемби	сийшемби	сәршемби	пийшемби	жума	шемби	екшемби
 kaa	days	format	narrow	Д	С	С	П	Ж	Ш	Е
-kaa	days	stand-alone	abbreviated	Дүй	Сий	Сәр	Пий	Жум	Шем	Екш
-kaa	days	stand-alone	wide	дүйшемби	сийшемби	сәршемби	пийшемби	жума	шемби	екшемби
 kaa	days	stand-alone	narrow	Д	С	С	П	Ж	Ш	Е
 kab	months	format	abbreviated	Yen	Fur	Meɣ	Yeb	May	Yun	Yul	Ɣuc	Cte	Tub	Nun	Duǧ
 kab	months	format	wide	Yennayer	Fuṛar	Meɣres	Yebrir	Mayyu	Yunyu	Yulyu	Ɣuct	Ctembeṛ	Tubeṛ	Nunembeṛ	Duǧembeṛ
 kab	months	stand-alone	narrow	Y	F	M	Y	M	Y	Y	Ɣ	C	T	N	D
-kab	days	format	abbreviated	Arim	Aram	Ahad	Amhad	Sem	Sed	Acer
 kab	days	format	wide	Arim	Aram	Ahad	Amhad	Sem	Sed	Acer
-kab	days	format	narrow	R	R	H	M	S	S	C
-kab	days	stand-alone	abbreviated	Arim	Aram	Ahad	Amhad	Sem	Sed	Acer
 kab	days	stand-alone	wide	Arim	Aram	Ahad	Amhad	Sem	Sed	Acer
 kab	days	stand-alone	narrow	R	R	H	M	S	S	C
 kab	dayPeriods	format	abbreviated	n tufat	n tmeddit
@@ -1120,6 +1120,15 @@ kam	days	format	abbreviated	Wkw	Wkl	Wtũ	Wkn	Wtn	Wth	Wky
 kam	days	format	wide	Wa kwambĩlĩlya	Wa kelĩ	Wa katatũ	Wa kana	Wa katano	Wa thanthatũ	Wa kyumwa
 kam	days	stand-alone	narrow	W	E	A	A	A	A	Y
 kam	dayPeriods	format	abbreviated	Ĩyakwakya	Ĩyawĩoo
+kbd	months	format	wide	щӏышылэм	мазаем	гъатхэпэм	мэлыжьыхьэм	накъыгъэм	мэкъуауэгъуэм	бадзэуэгъуэм	шыщхьэӏум	фокӏадэм	жэпуэгъуэм	щакӏуэгъуэм	дыгъэгъазэм
+kbd	months	stand-alone	wide	щӏышылэ	мазае	гъатхэпэ	мэлыжьыхь	накъыгъэ	мэкъуауэгъуэ	бадзэуэгъуэ	шыщхьэӏу	фокӏадэ	жэпуэгъуэ	щакӏуэгъуэ	дыгъэгъазэ
+kbd	days	format	wide	блыщхьэ	гъубж	бэрэжей	махуэку	мэрем	щэбэт	тхьэмахуэ
+kbd	days	stand-alone	wide	блыщхьэ	гъубж	бэрэжей	махуэку	мэрем	щэбэт	тхьэмахуэ
+kbd_TR	months	format	abbreviated	щӏышылэм	мазаем	гъатхэпэм	мэлыжьыхьэм	накъыгъэм	мэкъуауэгъуэм	бадзэуэгъуэм	шыщхьэӏум	фокӏадэм	жэпуэгъуэм	щакӏуэгъуэм	дыгъэгъазэм
+kbd_TR	months	stand-alone	abbreviated	щӏышылэм	мазаем	гъатхэпэм	мэлыжьыхьэм	накъыгъэм	мэкъуауэгъуэм	бадзэуэгъуэм	шыщхьэӏум	фокӏадэм	жэпуэгъуэм	щакӏуэгъуэм	дыгъэгъазэм
+kbd_TR	months	stand-alone	wide	щӏышылэм	мазаем	гъатхэпэм	мэлыжьыхьэм	накъыгъэм	мэкъуауэгъуэм	бадзэуэгъуэм	шыщхьэӏум	фокӏадэм	жэпуэгъуэм	щакӏуэгъуэм	дыгъэгъазэм
+kbd_TR	days	format	abbreviated	блыщхьэ	гъубж	бэрэжей	махуэку	мэрем	щэбэт	тхьэмахуэ
+kbd_TR	days	stand-alone	abbreviated	блыщхьэ	гъубж	бэрэжей	махуэку	мэрем	щэбэт	тхьэмахуэ
 kcg	months	format	abbreviated	Juw	Swi	Tsa	Nya	Tsw	Ata	Ana	Ari	Aku	Swa	Man	Mas
 kcg	months	format	wide	Zwat Juwung	Zwat Swiyang	Zwat Tsat	Zwat Nyai	Zwat Tswon	Zwat Ataah	Zwat Anatat	Zwat Arinai	Zwat Akubunyung	Zwat Swag	Zwat Mangjuwang	Zwat Swag-Ma-Suyang
 kcg	days	format	abbreviated	Tan	Tal	Lar	Lam	Jum	Asa	Lad
@@ -1139,8 +1148,20 @@ kea	days	format	wide	sigunda-fera	tersa-fera	kuarta-fera	kinta-fera	sesta-fera	s
 kea	days	stand-alone	narrow	S	T	K	K	S	S	D
 kea	dayPeriods	format	abbreviated	am	pm
 kek	months	format	wide	Xbʼeen Po	Xkabʼ Po	Rox Po	Xkaa Po	Roʼ Po	Xwaq Po	Xwuuq Po	Xwaqxaq Po	Xbʼelee Po	Xlajee Po	Xjunlaj Po	Xkabʼlaj Po
-kek	days	format	wide	LuʼKutan	MarʼKutan	MerʼKutan	JueʼKutan	VierʼKutan	SabʼKutan	Doʼkutan
-kek	dayPeriods	format	wide	Eqʼela	Ewu
+kek	months	format	narrow	Bʼ	K	O	KAA	Oʼ	WQ	WU	WQ	BʼE	LA	JU	KBʼ
+kek	months	stand-alone	narrow	Bʼ	K	O	KAA	Oʼ	WA	WU	WQ	BʼE	LA	JU	KBʼ
+kek	days	format	abbreviated	LU	MA	MR	ROʼ	XWA	XWU	XBʼ
+kek	days	format	wide	Luʼkutan	Markutan	Merkutan	JueʼKutan	Vierkutan	Sabʼkutan	Doʼkutan
+kek	days	format	narrow	L	MA	MR	J	V	S	D
+kek	days	stand-alone	abbreviated	XK	RO	XKA	ROʼ	XWA	XWU	XBʼ
+kek	days	stand-alone	wide	Luʼkutan	Markutan	Merkutan	JueʼKutan	Vierkutan	Sabʼkutan	Doʼkutan
+kek	days	stand-alone	narrow	L	MA	MR	J	V	S	D
+kek	dayPeriods	format	abbreviated	EQʼ	EW
+kek	dayPeriods	format	wide	EQʼ	EW
+kek	dayPeriods	format	narrow	Eʼ	E
+kek	dayPeriods	stand-alone	abbreviated	EQʼ	EW
+kek	dayPeriods	stand-alone	wide	EQʼ	EW
+kek	dayPeriods	stand-alone	narrow	EQʼ	EW
 kgp	months	format	abbreviated	1Ky.	2Ky.	3Ky.	4Ky.	5Ky.	6Ky.	7Ky.	8Ky.	9Ky.	10Ky.	11Ky.	12Ky.
 kgp	months	format	wide	1-Kysã	2-Kysã	3-Kysã	4-Kysã	5-Kysã	6-Kysã	7-Kysã	8-Kysã	9-Kysã	10-Kysã	11-Kysã	12-Kysã
 kgp	months	stand-alone	narrow	1K	2K	3K	4K	5K	6K	7K	8K	9K	10K	11K	12K
@@ -1154,13 +1175,23 @@ khq	days	format	abbreviated	Ati	Ata	Ala	Alm	Alj	Ass	Alh
 khq	days	format	wide	Atini	Atalata	Alarba	Alhamiisa	Aljuma	Assabdu	Alhadi
 khq	days	stand-alone	narrow	T	T	L	L	L	S	H
 khq	dayPeriods	format	abbreviated	Adduha	Aluula
-ki	months	format	abbreviated	JEN	WKR	WGT	WKN	WTN	WTD	WMJ	WNN	WKD	WIK	WMW	DIT
-ki	months	format	wide	Njenuarĩ	Mwere wa kerĩ	Mwere wa gatatũ	Mwere wa kana	Mwere wa gatano	Mwere wa gatandatũ	Mwere wa mũgwanja	Mwere wa kanana	Mwere wa kenda	Mwere wa ikũmi	Mwere wa ikũmi na ũmwe	Ndithemba
+ki	months	format	abbreviated	MGA	MGE	KH	MŨTH	MGNJ	GATH	GATHN	MWNY	MŨGK	MWTH	KNY	GAT
+ki	months	format	wide	Mũgaa	Mũgetho	Kĩhu	Mũthatũ	Mũgiranjara	Gathathanwa	Gathano	Mworia Nyoni	Mũgaa wa Kerĩ	Mwania Thenge	Kanyua Hũngũ	Gatumu
+ki	months	stand-alone	abbreviated	MGA	MGE	KH	MŨTH	MGNJ	GATH	GATHN	MWNY	MŨGK	MWTH	KNY	GAT
+ki	months	stand-alone	wide	Mũgaa	Mũgetho	Kĩhu	Mũthatũ	Mũgĩranjara	Gathathanwa	Gathano	Mworia Nyoni	Mũgaa wa Kerĩ	Mwania Thenge	Kanyua Hũngũ	Gatumu
 ki	months	stand-alone	narrow	J	K	G	K	G	G	M	K	K	I	I	D
-ki	days	format	abbreviated	NTT	NMN	NMT	ART	NMA	NMM	KMA
-ki	days	format	wide	Njumatatũ	Njumaine	Njumatana	Aramithi	Njumaa	Njumamothi	Kiumia
+ki	days	format	abbreviated	MWA	WAĨ	WETŨ	WEN	WETO	NJU	KMA
+ki	days	format	wide	Mwambĩrĩrio	Waĩrĩ	Wetatũ	Wena	Wetano	Njuuma	Kiumia
+ki	days	format	narrow	MW	WA	WTŨ	WN	WTO	MŨT	K
+ki	days	stand-alone	abbreviated	MWA	WAĨ	WETŨ	WEN	WETO	MŨT	KMA
+ki	days	stand-alone	wide	Mwambĩrĩrio	Waĩrĩ	Wetatũ	Wena	Wetano	Njuuma	Kiumia
 ki	days	stand-alone	narrow	N	N	N	A	N	N	K
 ki	dayPeriods	format	abbreviated	Kiroko	Hwaĩ-inĩ
+ki	dayPeriods	format	wide	Kĩroko	Hwaĩ-inĩ
+ki	dayPeriods	format	narrow	Kĩroko	Hwaĩ-inĩ
+ki	dayPeriods	stand-alone	abbreviated	Kĩroko	Hwaĩ-inĩ
+ki	dayPeriods	stand-alone	wide	Kĩroko	Hwaĩ-inĩ
+ki	dayPeriods	stand-alone	narrow	Kĩroko	Hwaĩ-inĩ
 kk	months	format	abbreviated	қаң.	ақп.	нау.	сәу.	мам.	мау.	шіл.	там.	қыр.	қаз.	қар.	жел.
 kk	months	format	wide	қаңтар	ақпан	наурыз	сәуір	мамыр	маусым	шілде	тамыз	қыркүйек	қазан	қараша	желтоқсан
 kk	months	stand-alone	wide	Қаңтар	Ақпан	Наурыз	Сәуір	Мамыр	Маусым	Шілде	Тамыз	Қыркүйек	Қазан	Қараша	Желтоқсан
@@ -1215,14 +1246,8 @@ ko	days	format	abbreviated	월	화	수	목	금	토	일
 ko	days	format	wide	월요일	화요일	수요일	목요일	금요일	토요일	일요일
 ko	days	stand-alone	narrow	월	화	수	목	금	토	일
 ko	dayPeriods	format	abbreviated	오전	오후
-ko	dayPeriods	format	wide	오전	오후
-ko	dayPeriods	format	narrow	오전	오후
-ko	dayPeriods	stand-alone	abbreviated	오전	오후
-ko	dayPeriods	stand-alone	wide	오전	오후
-ko	dayPeriods	stand-alone	narrow	오전	오후
 kok	months	format	abbreviated	जाने	फेब्रु	मार्च	एप्री	मे	जून	जुल	ऑग	सप्टें	ऑक्टो	नोव्हें	डिसें
 kok	months	format	wide	जानेवारी	फेब्रुवारी	मार्च	एप्रील	मे	जून	जुलय	ऑगस्ट	सप्टेंबर	ऑक्टोबर	नोव्हेंबर	डिसेंबर
-kok	months	format	narrow	जा	फे	मा	ए	मे	जू	जु	ऑ	स	ऑ	नो	डि
 kok	months	stand-alone	abbreviated	जाने	फेब्रु	मार्च	एप्री	मे	जून	जुल	ऑग	सप्टें	ऑक्टो	नोव्हें	डिसे
 kok	months	stand-alone	narrow	जा	फे	मा	ए	मे	जू	जु	ऑ	स	ऑ	नो	डि
 kok	days	format	wide	सोमार	मंगळार	बुधवार	बिरेस्तार	शुक्रार	शेनवार	आयतार
@@ -1240,13 +1265,13 @@ kok_Latn	days	stand-alone	narrow	S	M	B	B	S	S	A
 kok_Latn	dayPeriods	format	wide	sokallim	sanje
 kok_Latn	dayPeriods	format	narrow	a	p
 kok_Latn	dayPeriods	stand-alone	wide	sokallim	sanje
-ks	months	format	abbreviated	جنؤری	فرؤری	مارٕچ	اپریل	مئی	جوٗن	جُلَے	اگست	ستمبر	اکتوٗبر	نومبر	دسمبر
-ks	months	format	wide	جنؤری	فرؤری	مارٕچ	اپریل	مئی	جوٗن	جُلَے	اگست	ستمبر	اکتوٗبر	نومبر	دَسَمبَر
-ks	months	stand-alone	abbreviated	جنؤری	فرؤری	مارٕچ	اپریل	مئی	جوٗن	جوٗلایی	اگست	ستمبر	اکتوٗبر	نومبر	دسمبر
-ks	months	stand-alone	wide	جنؤری	فرؤری	مارٕچ	اپریل	مئی	جوٗن	جوٗلایی	اگست	ستمبر	اکتوٗبر	نومبر	دسمبر
+ks	months	format	abbreviated	جنوری	فروری	مارچ	اپریل	مئی	جوٗن	جُلایی	اگست	ستمبر	اکتوٗبر	نومبر	دسمبر
+ks	months	format	wide	جنوری	فروری	مارچ	اپریل	مئی	جوٗن	جُلایی	اگست	ستمبر	اکتوٗبر	نومبر	دسمبر
+ks	months	stand-alone	abbreviated	جنوری	فروری	مارچ	اپریل	مئی	جوٗن	جوٗلایی	اگست	ستمبر	اکتوٗبر	نومبر	دسمبر
+ks	months	stand-alone	wide	جنوری	فروری	مارچ	اپریل	مئی	جوٗن	جوٗلایی	اگست	ستمبر	اکتوٗبر	نومبر	دسمبر
 ks	months	stand-alone	narrow	ج	ف	م	ا	م	ج	ج	ا	س	س	ا	ن
-ks	days	format	abbreviated	ژٔندٕروار	بۆموار	بودوار	برؠسوار	جُمہ	بٹوار	آتھوار
-ks	days	format	wide	ژٔندرٕروار	بۆموار	بودوار	برؠسوار	جُمہ	بٹوار	اَتھوار
+ks	days	format	abbreviated	ژٔندٕروار	Tue	بودوار	برؠسوار	جُمہ	بٹوار	آتھوار
+ks	days	format	wide	ژٔندرٕروار	بۆموار	بودوار	برؠسوار	جُمہ	بٹوار	آتھوار
 ks	days	stand-alone	narrow	ژ	ب	ب	ب	ج	ب	ا
 ks	dayPeriods	format	wide	اے ایم	پی ایم
 ks	dayPeriods	format	narrow	a	p
@@ -1465,6 +1490,20 @@ lv	dayPeriods	format	abbreviated	priekšp.	pēcp.
 lv	dayPeriods	format	wide	priekšpusdienā	pēcpusdienā
 lv	dayPeriods	stand-alone	abbreviated	priekšp.	pēcpusd.
 lv	dayPeriods	stand-alone	wide	priekšpusdiena	pēcpusdiena
+lzz	months	format	abbreviated	Tutad	Tutam	Mart̆	Ap̌ri	May	Mbul	Ktsa	Ağus	Çxal	Gum	Tzil	Xris
+lzz	months	format	wide	Tutadidi	Tutamǩule	Mart̆i	Ap̌rili	Mayisi	Mbulora	Ktsapa	Ağustozi	Çxalva	Guma	Tzilva	Xristona
+lzz	months	format	narrow	Td	Tm	Mr	Ap̌	My	Mb	Kts	Ağ	Çx	Gu	Tz	Xr
+lzz	months	stand-alone	abbreviated	Tutad	Tutam	Mart̆	Ap̌ri	May	Mbul	Ktsa	Ağus	Çxal	Gum	Tzil	Xris
+lzz	days	format	abbreviated	Tut	İǩi	Cum	Çaç	P̌ar	Sab	Mja
+lzz	days	format	wide	Tutaçxa	İǩinaçxa	Cumaçxa	Çaçxa	P̌arasǩe	Sabat̆oni	Mjaçxa
+lzz	days	format	narrow	T	İ	C	Ç	P̌	S	M
+lzz	days	stand-alone	narrow	T	İ	C	Ç	P̌	S	M
+lzz	dayPeriods	format	abbreviated	Ç̌um	Ondğ
+lzz	dayPeriods	format	wide	Ç̌umaneri	Ondğeri
+lzz	dayPeriods	format	narrow	Ç̌	O
+lzz	dayPeriods	stand-alone	abbreviated	Ç̌um	Ondğ
+lzz	dayPeriods	stand-alone	wide	Ç̌umaneri	Ondğeri
+lzz	dayPeriods	stand-alone	narrow	Ç̌	O
 mai	months	format	abbreviated	जन॰	फ़र॰	मार्च	अप्रैल	मई	जून	जुल॰	अग॰	सित॰	अक्तू॰	नव॰	दिस॰
 mai	months	format	wide	जनवरी	फरवरी	मार्च	अप्रैल	मई	जून	जुलाई	अगस्त	सितंबर	अक्तूबर	नवंबर	दिसंबर
 mai	months	stand-alone	abbreviated	जन॰	फर॰	मार्च	अप्रैल	मई	जून	जुल॰	अग॰	सित॰	अक्तू॰	नव॰	दिस॰
@@ -1512,7 +1551,7 @@ mgo	months	stand-alone	narrow	M1	A2	M3	N4	F5	I6	A7	I8	K9	10	11	12
 mgo	days	format	wide	Aneg 2	Aneg 3	Aneg 4	Aneg 5	Aneg 6	Aneg 7	Aneg 1
 mgo	days	stand-alone	narrow	2	3	4	5	6	7	1
 mi	months	format	abbreviated	Hān	Pēp	Māe	Āpe	Mei	Hun	Hūr	Āku	Hep	Oke	Noe	Tīh
-mi	months	format	wide	Hānuere	Pēpuere	Māehe	Āpereira	Mei	Hune	Hūrae	Ākuhata	Hepetema	Oketopa	Noema	Tīhema
+mi	months	format	wide	Hānuere	Pēpuere	Māehe	Āperira	Mei	Hune	Hūrae	Ākuhata	Hepetema	Oketopa	Noema	Tīhema
 mi	months	stand-alone	wide	Hānuere	Pēpuere	Māehe	Āperira	Mei	Hune	Hūrae	Ākuhata	Hepetema	Oketopa	Noema	Tīhema
 mi	months	stand-alone	narrow	H	P	M	Ā	M	H	H	Ā	H	O	N	T
 mi	days	format	abbreviated	Man	Tūr	Wen	Tāi	Par	Rāh	Rāt
@@ -1570,6 +1609,24 @@ mr	days	format	abbreviated	सोम	मंगळ	बुध	गुरु	शु�
 mr	days	format	wide	सोमवार	मंगळवार	बुधवार	गुरुवार	शुक्रवार	शनिवार	रविवार
 mr	days	stand-alone	narrow	सो	मं	बु	गु	शु	श	र
 mr	dayPeriods	format	narrow	a	p
+mrh	months	format	abbreviated	Naw	Hmy	Pam	Pach	Pat	Chhi	Khi	Thlaz	Thlar	Pht	Php	Di
+mrh	months	format	wide	Nawh	Hmypi	Pamih	Pachawh	Patô	Chhiepa	Khihpa	Thlazoh	Thlarâh	Phiata	Phiapi	Di
+mrh	months	format	narrow	N	M	P	P	P	CH	K	T	T	P	P	D
+mrh	months	stand-alone	abbreviated	Naw	Hmy	Pam	Pach	Pat	Chhi	Khi	Thlaz	Thlar	Pht	Php	Di
+mrh	months	stand-alone	wide	Nawh	Hmypi	Pamih	Pachawh	Patô	Chhiepa	Khihpa	Thlazoh	Thlarâh	Phiata	Phiapi	Di
+mrh	months	stand-alone	narrow	N	M	P	P	P	CH	K	T	T	P	P	D
+mrh	days	format	abbreviated	Hrt	Hrh	Pak	Pob	Chu	Pach	Kha
+mrh	days	format	wide	Hriatuanoh	Hriaheihnoh	Pakhynoh	Pohbiehnoh	Chutyhnoh	Pachyhnoh	Khazohnoh
+mrh	days	format	narrow	H	H	P	P	CH	P	K
+mrh	days	stand-alone	abbreviated	Hrt	Hrh	Pak	Pob	Chu	Pach	Kha
+mrh	days	stand-alone	wide	Hriatuanoh	Hriaheihnoh	Pakhynoh	Pohbiehnoh	Chutyhnoh	Pachyhnoh	Khazohnoh
+mrh	days	stand-alone	narrow	H	H	P	P	CH	P	K
+mrh	dayPeriods	format	abbreviated	MD	ZD
+mrh	dayPeriods	format	wide	MD	ZD
+mrh	dayPeriods	format	narrow	m	z
+mrh	dayPeriods	stand-alone	abbreviated	MD	ZD
+mrh	dayPeriods	stand-alone	wide	MD	ZD
+mrh	dayPeriods	stand-alone	narrow	MD	ZD
 ms	months	format	abbreviated	Jan	Feb	Mac	Apr	Mei	Jun	Jul	Ogo	Sep	Okt	Nov	Dis
 ms	months	format	wide	Januari	Februari	Mac	April	Mei	Jun	Julai	Ogos	September	Oktober	November	Disember
 ms	months	stand-alone	narrow	J	F	M	A	M	J	J	O	S	O	N	D
@@ -1656,7 +1713,6 @@ nmg	days	stand-alone	narrow	m	s	s	s	m	s	s
 nmg	dayPeriods	format	abbreviated	maná	kugú
 nn	days	format	abbreviated	må.	ty.	on.	to.	fr.	la.	sø.
 nn	days	format	wide	måndag	tysdag	onsdag	torsdag	fredag	laurdag	søndag
-nn	days	stand-alone	abbreviated	mån	tys	ons	tor	fre	lau	søn
 nn	dayPeriods	format	abbreviated	f.m.	e.m.
 nnh	months	format	wide	saŋ tsetsɛ̀ɛ lùm	saŋ kàg ngwóŋ	saŋ lepyè shúm	saŋ cÿó	saŋ tsɛ̀ɛ cÿó	saŋ njÿoláʼ	saŋ tyɛ̀b tyɛ̀b mbʉ̀ŋ	saŋ mbʉ̀ŋ	saŋ ngwɔ̀ʼ mbÿɛ	saŋ tàŋa tsetsáʼ	saŋ mejwoŋó	saŋ lùm
 nnh	days	format	wide	mvfò lyɛ̌ʼ	mbɔ́ɔntè mvfò lyɛ̌ʼ	tsètsɛ̀ɛ lyɛ̌ʼ	mbɔ́ɔntè tsetsɛ̀ɛ lyɛ̌ʼ	mvfò màga lyɛ̌ʼ	màga lyɛ̌ʼ	lyɛʼɛ́ sẅíŋtè
@@ -1688,6 +1744,7 @@ nso	months	stand-alone	narrow	P	D	H	M	M	P	M	P	L	D	D	M
 nso	days	format	abbreviated	Mos	Bed	Rar	Ne	Hla	Mok	Lam
 nso	days	format	wide	Mošupologo	Labobedi	Laboraro	Labone	Labohlano	Mokibelo	Lamorena
 nso	days	stand-alone	narrow	M	B	R	N	H	M	L
+nso	dayPeriods	format	wide	mesong	thapama
 nso	dayPeriods	format	narrow	a	p
 nus	months	format	abbreviated	Tiop	Pɛt	Duɔ̱ɔ̱	Guak	Duä	Kor	Pay	Thoo	Tɛɛ	Laa	Kur	Tid
 nus	months	format	wide	Tiop thar pɛt	Pɛt	Duɔ̱ɔ̱ŋ	Guak	Duät	Kornyoot	Pay yie̱tni	Tho̱o̱r	Tɛɛr	Laath	Kur	Tio̱p in di̱i̱t
@@ -1714,7 +1771,6 @@ oc	days	format	wide	diluns	dimars	dimècres	dijòus	divendres	dissabte	dimenge
 oc	days	stand-alone	narrow	Dl	Dm	Dc	Dj	Dv	Ds	Dg
 oc_ES	months	format	abbreviated	gèr	her	mar	abr	mai	jun	jur	ago	set	oct	nov	dec
 oc_ES	months	format	wide	gèr	hereuèr	març	abriu	mai	junh	juriòl	agost	seteme	octobre	noveme	deseme
-oc_ES	months	format	narrow	G	H	M	A	M	J	J	A	S	O	N	D
 oc_ES	months	stand-alone	wide	gèr	hereuèr	març	abriu	mai	junh	juriòl	agost	seteme	octobre	noveme	deseme
 oc_ES	months	stand-alone	narrow	G	H	M	A	M	J	J	A	S	O	N	D
 oc_ES	days	format	abbreviated	del	dma	dmè	dij	diu	dis	dim
@@ -1735,8 +1791,6 @@ or	months	stand-alone	narrow	ଜା	ଫେ	ମା	ଅ	ମଇ	ଜୁ	ଜୁ	ଅ	�
 or	days	format	abbreviated	ସୋମ	ମଙ୍ଗଳ	ବୁଧ	ଗୁରୁ	ଶୁକ୍ର	ଶନି	ରବି
 or	days	format	wide	ସୋମବାର	ମଙ୍ଗଳବାର	ବୁଧବାର	ଗୁରୁବାର	ଶୁକ୍ରବାର	ଶନିବାର	ରବିବାର
 or	days	stand-alone	narrow	ସୋ	ମ	ବୁ	ଗୁ	ଶୁ	ଶ	ର
-or	dayPeriods	stand-alone	wide	AM	PM
-or	dayPeriods	stand-alone	narrow	AM	PM
 os	months	format	abbreviated	янв.	фев.	мар.	апр.	майы	июны	июлы	авг.	сен.	окт.	ноя.	дек.
 os	months	format	wide	январы	февралы	мартъийы	апрелы	майы	июны	июлы	августы	сентябры	октябры	ноябры	декабры
 os	months	stand-alone	abbreviated	Янв.	Февр.	Март.	Апр.	Май	Июнь	Июль	Авг.	Сент.	Окт.	Нояб.	Дек.
@@ -1757,14 +1811,7 @@ pa	months	format	wide	ਜਨਵਰੀ	ਫ਼ਰਵਰੀ	ਮਾਰਚ	ਅਪ੍�
 pa	months	stand-alone	narrow	ਜ	ਫ਼	ਮਾ	ਅ	ਮ	ਜੂ	ਜੁ	ਅ	ਸ	ਅ	ਨ	ਦ
 pa	days	format	abbreviated	ਸੋਮ	ਮੰਗਲ	ਬੁੱਧ	ਵੀਰ	ਸ਼ੁੱਕਰ	ਸ਼ਨੀ	ਐਤ
 pa	days	format	wide	ਸੋਮਵਾਰ	ਮੰਗਲਵਾਰ	ਬੁੱਧਵਾਰ	ਵੀਰਵਾਰ	ਸ਼ੁੱਕਰਵਾਰ	ਸ਼ਨੀਵਾਰ	ਐਤਵਾਰ
-pa	days	stand-alone	abbreviated	ਸੋਮ	ਮੰਗਲ	ਬੁੱਧ	ਵੀਰ	ਸ਼ੁੱਕਰ	ਸ਼ਨੀ	ਐਤ
-pa	days	stand-alone	wide	ਸੋਮਵਾਰ	ਮੰਗਲਵਾਰ	ਬੁੱਧਵਾਰ	ਵੀਰਵਾਰ	ਸ਼ੁੱਕਰਵਾਰ	ਸ਼ਨੀਵਾਰ	ਐਤਵਾਰ
 pa	days	stand-alone	narrow	ਸੋ	ਮੰ	ਬੁੱ	ਵੀ	ਸ਼ੁੱ	ਸ਼	ਐ
-pa	dayPeriods	format	wide	AM	PM
-pa	dayPeriods	format	narrow	AM	PM
-pa	dayPeriods	stand-alone	abbreviated	AM	PM
-pa	dayPeriods	stand-alone	wide	AM	PM
-pa	dayPeriods	stand-alone	narrow	AM	PM
 pa_Arab	months	format	wide	جنوری	فروری	مارچ	اپریل	مئ	جون	جولائی	اگست	ستمبر	اکتوبر	نومبر	دسمبر
 pa_Arab	days	format	wide	پیر	منگل	بُدھ	جمعرات	جمعہ	ہفتہ	اتوار
 pap	months	format	abbreviated	Yan	Feb	Mar	Apr	Mei	Yün	Yül	Oug	Sèp	Òkt	Nov	Des
@@ -1796,6 +1843,7 @@ pl	days	stand-alone	narrow	P	W	Ś	C	P	S	N
 pl	dayPeriods	format	narrow	a	p
 pl	dayPeriods	stand-alone	narrow	a	p
 pms	months	format	wide	gené	fërvé	mars	avril	magg	giugn	lugn	agost	stèmber	utuber	novèmber	dzèmber
+pms	months	format	narrow	g	f	m	a	m	g	l	a	s	u	n	d
 pms	days	format	wide	lun-es	màrtes	merco	giòbia	vënner	saba	dumìnica
 prg	months	format	abbreviated	rag	was	pūl	sak	zal	sīm	līp	dag	sil	spa	lap	sal
 prg	months	format	wide	rags	wassarins	pūlis	sakkis	zallaws	sīmenis	līpa	daggis	sillins	spallins	lapkrūtis	sallaws
@@ -1808,12 +1856,15 @@ ps	months	format	wide	جنوري	فبروري	مارچ	اپریل	مۍ	جون	ج
 ps	months	format	narrow	ج	ف	م	ا	م	ج	ج	ا	س	ا	ن	د
 ps	months	stand-alone	abbreviated	جنوري	فبروري	مارچ	اپریل	مۍ	جون	جولای	اګست	سپتمبر	اکتوبر	نومبر	دسمبر
 ps	months	stand-alone	wide	جنوري	فېبروري	مارچ	اپریل	مۍ	جون	جولای	اګست	سپتمبر	اکتوبر	نومبر	دسمبر
-ps	months	stand-alone	narrow	ج	ف	3	4	5	6	7	8	9	10	11	12
-ps	days	format	wide	دونۍ	درېنۍ	څلرنۍ	پينځنۍ	جمعه	اونۍ	يونۍ
-ps	dayPeriods	format	abbreviated	غ.م.	غ.و.
-ps	dayPeriods	format	wide	غ.م.	غ.و.
-ps	dayPeriods	format	narrow	غ.م.	غ.و.
-ps	dayPeriods	stand-alone	abbreviated	غ.م.	غ.و.
+ps	months	stand-alone	narrow	ج	ف	م	ا	م	ج6	ج7	ا8	س9	ا10	ن11	د12
+ps	days	format	abbreviated	دوشنبه	سه شنبه	چهارشنبه	پنج شنبه	جمعه	شنبه	یکشنبه
+ps	days	format	wide	دوشنبه	سه شنبه	چهارشنبه	پنج شنبه	جمعه	اونۍ	یکشنبه
+ps	days	format	narrow	د	س	چ	پ	ج	ش	ی
+ps	days	stand-alone	abbreviated	دوشنبه	سه شنبه	چهارشنبه	پنج شنبه	جمعه	شنبه	یکشنبه
+ps	days	stand-alone	wide	دوشنبه	سه شنبه	چهارشنبه	پنج شنبه	جمعه	شنبه	یکشنبه
+ps	days	stand-alone	narrow	د	س	چ	پ	ج	ش	ی
+ps	dayPeriods	format	abbreviated	غ.م	غ.و.
+ps	dayPeriods	format	wide	ع.م	غ.و.
 pt	months	format	abbreviated	jan.	fev.	mar.	abr.	mai.	jun.	jul.	ago.	set.	out.	nov.	dez.
 pt	months	format	wide	janeiro	fevereiro	março	abril	maio	junho	julho	agosto	setembro	outubro	novembro	dezembro
 pt	months	stand-alone	narrow	J	F	M	A	M	J	J	A	S	O	N	D
@@ -1830,12 +1881,16 @@ qu	days	format	abbreviated	Lun	Mar	Mié	Jue	Vie	Sab	Dom
 qu	days	format	wide	Lunes	Martes	Miércoles	Jueves	Viernes	Sábado	Domingo
 qu	days	stand-alone	narrow	L	M	X	J	V	S	D
 qu	dayPeriods	format	abbreviated	a.m.	p.m.
+quc	months	format	wide	Nabʼe ikʼ	Ukabʼ ikʼ	Urox ikʼ	Ukaj ikʼ	Uroʼ ikʼ	Uwaq ikʼ	Uwuq ikʼ	Uwajxaq ikʼ	Ubʼelej ikʼ	Ulajuj ikʼ	Rujulaʼj ikʼ	Rukabʼlaʼj ikʼ
+quc	months	stand-alone	wide	Nabʼe ikʼ	Ukabʼ ikʼ	Urox ikʼ	Ukaj ikʼ	Uroʼ ikʼ	Uwaq ikʼ	Uwuq ikʼ	Uwajxaq ikʼ	Ubʼelej ikʼ	Ulajuj ikʼ	Rujulaʼj ikʼ	Rukabʼlaʼj ikʼ
+quc	days	format	wide	Ukabʼ qʼij	Urox qʼij	Ukaj qʼij	Roʼ qʼij	Uwaq qʼij	Wuq qʼij	Nabʼe qʼij
+quc	days	stand-alone	wide	Ukabʼ qʼij	Urox qʼij	Ukaj qʼij	Roʼ qʼij	Uwaq qʼij	Wuq qʼij	Nabʼe qʼij
+quc	dayPeriods	format	wide	Aqʼabʼil	Kbʼeqʼij
 raj	months	format	wide	जनवरी	फरवरी	मार्च	अप्रैल	मई	जून	जुलाई	अगस्त	सितम्बर	अक्टूबर	नवंबर	दिसंबर
 raj	days	format	wide	सोमवार	मंगलवार	बुधवार	गुरुवार	शुक्रवार	शनिवार	रविवार
 raj	dayPeriods	format	wide	सबेरे	सांम
 rif	months	format	abbreviated	yen	feb	mar	yeb	may	yun	yul	ɣuc	cut	kṭu	nuw	duj
 rif	months	format	wide	yennayer	febrayer	mars	yebril	mayyu	yunyu	yulyu	ɣuccet	cutembir	kṭuber	nuwembir	dujembir
-rif	months	stand-alone	wide	yennayer	febrayer	mars	yebril	mayyu	yunyu	yulyu	ɣuccet	cutembir	kṭuber	nuwembir	dujembir
 rif	months	stand-alone	narrow	y	f	m	y	m	y	y	ɣ	c	k	n	d
 rif	days	format	abbreviated	let	ttl	lar	lex	jje	sse	lḥe
 rif	days	format	wide	letnayen	ttlat	larbeɛ	lexmis	jjemɛa	ssebt	lḥed
@@ -1958,14 +2013,10 @@ scn	days	stand-alone	narrow	l	m	m	j	v	s	d
 sd	months	format	wide	جنوري	فيبروري	مارچ	اپريل	مئي	جون	جولاءِ	آگسٽ	سيپٽمبر	آڪٽوبر	نومبر	ڊسمبر
 sd	months	stand-alone	narrow	J	F	M	A	M	J	J	A	S	O	N	D
 sd	days	format	wide	سومر	اڱارو	اربع	خميس	جمعو	ڇنڇر	آچر
-sd	days	format	narrow	سو	اڱ	اربع	خم	جم	ڇن	آچر
 sd	days	stand-alone	narrow	سو	اڱ	اربع	خم	جم	ڇن	آچر
 sd	dayPeriods	format	abbreviated	صبح	شام
 sd	dayPeriods	format	wide	صبح، منجهند	منجهند، شام
-sd	dayPeriods	format	narrow	صبح	شام
-sd	dayPeriods	stand-alone	abbreviated	صبح	شام
 sd	dayPeriods	stand-alone	wide	صبح، منجهند	منجهند، شام
-sd	dayPeriods	stand-alone	narrow	صبح	شام
 sd_Deva	months	format	abbreviated	जन	फर	मार्च	अप्रै	मई	जून	जु	अग	सप्टे	ऑक्टो	नवं	डिसं
 sd_Deva	months	format	wide	जनवरी	फेबरवरी	मार्चु	अप्रेल	मई	जून	जुलाई	आगस्ट	सप्टेंबर	आक्टोबर	नवंबर	डिसंबर
 sd_Deva	months	format	narrow	ज	फ़	मा	अ	मा	जू	जु	अग	स	ऑ	न	डि
@@ -2034,29 +2085,18 @@ shi_Latn	months	stand-alone	narrow	i	b	m	i	m	y	y	ɣ	c	k	n	d
 shi_Latn	days	format	abbreviated	ayn	asi	akṛ	akw	asim	asiḍ	asa
 shi_Latn	days	format	wide	aynas	asinas	akṛas	akwas	asimwas	asiḍyas	asamas
 shi_Latn	dayPeriods	format	abbreviated	tifawt	tadggʷat
-shn	months	format	abbreviated	ၸၼ်ႇ	ၾႅပ်ႇ	မၢတ်ႉၶ်ျ	ဢေႇ	မေႇ	ၸုၼ်ႇ	ၸူႇ	ဢေႃး	သႅပ်ႇ	ဢွၵ်ႇ	ၼူဝ်ႇ	တီႇ
-shn	months	format	wide	ၸၼ်ႇဝႃႇရီႇ	ၾႅပ်ႇဝႃႇရီႇ	မၢတ်ႉၶ်ျ	ဢေႇပရႄႇ	မေႇ	ၸုၼ်ႇ	ၸူႇလၢႆႇ	ဢေႃးၵၢတ်ႉ	သႅပ်ႇထႅမ်ႇပႃႇ	ဢွၵ်ႇထူဝ်ႇပႃႇ	ၼူဝ်ႇဝႅမ်ႇပႃႇ	တီႇသႅမ်ႇပႃႇ
-shn	months	format	narrow	ၸ.	ၾ.	မ.	ဢ.	မ.	ၸ.	ၸ.	ဢ.	သ.	ဢ.	ၼ.	တ.
-shn	months	stand-alone	abbreviated	ၸၼ်ႇ	ၾႅပ်ႇ	မၢတ်ႉၶ်ျ	ဢေႇ	မေႇ	ၸုၼ်ႇ	ၸူႇ	ဢေႃး	သႅပ်ႇ	ဢွၵ်ႇ	ၼူဝ်ႇ	တီႇ
-shn	months	stand-alone	wide	ၸၼ်ႇဝႃႇရီႇ	ၾႅပ်ႇဝႃႇရီႇ	မၢတ်ႉၶ်ျ	ဢေႇပရႄႇ	မေႇ	ၸုၼ်ႇ	ၸူႇလၢႆႇ	ဢေႃးၵၢတ်ႉ	သႅပ်ႇထႅမ်ႇပႃႇ	ဢွၵ်ႇထူဝ်ႇပႃႇ	ၼူဝ်ႇဝႅမ်ႇပႃႇ	တီႇသႅမ်ႇပႃႇ
+shn	months	format	abbreviated	ၸၼ်ႇ	ၾႅပ်ႇ	မၢတ်ႉၶျ်	ဢေႇ	မေႇ	ၸုၼ်ႇ	ၸူႇ	ဢေႃး	သႅပ်ႇ	ဢွၵ်ႇ	ၼူဝ်ႇ	တီႇ
+shn	months	format	wide	ၸၼ်ႇဝႃႇရီႇ	ၾႅပ်ႇဝႃႇရီႇ	မၢတ်ႉၶျ်	ဢေႇပရႄႇ	မေႇ	ၸုၼ်ႇ	ၸူႇလၢႆႇ	ဢေႃးၵၢတ်ႉ	သႅပ်ႇထႅမ်ႇပႃႇ	ဢွၵ်ႇထူဝ်ႇပႃႇ	ၼူဝ်ႇဝႅမ်ႇပႃႇ	တီႇသႅမ်ႇပႃႇ
 shn	months	stand-alone	narrow	ၸ.	ၾ.	မ.	ဢ.	မ.	ၸ.	ၸ.	ဢ.	သ.	ဢ.	ၼ.	တ.
 shn	days	format	abbreviated	ၸၼ်	ၵၢၼ်း	ပုတ်ႉ	ၽတ်း	သုၵ်း	သဝ်	တိတ်ႉ
 shn	days	format	wide	ဝၼ်းၸၼ်	ဝၼ်းဢင်းၵၢၼ်း	ဝၼ်းပုတ်ႉ	ဝၼ်းၽတ်း	ဝၼ်းသုၵ်း	ဝၼ်းသဝ်	ဝၼ်းဢႃးတိတ်ႉ
-shn	days	format	narrow	ၸ.	ၵ.	ပု.	ၽ.	သု.	သ.	တိ.
-shn	days	stand-alone	abbreviated	ၸၼ်	ၵၢၼ်း	ပုတ်ႉ	ၽတ်း	သုၵ်း	သဝ်	တိတ်ႉ
 shn	days	stand-alone	wide	ၸၼ်	ၵၢၼ်း	ပုတ်ႉ	ၽတ်း	သုၵ်း	သဝ်	တိတ်ႉ
 shn	days	stand-alone	narrow	ၸ.	ၵ.	ပု.	ၽ.	သု.	သ.	တိ.
 shn	dayPeriods	format	abbreviated	တၸ.	တလ.
 shn	dayPeriods	format	wide	တွၼ်ႈၸဝ်ႉ	တွၼ်ႈလႃႈ
 shn	dayPeriods	format	narrow	ၸ.	လ.
-shn	dayPeriods	stand-alone	abbreviated	တၸ.	တလ.
 shn	dayPeriods	stand-alone	wide	တွၼ်ႈၸဝ်ႉ	တွၼ်ႈလႃႈ
-shn	dayPeriods	stand-alone	narrow	တၸ.	တလ.
-si	months	format	abbreviated	දුරුතු	නවම්	මැදින්	බක්	වෙසක්	පොසොන්	ඇසළ	නිකිණි	බිනර	වප්	ඉල්	උඳුවප්
 si	months	format	wide	දුරුතු	නවම්	මැදින්	බක්	වෙසක්	පොසොන්	ඇසළ	නිකිණි	බිනර	වප්	ඉල්	උඳුවප්
-si	months	format	narrow	දු	න	මැ	බ	වෙ	පො	ඇ	නි	බි	ව	ඉ	උ
-si	months	stand-alone	abbreviated	දුරුතු	නවම්	මැදින්	බක්	වෙසක්	පොසොන්	ඇසළ	නිකිණි	බිනර	වප්	ඉල්	උඳුවප්
-si	months	stand-alone	wide	දුරුතු	නවම්	මැදින්	බක්	වෙසක්	පොසොන්	ඇසළ	නිකිණි	බිනර	වප්	ඉල්	උඳුවප්
 si	months	stand-alone	narrow	දු	න	මැ	බ	වෙ	පො	ඇ	නි	බි	ව	ඉ	උ
 si	days	format	abbreviated	සඳුදා	අඟහ	බදාදා	බ්‍රහස්	සිකු	සෙන	ඉරිදා
 si	days	format	wide	සඳුදා	අඟහරුවාදා	බදාදා	බ්‍රහස්පතින්දා	සිකුරාදා	සෙනසුරාදා	ඉරිදා
@@ -2182,6 +2222,10 @@ su	months	stand-alone	narrow	J	P	M	A	M	J	J	A	S	O	N	D
 su	days	format	abbreviated	Sen	Sal	Reb	Kem	Jum	Sap	Mng
 su	days	format	wide	Senén	Salasa	Rebo	Kemis	Jumaah	Saptu	Minggu
 su	days	stand-alone	narrow	S	S	R	K	J	S	M
+sus	months	format	wide	Dundulenyi	Lɛbɛrɛbɛrɛ	Linlinyi	Lambɛ	Figui-figui	Sansanyi	Barakha	Falɛ	Sɔra	Khabidon	Libiti	Ferefuna
+sus	days	format	wide	Tɛnɛn	Talatɛ	Mɛta	Tanmɛ	Fɔenti	Simiti	Lakhati
+suz_Sunu	months	format	wide	𑯏𑯈𑯍𑯈𑯅𑯄𑯃	𑯙𑯂𑯎𑯅𑯄𑯈𑯄𑯃	𑯇𑯖𑯄𑯌	𑯈𑯉𑯄𑯃𑯐	𑯇𑯂	𑯏𑯅𑯍	𑯏𑯅𑯐𑯖𑯃	𑯈𑯊𑯈𑯒𑯞	𑯒𑯂𑯉𑯞𑯃𑯇𑯎𑯈𑯄	𑯈𑯆𑯞𑯅𑯎𑯈𑯄	𑯍𑯑𑯎𑯂𑯇𑯎𑯈𑯄	𑯀𑯃𑯒𑯂𑯇𑯎𑯈𑯄
+suz_Sunu	days	format	wide	𑯁𑯖̍𑯒𑯍𑯖̍𑯠𑯁𑯃	𑯄𑯃𑯇𑯒𑯃𑯍𑯖̍𑯠𑯁𑯃	𑯀𑯅𑯇𑯒𑯃𑯍𑯖̍𑯠𑯁𑯃	𑯋𑯑𑯐𑯙𑯖𑯍𑯖̍𑯠𑯁𑯃	𑯊𑯃𑯐𑯙𑯖𑯍𑯖̍𑯠𑯁𑯃	𑯄𑯂𑯐𑯙𑯖𑯍𑯖̍𑯠𑯁𑯃	𑯌𑯂𑯄𑯂𑯍𑯖̍𑯠𑯁𑯃
 sv	months	format	abbreviated	jan.	feb.	mars	apr.	maj	juni	juli	aug.	sep.	okt.	nov.	dec.
 sv	months	format	wide	januari	februari	mars	april	maj	juni	juli	augusti	september	oktober	november	december
 sv	months	stand-alone	narrow	J	F	M	A	M	J	J	A	S	O	N	D
@@ -2189,6 +2233,12 @@ sv	days	format	abbreviated	mån	tis	ons	tors	fre	lör	sön
 sv	days	format	wide	måndag	tisdag	onsdag	torsdag	fredag	lördag	söndag
 sv	days	stand-alone	narrow	M	T	O	T	F	L	S
 sv	dayPeriods	format	abbreviated	fm	em
+sv_FI	dayPeriods	format	abbreviated	fm.	em.
+sv_FI	dayPeriods	format	wide	fm.	em.
+sv_FI	dayPeriods	format	narrow	fm.	em.
+sv_FI	dayPeriods	stand-alone	abbreviated	fm.	em.
+sv_FI	dayPeriods	stand-alone	wide	fm.	em.
+sv_FI	dayPeriods	stand-alone	narrow	fm.	em.
 sw	months	format	abbreviated	Jan	Feb	Mac	Apr	Mei	Jun	Jul	Ago	Sep	Okt	Nov	Des
 sw	months	format	wide	Januari	Februari	Machi	Aprili	Mei	Juni	Julai	Agosti	Septemba	Oktoba	Novemba	Desemba
 sw	months	stand-alone	narrow	J	F	M	A	M	J	J	A	S	O	N	D
@@ -2196,7 +2246,6 @@ sw	days	format	wide	Jumatatu	Jumanne	Jumatano	Alhamisi	Ijumaa	Jumamosi	Jumapili
 sw	dayPeriods	format	narrow	am	pm
 syr	months	format	abbreviated	ܟܢܘܢ ܒ	ܫܒܛ	ܐܕܪ	ܢܝܣܢ	ܐܝܪ	ܚܙܝܪܢ	ܬܡܘܙ	ܐܒ	ܐܝܠܘܠ	ܬܫܪܝܢ ܐ	ܬܫܪܝܢ ܒ	ܟܢܘܢ ܐ
 syr	months	format	wide	ܟܢܘܢ ܐܚܪܝܐ	ܫܒܛ	ܐܕܪ	ܢܝܣܢ	ܐܝܪ	ܚܙܝܪܢ	ܬܡܘܙ	ܐܒ	ܐܝܠܘܠ	ܬܫܪܝܢ ܩܕܡܝܐ	ܬܫܪܝܢ ܐܚܪܝܐ	ܟܢܘܢ ܩܕܡܝܐ
-syr	months	format	narrow	ܟ	ܫ	ܐ	ܢ	ܐ	ܚ	ܬ	ܐ	ܐ	ܬ	ܬ	ܟ
 syr	months	stand-alone	narrow	ܟ	ܫ	ܐ	ܢ	ܐ	ܚ	ܬ	ܐ	ܐ	ܬ	ܬ	ܟ
 syr	days	format	abbreviated	ܬܪܝܢ	ܬܠܬ	ܐܪܒܥ	ܚܡܫ	ܥܪܘ	ܫܒܬܐ	ܚܕ
 syr	days	format	wide	ܬܪܝܢܒܫܒܐ	ܬܠܬܒܫܒܐ	ܐܪܒܥܒܫܒܐ	ܚܡܫܒܫܒܐ	ܥܪܘܒܬܐ	ܫܒܬܐ	ܚܕܒܫܒܐ
@@ -2243,14 +2292,12 @@ th	months	format	wide	มกราคม	กุมภาพันธ์	มี�
 th	months	stand-alone	narrow	ม.ค.	ก.พ.	มี.ค.	เม.ย.	พ.ค.	มิ.ย.	ก.ค.	ส.ค.	ก.ย.	ต.ค.	พ.ย.	ธ.ค.
 th	days	format	abbreviated	จันทร์	อังคาร	พุธ	พฤหัส	ศุกร์	เสาร์	อาทิตย์
 th	days	format	wide	วันจันทร์	วันอังคาร	วันพุธ	วันพฤหัสบดี	วันศุกร์	วันเสาร์	วันอาทิตย์
-th	days	stand-alone	abbreviated	จันทร์	อังคาร	พุธ	พฤหัส	ศุกร์	เสาร์	อาทิตย์
 th	days	stand-alone	narrow	จ	อ	พ	พฤ	ศ	ส	อา
 th	dayPeriods	format	wide	ก่อนเที่ยง	หลังเที่ยง
 th	dayPeriods	format	narrow	a	p
 th	dayPeriods	stand-alone	abbreviated	ก่อนเที่ยง	หลังเที่ยง
 ti	months	format	abbreviated	ጥሪ	ለካ	መጋ	ሚያ	ግን	ሰነ	ሓም	ነሓ	መስ	ጥቅ	ሕዳ	ታሕ
 ti	months	format	wide	ጥሪ	ለካቲት	መጋቢት	ሚያዝያ	ጉንበት	ሰነ	ሓምለ	ነሓሰ	መስከረም	ጥቅምቲ	ሕዳር	ታሕሳስ
-ti	months	stand-alone	wide	ጥሪ	ለካቲት	መጋቢት	ሚያዝያ	ጉንበት	ሰነ	ሓምለ	ነሓሰ	መስከረም	ጥቅምቲ	ሕዳር	ታሕሳስ
 ti	months	stand-alone	narrow	ጥ	ለ	መ	ሚ	ግ	ሰ	ሓ	ነ	መ	ጥ	ሕ	ታ
 ti	days	format	abbreviated	ሰኑ	ሰሉ	ረቡ	ሓሙ	ዓር	ቀዳ	ሰን
 ti	days	format	wide	ሰኑይ	ሰሉስ	ረቡዕ	ሓሙስ	ዓርቢ	ቀዳም	ሰንበት
@@ -2280,13 +2327,12 @@ tk	dayPeriods	stand-alone	abbreviated	g.öň	g.soň
 tk	dayPeriods	stand-alone	wide	günortadan öň	günortadan soň
 tk	dayPeriods	stand-alone	narrow	öň	soň
 tn	months	format	abbreviated	Fer	Tlh	Mop	Mor	Mot	See	Phu	Pha	Lwe	Dip	Ngw	Sed
-tn	months	format	wide	Ferikgong	Tlhakole	Mopitlo	Moranang	Motsheganang	Seetebosigo	Phukwi	Phatwe	Lwetse	Diphalane	Ngwanatsele	Sedimonthole
+tn	months	format	wide	Ferikgong	Tlhakole	Mopitlo	Moranang	Motsheganong	Seetebosigo	Phukwi	Phatwe	Lwetse	Diphalane	Ngwanatsele	Sedimonthole
 tn	days	format	abbreviated	Mos	Labb	Labr	Labn	Labt	Mat	Tsh
 tn	days	format	wide	Mosupologo	Labobedi	Laboraro	Labone	Labotlhano	Matlhatso	Tshipi
 tn	dayPeriods	format	narrow	a	p
 to	months	format	abbreviated	Sān	Fēp	Maʻa	ʻEpe	Mē	Sun	Siu	ʻAok	Sēp	ʻOka	Nōv	Tīs
 to	months	format	wide	Sānuali	Fēpueli	Maʻasi	ʻEpeleli	Mē	Sune	Siulai	ʻAokosi	Sēpitema	ʻOkatopa	Nōvema	Tīsema
-to	months	stand-alone	wide	Sānuali	Fēpueli	Maʻasi	ʻEpeleli	Mē	Sune	Siulai	ʻAokosi	Sepitema	ʻOkatopa	Nōvema	Tīsema
 to	months	stand-alone	narrow	S	F	M	ʻE	M	S	S	ʻA	S	ʻO	N	T
 to	days	format	abbreviated	Mōn	Tūs	Pul	Tuʻa	Fal	Tok	Sāp
 to	days	format	wide	Mōnite	Tūsite	Pulelulu	Tuʻapulelulu	Falaite	Tokonaki	Sāpate
@@ -2295,7 +2341,6 @@ to	dayPeriods	format	abbreviated	HH	EA
 to	dayPeriods	format	wide	hengihengi	efiafi
 tok	months	format	wide	tenpo mun #1	tenpo mun #2	tenpo mun #3	tenpo mun #4	tenpo mun #5	tenpo mun #6	tenpo mun #7	tenpo mun #8	tenpo mun #9	tenpo mun #10	tenpo mun #11	tenpo mun #12
 tok	days	format	wide	suno esun #1	suno esun #2	suno esun #3	suno esun #4	suno esun #5	suno esun #6	suno esun #7
-tok	days	format	narrow	1	2	3	4	5	6	7
 tok	days	stand-alone	narrow	1	2	3	4	5	6	7
 tok	dayPeriods	format	wide	pi open suno	pi pini suno
 tok	dayPeriods	stand-alone	wide	open suno	pini suno
@@ -2322,7 +2367,12 @@ trw	months	format	wide	جنوری	فروری	مارچ	اپریل	مئ	جون	ج�
 trw	months	stand-alone	narrow	ج	ف	م	ا	م	ج	ج	ا	س	ا	ن	د
 trw	days	format	wide	دُوشیمے	گھن آنگا	چارشیمے	پَئ شیمے	شُوگار	لَو آنگا	ایکشیمے
 trw	days	stand-alone	narrow	د	گ	چ	پ	ش	ل	ا
-trw	dayPeriods	format	narrow	a	p
+trw	dayPeriods	format	abbreviated	پی ایم	پی پی
+trw	dayPeriods	format	wide	پی ایم	پی پی
+trw	dayPeriods	format	narrow	پی ایم	پی پی
+trw	dayPeriods	stand-alone	abbreviated	پی ایم	پی پی
+trw	dayPeriods	stand-alone	wide	پی ایم	پی پی
+trw	dayPeriods	stand-alone	narrow	پی ایم	پی پی
 ts	months	format	abbreviated	Sun	Yan	Kul	Dzi	Mud	Kho	Maw	Mha	Ndz	Nhl	Huk	N’w
 ts	months	format	wide	Sunguti	Nyenyenyani	Nyenyankulu	Dzivamisoko	Mudyaxihi	Khotavuxika	Mawuwani	Mhawuri	Ndzhati	Nhlangula	Hukuri	N’wendzamhala
 ts	days	format	abbreviated	Mus	Bir	Har	Ne	Tlh	Mug	Son
@@ -2342,15 +2392,9 @@ twq	dayPeriods	format	abbreviated	Subbaahi	Zaarikay b
 twq	dayPeriods	format	wide	Subbaahi	Zaarikay b
 tyv	months	format	abbreviated	Янв.	Февр.	Мар.	Апр.	Май	Июн.	Июл.	Авг.	Сент.	Окт.	Нояб.	Дек.
 tyv	months	format	wide	Январь	Февраль	Март	Апрель	Май	Июнь	Июль	Август	Сентябрь	Октябрь	Ноябрь	Декабрь
-tyv	months	format	narrow	Я	Ф	М	А	М	И	И	А	С	О	Н	Д
-tyv	months	stand-alone	abbreviated	Янв.	Февр.	Мар.	Апр.	Май	Июн.	Июл.	Авг.	Сент.	Окт.	Нояб.	Дек.
-tyv	months	stand-alone	wide	Январь	Февраль	Март	Апрель	Май	Июнь	Июль	Август	Сентябрь	Октябрь	Ноябрь	Декабрь
 tyv	months	stand-alone	narrow	Я	Ф	М	А	М	И	И	А	С	О	Н	Д
 tyv	days	format	abbreviated	ПН	ВТ	СР	ЧТ	ПТ	СБ	УХ
 tyv	days	format	wide	Понедельник	Вторник	Среда	Четверг	Пятница	Суббота	Улуг-хүн
-tyv	days	format	narrow	П	В	С	Ч	П	С	У
-tyv	days	stand-alone	abbreviated	ПН	ВТ	СР	ЧТ	ПТ	СБ	УХ
-tyv	days	stand-alone	wide	Понедельник	Вторник	Среда	Четверг	Пятница	Суббота	Улуг-хүн
 tyv	days	stand-alone	narrow	П	В	С	Ч	П	С	У
 tzm	months	format	abbreviated	Yen	Yeb	Mar	Ibr	May	Yun	Yul	Ɣuc	Cut	Kṭu	Nwa	Duj
 tzm	months	format	wide	Yennayer	Yebrayer	Mars	Ibrir	Mayyu	Yunyu	Yulyuz	Ɣuct	Cutanbir	Kṭuber	Nwanbir	Dujanbir
@@ -2377,8 +2421,11 @@ uk	days	format	wide	понеділок	вівторок	середа	четве�
 uk	days	stand-alone	narrow	П	В	С	Ч	П	С	Н
 uk	dayPeriods	format	abbreviated	дп	пп
 ur	months	format	wide	جنوری	فروری	مارچ	اپریل	مئی	جون	جولائی	اگست	ستمبر	اکتوبر	نومبر	دسمبر
-ur	months	stand-alone	narrow	J	F	M	A	M	J	J	A	S	O	N	D
+ur	months	format	narrow	ج	ف	م	ا	م	ج	ج	ا	س	ا	ن	د
+ur	months	stand-alone	narrow	ج	ف	م	ا	م	ج	ج	ا	س	ا	N	د
 ur	days	format	wide	پیر	منگل	بدھ	جمعرات	جمعہ	ہفتہ	اتوار
+ur	days	format	narrow	پ	م	ب	ج	ج	ہ	ا
+ur	days	stand-alone	narrow	پ	م	ب	ج	ج	ہ	ا
 ur	dayPeriods	format	narrow	a	p
 uz	months	format	abbreviated	yan	fev	mar	apr	may	iyn	iyl	avg	sen	okt	noy	dek
 uz	months	format	wide	yanvar	fevral	mart	aprel	may	iyun	iyul	avgust	sentabr	oktabr	noyabr	dekabr
@@ -2424,7 +2471,6 @@ vi	days	format	abbreviated	Thứ 2	Thứ 3	Thứ 4	Thứ 5	Thứ 6	Thứ 7	CN
 vi	days	format	wide	Thứ Hai	Thứ Ba	Thứ Tư	Thứ Năm	Thứ Sáu	Thứ Bảy	Chủ Nhật
 vi	days	stand-alone	narrow	T2	T3	T4	T5	T6	T7	CN
 vi	dayPeriods	format	abbreviated	SA	CH
-vi	dayPeriods	format	narrow	s	c
 vmw	months	format	wide	janeiru	fevereiru	marsu	abril	maiu	junyu	julyu	agostu	setembru	outubru	novembru	dezembru
 vmw	days	format	wide	nihiku noolempwa	namaanli	namararu	namaxexe	namathanu	esaabadu	ettiminku
 vmw	dayPeriods	format	wide	vaasisu	makaaripi
@@ -2463,7 +2509,6 @@ wo	days	stand-alone	narrow	Alt	Tal	Àla	Alx	Àjj	Ase	Dib
 wo	dayPeriods	format	abbreviated	Sub	Ngo
 xh	months	format	abbreviated	Jan	Feb	Mat	Epr	Mey	Jun	Jul	Aga	Sept	Okt	Nov	Dis
 xh	months	format	wide	Janyuwari	Februwari	Matshi	Epreli	Meyi	Juni	Julayi	Agasti	Septemba	Okthobha	Novemba	Disemba
-xh	months	format	narrow	J	F	M	A	M	J	J	A	S	O	N	D
 xh	months	stand-alone	abbreviated	Jan	Feb	Mat	Epr	Mey	Jun	Jul	Aga	Sep	Okt	Nov	Dis
 xh	months	stand-alone	wide	Janyuwari	Februwari	Matshi	Epreli	Meyi	Juni	Julayi	Agasti	Septemba	Okthoba	Novemba	Disemba
 xh	months	stand-alone	narrow	J	F	M	A	M	J	J	A	S	O	N	D
@@ -2532,10 +2577,7 @@ yue	months	format	wide	1月	2月	3月	4月	5月	6月	7月	8月	9月	10月	11月	
 yue	days	format	wide	星期一	星期二	星期三	星期四	星期五	星期六	星期日
 yue	days	stand-alone	narrow	一	二	三	四	五	六	日
 yue	dayPeriods	format	abbreviated	上晝	下晝
-yue	dayPeriods	format	wide	上晝	下晝
-yue	dayPeriods	format	narrow	上晝	下晝
-yue	dayPeriods	stand-alone	abbreviated	上晝	下晝
-yue	dayPeriods	stand-alone	narrow	上晝	下晝
+yue	dayPeriods	stand-alone	wide	上午	下午
 yue_Hans	months	format	wide	1月	2月	3月	4月	5月	6月	7月	8月	9月	10月	11月	12月
 yue_Hans	days	format	wide	星期一	星期二	星期三	星期四	星期五	星期六	星期日
 yue_Hans	days	stand-alone	narrow	一	二	三	四	五	六	日
@@ -2544,6 +2586,11 @@ yue_Hans	dayPeriods	format	wide	上昼	下昼
 yue_Hans	dayPeriods	format	narrow	上昼	下昼
 yue_Hans	dayPeriods	stand-alone	abbreviated	上昼	下昼
 yue_Hans	dayPeriods	stand-alone	narrow	上昼	下昼
+yue_Hant_CN	dayPeriods	format	abbreviated	上午	下午
+yue_Hant_CN	dayPeriods	format	wide	上午	下午
+yue_Hant_CN	dayPeriods	format	narrow	上午	下午
+yue_Hant_CN	dayPeriods	stand-alone	abbreviated	上午	下午
+yue_Hant_CN	dayPeriods	stand-alone	narrow	上午	下午
 za	months	format	wide	ndwenit	ndwenngeih	ndwensam	ndwenseiq	ndwenngux	ndwenloeg	ndwencaet	ndwenbet	ndwengouj	ndwencib	ndwencib’it	ndwencibngeih
 za	days	format	wide	singhgizit	singhgizngeih	singhgizsam	singhgizseiq	singhgizhaj	singhgizroek	ngoenzsinghgiz
 za	dayPeriods	format	wide	banhaet	banringzgvaq

@@ -517,7 +517,7 @@ pub fn locale_module(
                 "data/cldr/{}, the locales in common/main of Unicode CLDR {} ({})",
                 cldr::MAIN_LOCALES,
                 cldr::VERSION,
-                cldr::url()
+                cldr::main_url()
             ),
             "filtered to the languages in data/language/iso-639-3.tab and the ISO 3166-1 countries",
         ],
@@ -620,7 +620,7 @@ pub fn defaults_module(
                 cldr::url()
             ),
             "filtered to the ISO 3166-1 countries and the languages in data/language/iso-639-3.tab",
-            "measurementSystem is to be replaced by unit preferences in CLDR; it is still present in 48.2",
+            "measurementSystem is to be replaced by unit preferences in CLDR; it is still present in 49",
         ],
     )?;
     writeln!(

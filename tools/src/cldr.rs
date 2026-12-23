@@ -24,6 +24,13 @@
 //! * `main-locales.txt`: the names of the locales in `common/main`, one per
 //!   line. It is the release's file listing, not a file of the release:
 //!   the locale table needs the names alone, not the 1000-odd files.
+//!
+//! Since release 49 `cldr-common` leaves out the locales of `common/main`
+//! below Basic coverage. `cldr-exemplars-delta` has every file of
+//! `cldr-common` and those locales too, but adds the 1500-odd of the
+//! repository's `exemplars/main` to the same directory, with nothing in the
+//! files to tell them apart. The files are therefore taken from that archive,
+//! and the names of the locales from `common/main` of the release's git tag.
 
 use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
@@ -32,16 +39,24 @@ use std::io::{Cursor, Read as _};
 use because::Context;
 use quick_xml::XmlVersion;
 use quick_xml::events::Event;
+use serde::Deserialize;
 
 use crate::error::{Message, Result};
 
 /// The pinned CLDR release. Bumping it is: change this, run
 /// `cargo run -p tools -- download-cldr`, regenerate, review the diff.
-pub const VERSION: &str = "48.2";
+pub const VERSION: &str = "49";
 
 /// Where the pinned release is downloaded from.
 pub fn url() -> String {
-    format!("https://unicode.org/Public/cldr/{VERSION}/cldr-common-{VERSION}.zip")
+    format!("https://unicode.org/Public/cldr/{VERSION}/cldr-exemplars-delta-{VERSION}.zip")
+}
+
+/// Where the listing of `common/main` in the pinned release is downloaded
+/// from.
+pub fn main_url() -> String {
+    let tag = VERSION.replace('.', "-");
+    format!("https://api.github.com/repos/unicode-org/cldr/git/trees/release-{tag}:{MAIN}")
 }
 
 /// The files vendored verbatim, by their path in the release.
@@ -51,6 +66,8 @@ pub const REGION_VALIDITY: &str = "common/validity/region.xml";
 pub const SUPPLEMENTAL_DATA: &str = "common/supplemental/supplementalData.xml";
 pub const LIKELY_SUBTAGS: &str = "common/supplemental/likelySubtags.xml";
 pub const ENGLISH: &str = "common/main/en.xml";
+
+const MAIN: &str = "common/main";
 
 /// The listing of `common/main`, written by the download.
 pub const MAIN_LOCALES: &str = "main-locales.txt";
@@ -76,9 +93,44 @@ const LICENSE_NAMES: &[&str] = &[
     "LICENSE.md",
 ];
 
+#[derive(Deserialize)]
+struct Tree {
+    tree: Vec<TreeEntry>,
+    truncated: bool,
+}
+
+#[derive(Deserialize)]
+struct TreeEntry {
+    path: String,
+}
+
+/// The names of the locales in a downloaded listing of `common/main`.
+pub fn main_names(json: &[u8]) -> Result<BTreeSet<String>> {
+    let tree = serde_json::from_slice::<Tree>(json).context(Message::ParsingMainListing)?;
+
+    if tree.truncated {
+        return Err(Message::TruncatedMainListing.into());
+    }
+
+    let names = tree
+        .tree
+        .iter()
+        .filter_map(|entry| entry.path.strip_suffix(".xml"))
+        .map(str::to_owned)
+        .collect::<BTreeSet<_>>();
+
+    if names.is_empty() {
+        return Err(Message::EmptyMainListing.into());
+    }
+
+    Ok(names)
+}
+
 /// Pull the vendored files out of a downloaded release archive, as pairs of
-/// a path relative to `data/cldr/` and its contents.
-pub fn extract(zip: &[u8]) -> Result<Vec<(String, String)>> {
+/// a path relative to `data/cldr/` and its contents. Of the archive's
+/// `common/main`, only the locales in `locales` are read, and each must be
+/// there.
+pub fn extract(zip: &[u8], locales: &BTreeSet<String>) -> Result<Vec<(String, String)>> {
     let mut archive = zip::ZipArchive::new(Cursor::new(zip)).context(Message::OpeningArchive)?;
 
     let names = archive
@@ -111,22 +163,15 @@ pub fn extract(zip: &[u8]) -> Result<Vec<(String, String)>> {
 
     files.push((LICENSE.to_owned(), read(&mut archive, &license)?));
 
-    let main = format!("{prefix}common/main/");
     let mut listing = format!(
         "# The locales in common/main of CLDR {VERSION} ({}).\n\
          # Written by `cargo run -p tools -- download-cldr`; do not edit by hand.\n",
-        url()
+        main_url()
     );
 
-    for name in &names {
-        if let Some(stem) = name
-            .strip_prefix(&main)
-            .and_then(|name| name.strip_suffix(".xml"))
-            && !stem.contains('/')
-        {
-            listing.push_str(stem);
-            listing.push('\n');
-        }
+    for locale in locales {
+        listing.push_str(locale);
+        listing.push('\n');
     }
 
     files.push((MAIN_LOCALES.to_owned(), listing));
@@ -144,20 +189,13 @@ pub fn extract(zip: &[u8]) -> Result<Vec<(String, String)>> {
          # An empty column is inherited. Written by `cargo run -p tools -- download-cldr`; do not edit by hand.\n"
     );
 
-    for name in &names {
-        let Some(stem) = name
-            .strip_prefix(&main)
-            .and_then(|name| name.strip_suffix(".xml"))
-            .filter(|stem| !stem.contains('/'))
-        else {
-            continue;
-        };
-
-        let xml = read(&mut archive, name)?;
+    for locale in locales {
+        let name = format!("{prefix}{MAIN}/{locale}.xml");
+        let xml = read(&mut archive, &name)?;
         let found = date_patterns(&xml).with_context(|| Message::ReadingNamed(name.clone()))?;
 
         if found.iter().any(Option::is_some) {
-            patterns.push_str(stem);
+            patterns.push_str(locale);
 
             for pattern in &found {
                 patterns.push('\t');
@@ -168,7 +206,7 @@ pub fn extract(zip: &[u8]) -> Result<Vec<(String, String)>> {
         }
 
         let names = date_names(&xml).with_context(|| Message::ReadingNamed(name.clone()))?;
-        write_date_names(&mut names_tsv, stem, &names)?;
+        write_date_names(&mut names_tsv, locale, &names)?;
     }
 
     files.push((DATE_PATTERNS.to_owned(), patterns));
@@ -588,7 +626,7 @@ pub fn time_data(xml: &str) -> Result<Vec<Hours>> {
 /// measurement system.
 ///
 /// CLDR marks `measurementSystem` as to be replaced by unit preferences
-/// (`units.xml`); it is still present in 48.2.
+/// (`units.xml`); it is still present in 49.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct MeasurementData {
     pub system: BTreeMap<String, String>,
@@ -1276,6 +1314,8 @@ fn elements(xml: &str) -> Result<Vec<Element>> {
 
 #[cfg(test)]
 mod tests {
+    use std::io::Write as _;
+
     use super::*;
 
     #[test]
@@ -1287,6 +1327,42 @@ mod tests {
 
         let expected = ["001", "002", "003", "AC", "AD", "AE", "ZW"];
         assert_eq!(out.iter().map(String::as_str).collect::<Vec<_>>(), expected);
+    }
+
+    fn archive(files: &[&str]) -> Vec<u8> {
+        let mut zip = zip::ZipWriter::new(Cursor::new(Vec::new()));
+        let options = zip::write::SimpleFileOptions::default();
+
+        for &file in files {
+            zip.start_file(file, options).unwrap();
+            zip.write_all(b"<ldml/>").unwrap();
+        }
+
+        zip.finish().unwrap().into_inner()
+    }
+
+    #[test]
+    fn main_names_are_the_xml_files() {
+        let json = br#"{"tree": [{"path": "README.md"}, {"path": "ab.xml"}, {"path": "ab_GE.xml"}], "truncated": false}"#;
+        assert!(main_names(json).unwrap().iter().eq(["ab", "ab_GE"]));
+        assert!(main_names(br#"{"tree": [{"path": "ab.xml"}], "truncated": true}"#).is_err());
+        assert!(main_names(br#"{"tree": [], "truncated": false}"#).is_err());
+    }
+
+    #[test]
+    fn extract_takes_the_listed_locales() {
+        let mut files = VENDORED.to_vec();
+        files.extend(["LICENSE", "common/main/ab_GE.xml", "common/main/cbs_BR.xml"]);
+        let zip = archive(&files);
+
+        let locales = BTreeSet::from(["ab_GE".to_owned(), "en".to_owned()]);
+        let out = extract(&zip, &locales).unwrap();
+        let (_, listing) = out.iter().find(|(path, _)| path == MAIN_LOCALES).unwrap();
+        let listed = listing.lines().filter(|line| !line.starts_with('#'));
+        assert!(listed.eq(["ab_GE", "en"]));
+
+        let missing = BTreeSet::from(["ab_XX".to_owned()]);
+        assert!(extract(&zip, &missing).is_err());
     }
 
     #[test]

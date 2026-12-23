@@ -1,4 +1,4 @@
-# The locales in common/main of CLDR 48.2 (https://unicode.org/Public/cldr/48.2/cldr-common-48.2.zip).
+# The locales in common/main of CLDR 49 (https://api.github.com/repos/unicode-org/cldr/git/trees/release-49:common/main).
 # Written by `cargo run -p tools -- download-cldr`; do not edit by hand.
 aa
 aa_DJ
@@ -6,6 +6,10 @@ aa_ER
 aa_ET
 ab
 ab_GE
+ady
+ady_JO
+ady_RU
+ady_TR
 af
 af_NA
 af_ZA
@@ -52,6 +56,8 @@ ar_TN
 ar_YE
 arn
 arn_CL
+ary
+ary_MA
 as
 as_IN
 asa
@@ -115,6 +121,8 @@ bqi
 bqi_IR
 br
 br_FR
+brh
+brh_PK
 brx
 brx_IN
 bs
@@ -508,6 +516,8 @@ hnj_Hmnp_US
 hr
 hr_BA
 hr_HR
+hrx
+hrx_BR
 hsb
 hsb_DE
 ht
@@ -530,6 +540,11 @@ io
 io_001
 is
 is_IS
+isv
+isv_Cyrl
+isv_Cyrl_001
+isv_Latn
+isv_Latn_001
 it
 it_CH
 it_IT
@@ -562,6 +577,9 @@ kaj
 kaj_NG
 kam
 kam_KE
+kbd
+kbd_RU
+kbd_TR
 kcg
 kcg_NG
 kde
@@ -720,6 +738,9 @@ moh
 moh_CA
 mr
 mr_IN
+mrh
+mrh_IN
+mrh_MM
 ms
 ms_Arab
 ms_Arab_BN
@@ -971,6 +992,9 @@ st_ZA
 su
 su_Latn
 su_Latn_ID
+sus
+sus_GN
+sus_SL
 suz
 suz_Deva
 suz_Deva_NP
@@ -1078,6 +1102,8 @@ wbp
 wbp_AU
 wo
 wo_SN
+xdq
+xdq_RU
 xh
 xh_ZA
 xnr

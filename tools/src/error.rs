@@ -35,6 +35,7 @@ enum Source {
     Http(reqwest::Error),
     Int(ParseIntError),
     Io(io::Error),
+    Json(serde_json::Error),
     TryFromInt(TryFromIntError),
     Utf8(FromUtf8Error),
     Xml(quick_xml::Error),
@@ -75,6 +76,8 @@ pub enum Message {
     DuplicateLanguageCode(String),
     #[message("Dataset is empty")]
     EmptyDataset,
+    #[message("The listing of common/main names no locale")]
+    EmptyMainListing,
     #[message("Empty ref name at line {0}")]
     EmptyRefName(usize),
     #[message("Formatting a generated table")]
@@ -155,6 +158,8 @@ pub enum Message {
     OutOfDate(String),
     #[message("A parentLocale without parent")]
     ParentLocaleWithoutParent,
+    #[message("Parsing the listing of common/main")]
+    ParsingMainListing,
     #[message("Parsing row at line {0}")]
     ParsingRow(usize),
     #[message("Parsing XML at byte {0}")]
@@ -189,6 +194,8 @@ pub enum Message {
     TerritoryCodesWithoutType,
     #[message("A territory without type")]
     TerritoryWithoutType,
+    #[message("The listing of common/main is truncated")]
+    TruncatedMainListing,
     #[message("{child} is in two primary containment groups, {existing} and {code}")]
     TwoPrimaryGroups {
         child: String,

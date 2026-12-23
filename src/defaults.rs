@@ -74,7 +74,7 @@ impl HourCycle {
 /// A system of measurement.
 ///
 /// CLDR marks its `measurementSystem` data as to be replaced by unit
-/// preferences, but it is still present in release 48.2.
+/// preferences, but it is still present in release 49.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[non_exhaustive]
 pub enum MeasurementSystem {

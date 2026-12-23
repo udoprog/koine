@@ -1,4 +1,4 @@
-# The gregorian date and time patterns of each locale in common/main of CLDR 48.2:
+# The gregorian date and time patterns of each locale in common/main of CLDR 49:
 # the locale, then the full, long, medium and short date and time patterns.
 # An empty column is inherited. Written by `cargo run -p tools -- download-cldr`; do not edit by hand.
 aa	EEEE, MMMM dd, y	dd MMMM y	dd-MMM-y	dd/MM/yy	h:mm:ss a zzzz	h:mm:ss a z	h:mm:ss a	h:mm a
@@ -13,30 +13,32 @@ ar	EEEE، d MMMM y	d MMMM y	dd‏/MM‏/y	d‏/M‏/y	h:mm:ss a zzzz	h:mm:ss a z
 ar_IL					H:mm:ss zzzz	H:mm:ss z	H:mm:ss	H:mm
 ar_KM					HH:mm:ss zzzz	HH:mm:ss z	HH:mm:ss	HH:mm
 ar_MA					HH:mm:ss zzzz	HH:mm:ss z	HH:mm:ss	HH:mm
-as	EEEE, d MMMM, y	d MMMM, y	dd-MM-y	d-M-y	a h.mm.ss zzzz	a h.mm.ss z	a h.mm.ss	a h.mm
+as	y MMMM d, EEEE	d MMMM, y	y MMM d	d-M-y	a h.mm.ss zzzz	a h.mm.ss z	a h.mm.ss	a h.mm
 asa	EEEE, d MMMM y	d MMMM y	d MMM y	dd/MM/y	HH:mm:ss zzzz	HH:mm:ss z	HH:mm:ss	HH:mm
 ast	EEEE, d MMMM 'de' y	d MMMM 'de' y	d MMM y	d/M/yy	HH:mm:ss zzzz	HH:mm:ss z	HH:mm:ss	HH:mm
-az	d MMMM y, EEEE	d MMMM y	d MMM y	dd.MM.yy	HH:mm:ss zzzz	HH:mm:ss z	HH:mm:ss	HH:mm
+az	EEEE, d MMMM y	d MMMM y	d MMM y	dd.MM.yy	HH:mm:ss zzzz	HH:mm:ss z	HH:mm:ss	HH:mm
 az_Cyrl	d MMMM y, EEEE	d MMMM y	d MMM y	dd.MM.yy	HH:mm:ss zzzz	HH:mm:ss z	HH:mm:ss	HH:mm
-ba	d MMMM, EEEE, y 'й'.	d MMMM, y 'й'.	d MMM, y 'й'.	dd.MM.y	HH:mm:ss zzzz	HH:mm:ss z	HH:mm:ss	HH:mm
+ba	EEEE, d MMMM y 'й'.	d MMMM, y 'й'.	d MMM, y 'й'.	dd.MM.y	HH:mm:ss zzzz	HH:mm:ss z	HH:mm:ss	HH:mm
 bal	EEEE, d MMMM, y	d MMMM, y	d MMM, y	d/M/yy	hh:mm:ss a zzzz	hh:mm:ss a zzz	hh:mm:ss a	hh:mm a
 bal_Latn	dd,MM,y	d MMMM, y	d MMM, y	d/M/yy	hh:mm:ss a zzzz	hh:mm:ss a zzz	hh:mm:ss a	hh:mm a
 bas	EEEE d MMMM y	d MMMM y	d MMM, y	d/M/y	HH:mm:ss zzzz	HH:mm:ss z	HH:mm:ss	HH:mm
 be	EEEE, d MMMM y 'г'.	d MMMM y 'г'.	d MMM y 'г'.	d.MM.yy	HH:mm:ss, zzzz	HH:mm:ss z	HH:mm:ss	HH:mm
 be_TARASK	EEEE, d MMMM y 'г'.	d MMMM y 'г'.	d.MM.y	d.MM.yy	HH:mm:ss, zzzz	HH:mm:ss z	HH:mm:ss	HH:mm
-bem	EEEE, d MMMM y	d MMMM y	d MMM y	dd/MM/y	h:mm:ss a zzzz	h:mm:ss a z	h:mm:ss a	h:mm a
+bem	EEEE, d MMMM y	d MMMM y	d MMM y	dd/MM/y	H:mm:ss zzzz	H:mm:ss z	H:mm:ss	H:mm
 bew	EEEE, d MMMM y	d MMMM y	d MMM y	dd/MM/yy	HH.mm.ss zzzz	HH.mm.ss z	HH.mm.ss	HH.mm
 bez	EEEE, d MMMM y	d MMMM y	d MMM y	dd/MM/y	HH:mm:ss zzzz	HH:mm:ss z	HH:mm:ss	HH:mm
 bg	EEEE, d MMMM y 'г'.	d MMMM y 'г'.	d.MM.y 'г'.	d.MM.yy 'г'.	H:mm:ss 'ч'. zzzz	H:mm:ss 'ч'. z	H:mm:ss	H:mm
 bgc					h:mm:ss a zzzz	h:mm:ss a z	h:mm:ss a	h:mm a
 bho					h:mm:ss a zzzz	h:mm:ss a z	h:mm:ss a	h:mm a
-blo	EEEE, MMMM d/y	y MMMM d	MMM d/y	M/d/y	HH:mm:ss zzzz	HH:mm:ss z	HH:mm:ss	HH:mm
+blo	EEEE, MMMM d/y	MMMM d/y	MMM d/y	M/d/y	HH:mm:ss zzzz	HH:mm:ss z	HH:mm:ss	HH:mm
 bm	EEEE d MMMM y	d MMMM y	d MMM, y	d/M/y	HH:mm:ss zzzz	HH:mm:ss z	HH:mm:ss	HH:mm
 bm_Nkoo	EEEE d MMMM y	d MMMM y	d MMM, y	d/M/y	HH:mm:ss zzzz	HH:mm:ss z	HH:mm:ss	HH:mm
 bn	EEEE, d MMMM, y	d MMMM, y	d MMM, y	d/M/yy	h:mm:ss a zzzz	h:mm:ss a z	h:mm:ss a	h:mm a
 bo	y MMMMའི་ཚེས་d, EEEE	སྤྱི་ལོ་y MMMMའི་ཚེས་d	y ལོའི་MMMཚེས་d	y-MM-dd	HH:mm:ss zzzz	HH:mm:ss z	HH:mm:ss	HH:mm
 bo_IN					h:mm:ss a zzzz	h:mm:ss a z	h:mm:ss a	h:mm a
+bqi	EEEE d MMMM y	d MMMM y	d MMM y	y/M/d	H:mm:ss (zzzz)	H:mm:ss (z)	H:mm:ss	H:mm
 br	EEEE d MMMM y	d MMMM y	d MMM y	dd/MM/y	HH:mm:ss zzzz	HH:mm:ss z	HH:mm:ss	HH:mm
+brh	EEEE, d MMMM, y	d MMMM, y	d MMM, y	d/MM/y				
 brx	d MMMM y, EEEE	d MMMM, y	d MMM, y	dd-MM-y	a h:mm:ss zzzz	a h:mm:ss z	a h:mm:ss	a नि h:mm
 bs	EEEE, d. MMMM y.	d. MMMM y.	d. MMM y.	d. M. y.	HH:mm:ss zzzz	HH:mm:ss z	HH:mm:ss	HH:mm
 bs_Cyrl	EEEE, dd. MMMM y.	dd. MMMM y.	dd.MM.y.	d.M.yy.	HH:mm:ss zzzz	HH:mm:ss z	HH:mm:ss	HH:mm
@@ -52,6 +54,7 @@ cic	EEEE, MMMM d, y	MMMM d, y	MMM d, y	M/d/yy	h:mm:ss a zzzz	h:mm:ss a z	h:m
 ckb	y MMMM d, EEEE	dی MMMMی y	y MMM d	y-MM-dd	h:mm:ss a zzzz	h:mm:ss a z	h:mm:ss a	h:mm a
 ckb_IR					HH:mm:ss zzzz	HH:mm:ss z	HH:mm:ss	HH:mm
 co	EEEE d MMMM 'di' 'u' y	d MMMM 'di' 'u' y	d MMM y	dd/MM/y	HH:mm:ss zzzz	HH:mm:ss z	HH:mm:ss	HH:mm
+cop	EEEE, MMMM d, y	MMMM d, y	MMM d, y	M/d/yy	h:mm:ss a zzzz	h:mm:ss a z	h:mm:ss a	h:mm a
 cs	EEEE d. MMMM y	d. MMMM y	d. M. y	dd.MM.yy	H:mm:ss, zzzz	H:mm:ss z	H:mm:ss	H:mm
 csw	y MMMM d, EEEE	y MMMM d	y MMM d	y-MM-dd	h:mm:ss a zzzz	h:mm:ss a z	h:mm:ss a	h:mm a
 cu	EEEE, d MMMM 'л'. y.	y MMMM d	y MMM d	y.MM.dd	HH:mm:ss zzzz	HH:mm:ss z	HH:mm:ss	HH:mm
@@ -130,14 +133,16 @@ en_TV					HH:mm:ss zzzz	HH:mm:ss z	HH:mm:ss	HH:mm
 en_TZ					HH:mm:ss zzzz	HH:mm:ss z	HH:mm:ss	HH:mm
 en_UG					HH:mm:ss zzzz	HH:mm:ss z	HH:mm:ss	HH:mm
 en_ZA	EEEE, dd MMMM y	dd MMMM y	dd MMM y	y/MM/dd	HH:mm:ss zzzz	HH:mm:ss z	HH:mm:ss	HH:mm
+en_ZM					HH:mm:ss zzzz	HH:mm:ss z	HH:mm:ss	HH:mm
 en_ZW	EEEE, dd MMMM y	dd MMMM y	dd MMM,y	d/M/y	HH:mm:ss zzzz	HH:mm:ss z	HH:mm:ss	HH:mm
-eo	EEEE, 'la' d-'a' 'de' MMMM y	y-MMMM-dd	y-MMM-dd	yy-MM-dd	HH:mm:ss zzzz	HH:mm:ss z	HH:mm:ss	HH:mm
+eo	EEEE, 'la' d-'a' 'de' MMMM y	d MMMM y	d MMM y	y-MM-dd	HH:mm:ss zzzz	HH:mm:ss z	HH:mm:ss	HH:mm
 es	EEEE, d 'de' MMMM 'de' y	d 'de' MMMM 'de' y	d MMM y	d/M/yy	H:mm:ss (zzzz)	H:mm:ss z	H:mm:ss	H:mm
 es_419	EEEE, d 'de' MMMM 'de' y	d 'de' MMMM 'de' y	d MMM y	d/M/yy	h:mm:ss a zzzz	h:mm:ss a z	h:mm:ss a	h:mm a
+es_AR					HH:mm:ss zzzz	HH:mm:ss z	HH:mm:ss	HH:mm
 es_BO			d MMM 'de' y					
 es_BR					HH:mm:ss zzzz	HH:mm:ss z	HH:mm:ss	HH:mm
 es_BZ					HH:mm:ss zzzz	HH:mm:ss z	HH:mm:ss	HH:mm
-es_CL			dd-MM-y	dd-MM-yy				
+es_CL			dd-MM-y	dd-MM-yy	HH:mm:ss zzzz	HH:mm:ss z	HH:mm:ss	HH:mm
 es_CO			d/MM/y	d/MM/yy				
 es_GT			d/MM/y	d/MM/yy				
 es_HN	EEEE dd 'de' MMMM 'de' y	dd 'de' MMMM 'de' y						
@@ -146,7 +151,9 @@ es_PA			MM/dd/y	MM/dd/yy
 es_PE				d/MM/yy				
 es_PH					h:mm:ss a zzzz	h:mm:ss a z	h:mm:ss a	h:mm a
 es_PR			MM/dd/y	MM/dd/yy				
+es_PY					HH:mm:ss zzzz	HH:mm:ss z	HH:mm:ss	HH:mm
 es_US	EEEE, d 'de' MMMM 'de' y	d 'de' MMMM 'de' y	d MMM y	d/M/y	h:mm:ss a zzzz	h:mm:ss a z	h:mm:ss a	h:mm a
+es_UY					HH:mm:ss zzzz	HH:mm:ss z	HH:mm:ss	HH:mm
 et	EEEE, d. MMMM y	d. MMMM y	d. MMM y	dd.MM.yy	HH:mm:ss zzzz	HH:mm:ss z	HH:mm:ss	HH:mm
 eu	y('e')'ko' MMMM'ren' d('a'), EEEE	y('e')'ko' MMMM'ren' d('a')	y('e')'ko' MMM d('a')	yy/M/d	HH:mm:ss (zzzz)	HH:mm:ss (z)	HH:mm:ss	HH:mm
 ewo	EEEE d MMMM y	d MMMM y	d MMM y	d/M/y	HH:mm:ss zzzz	HH:mm:ss z	HH:mm:ss	HH:mm
@@ -199,9 +206,9 @@ hr	EEEE, d. MMMM y.	d. MMMM y.	d. MMM y.	dd. MM. y.	HH:mm:ss (zzzz)	HH:mm:ss z	H
 hr_BA				d. M. yy.				
 hsb	EEEE, d. MMMM y	d. MMMM y	d.M.y	d.M.yy	H:mm:ss zzzz	H:mm:ss z	H:mm:ss	H:mm 'hodź'.
 hu	y. MMMM d., EEEE	y. MMMM d.	y. MMM d.	y. MM. dd.	H:mm:ss zzzz	H:mm:ss z	H:mm:ss	H:mm
-hy	y թ. MMMM d, EEEE	dd MMMM, y թ.	dd MMM, y թ.	dd.MM.yy	HH:mm:ss zzzz	HH:mm:ss z	HH:mm:ss	HH:mm
+hy	y թ. MMMM d, EEEE	y թ. MMMM d	y թ. MMM d	dd.MM.yy	HH:mm:ss zzzz	HH:mm:ss z	HH:mm:ss	HH:mm
 ia	EEEE 'le' d 'de' MMMM y	d 'de' MMMM y	d MMM y	dd-MM-y	HH:mm:ss zzzz	HH:mm:ss z	HH:mm:ss	HH:mm
-id	EEEE, dd MMMM y	d MMMM y	d MMM y	dd/MM/yy	HH.mm.ss zzzz	HH.mm.ss z	HH.mm.ss	HH.mm
+id	EEEE, dd MMMM y	d MMMM y	d MMM y	d/M/yy	HH.mm.ss zzzz	HH.mm.ss z	HH.mm.ss	HH.mm
 ie	EEEE d MMMM y	d MMMM y	d MMM y	d.M.yy	HH:mm:ss zzzz	HH:mm:ss z	HH:mm:ss	HH:mm
 ig	EEEE, d MMMM y	d MMMM y	d MMM y	d/M/yy	HH:mm:ss zzzz	HH:mm:ss z	HH:mm:ss	HH:mm
 ii	y MMMM d, EEEE	y MMMM d	y MMM d	y-MM-dd	HH:mm:ss zzzz	HH:mm:ss z	HH:mm:ss	HH:mm
@@ -214,17 +221,19 @@ jgo	EEEE, y MMMM dd	y MMMM d	y MMM d	y-MM-dd	HH:mm:ss zzzz	HH:mm:ss z	HH:mm:ss	H
 jmc	EEEE, d MMMM y	d MMMM y	d MMM y	dd/MM/y	HH:mm:ss zzzz	HH:mm:ss z	HH:mm:ss	HH:mm
 jv	EEEE, d MMMM y	d MMMM y	d MMM y	dd-MM-y	HH:mm:ss zzzz	HH:mm:ss z	HH:mm:ss	HH:mm
 ka	EEEE, dd MMMM, y	d MMMM, y	d MMM. y	dd.MM.yy	HH:mm:ss zzzz	HH:mm:ss z	HH:mm:ss	HH:mm
+kaa	EEEE, d-MMMM, y	d-MMMM, y	d-MMM y	dd.MM.yy	HH:mm:ss zzzz	HH:mm:ss z	HH:mm:ss	HH:mm
 kab	EEEE d MMMM y	d MMMM y	d MMM, y	d/M/y	h:mm:ss a zzzz	h:mm:ss a z	h:mm:ss a	h:mm a
 kaj	EEEE, y MMMM dd	y MMMM d	y MMM d	yy/MM/dd	HH:mm:ss zzzz	HH:mm:ss z	HH:mm:ss	HH:mm
 kam	EEEE, d MMMM y	d MMMM y	d MMM y	dd/MM/y	HH:mm:ss zzzz	HH:mm:ss z	HH:mm:ss	HH:mm
 kcg	EEEE, y MMMM dd	y MMMM d	y MMM d	yy/MM/dd	HH:mm:ss zzzz	HH:mm:ss z	HH:mm:ss	HH:mm
 kde	EEEE, d MMMM y	d MMMM y	d MMM y	dd/MM/y	HH:mm:ss zzzz	HH:mm:ss z	HH:mm:ss	HH:mm
 kea	EEEE, d 'di' MMMM 'di' y	d 'di' MMMM 'di' y	d MMM y	dd/MM/y	HH:mm:ss zzzz	HH:mm:ss z	HH:mm:ss	HH:mm
+kek	EEEE, d, MMMM, y	d, MMMM, y	d, MMM, y	d/M/yy	HH:mm:ss zzzz	HH:mm:ss z	HH:mm:ss	HH:mm
 kgp	EEEE, d 'ne' MMMM, y	d 'ne' MMMM, y	d 'ne' MMM, y	dd/MM/y	HH:mm:ss zzzz	HH:mm:ss z	HH:mm:ss	HH:mm
 khq	EEEE d MMMM y	d MMMM y	d MMM, y	d/M/y	HH:mm:ss zzzz	HH:mm:ss z	HH:mm:ss	HH:mm
 ki	EEEE, d MMMM y	d MMMM y	d MMM y	dd/MM/y	HH:mm:ss zzzz	HH:mm:ss z	HH:mm:ss	HH:mm
 kk	y 'ж'. d MMMM, EEEE	y 'ж'. d MMMM	y 'ж'. dd MMM	dd.MM.yy	HH:mm:ss zzzz	HH:mm:ss z	HH:mm:ss	HH:mm
-kk_Arab	y، d- MMMM، EEEE	y، d- MMMM	y، d- MMM	dd-MM-y	HH:mm:ss zzzz	HH:mm:ss z	HH:mm:ss	HH:mm
+kk_Arab	y، d-MMMM، EEEE	y، d-MMMM	y، d-MMM	dd-MM-y	HH:mm:ss zzzz	HH:mm:ss z	HH:mm:ss	HH:mm
 kkj	EEEE dd MMMM y	d MMMM y	d MMM y	dd/MM y			HH:mm:ss	HH:mm
 kl	EEEE dd MMMM y	dd MMMM y	dd MMM y	y-MM-dd	HH.mm.ss zzzz	HH.mm.ss z	HH.mm.ss	HH.mm
 kln	EEEE, d MMMM y	d MMMM y	d MMM y	dd/MM/y	HH:mm:ss zzzz	HH:mm:ss z	HH:mm:ss	HH:mm
@@ -247,7 +256,7 @@ kxv	EEEE, d MMMM y	d MMMM y	d MMM y	d/M/yy	h:mm:ss a zzzz	h:mm:ss a z	h:mm:s
 kxv_Deva	EEEE, d MMMM y	d MMMM y	d MMM y	d/M/yy	h:mm:ss a zzzz	h:mm:ss a z	h:mm:ss a	h:mm a
 kxv_Orya	EEEE, d MMMM y	d MMMM y	d MMM y	d/M/yy	h:mm:ss a zzzz	h:mm:ss a z	h:mm:ss a	h:mm a
 kxv_Telu	EEEE, d MMMM y	d MMMM y	d MMM y	d/M/yy	h:mm:ss a zzzz	h:mm:ss a z	h:mm:ss a	h:mm a
-ky	y-'ж'., d-MMMM, EEEE	y-'ж'., d-MMMM	y-'ж'., d-MMM	d/M/yy	HH:mm:ss zzzz	HH:mm:ss z	HH:mm:ss	HH:mm
+ky	y-'ж'., d-MMMM, EEEE	y-'ж'., d-MMMM	y-'ж'., d-MMM	dd.MM.yy	HH:mm:ss zzzz	HH:mm:ss z	HH:mm:ss	HH:mm
 la	EEEE, 'die' d MMMM y G	'die' d MMMM y G	'die' d MMM y G	d M y G	HH:mm:ss zzzz	HH:mm:ss z	HH:mm:ss	HH:mm
 lag	EEEE, d MMMM y	d MMMM y	d MMM y	dd/MM/y	HH:mm:ss zzzz	HH:mm:ss z	HH:mm:ss	HH:mm
 lb	EEEE, d. MMMM y	d. MMMM y	d. MMM y	dd.MM.yy	HH:mm:ss zzzz	HH:mm:ss z	HH:mm:ss	HH:mm
@@ -288,7 +297,7 @@ ms_ID	EEEE, dd MMMM y			dd/MM/yy	HH.mm.ss zzzz	HH.mm.ss z	HH.mm.ss	HH.mm
 mt	EEEE, d 'ta'’ MMMM y	d 'ta'’ MMMM y	dd MMM y	dd/MM/y	HH:mm:ss zzzz	HH:mm:ss z	HH:mm:ss	HH:mm
 mua	EEEE d MMMM y	d MMMM y	d MMM y	d/M/y	HH:mm:ss zzzz	HH:mm:ss z	HH:mm:ss	HH:mm
 mus	EEEE, MMMM d, y	MMMM d, y	MMM d, y	M/d/yy	h:mm:ss a zzzz	h:mm:ss a z	h:mm:ss a	h:mm a
-my	y MMMM d EEEE	y MMMM d	y MMM d	d/M/yy	zzzz HH:mm:ss	z HH:mm:ss	H:mm:ss	H:mm
+my	y MMMM d၊ EEEE	y MMMM d	y MMM d	d/M/yy	zzzz HH:mm:ss	z HH:mm:ss	H:mm:ss	H:mm
 naq	EEEE, d MMMM y	d MMMM y	d MMM y	dd/MM/y	h:mm:ss a zzzz	h:mm:ss a z	h:mm:ss a	h:mm a
 nd	EEEE, d MMMM y	d MMMM y	d MMM y	dd/MM/y	HH:mm:ss zzzz	HH:mm:ss z	HH:mm:ss	HH:mm
 nds	EEEE, 'de' d. MMMM y	d. MMMM y	d. MMM y	d.MM.yy	'Klock' H.mm:ss (zzzz)	'Klock' H.mm:ss (z)	'Klock' H.mm:ss	'Kl'. H.mm
@@ -317,12 +326,13 @@ pap	EEEE, d MMMM y	d MMMM y	d MMM y	dd-MM-y	HH:mm:ss zzzz	HH:mm:ss z	HH:mm:ss	HH
 pcm	EEEE, d MMMM y	d MMMM y	d MMM y	dd/MM/y	HH:mm:ss zzzz	H:mm:ss z	HH:mm:ss	HH:mm
 pl	EEEE, d MMMM y	d MMMM y	d MMM y	d.MM.y	HH:mm:ss zzzz	HH:mm:ss z	HH:mm:ss	HH:mm
 prg	EEEE, y 'mettas' d. MMMM	y 'mettas' d. MMMM	dd.MM 'st'. y	dd.MM.yy	HH:mm:ss zzzz	HH:mm:ss z	HH:mm:ss	HH:mm
-ps	EEEE د y د MMMM d	y MMMM d	y MMM d	y/M/d	H:mm:ss (zzzz)	H:mm:ss (z)	H:mm:ss	H:mm
+ps	EEEE d, MMMM, y	d MMMM y	d MMM y	y/M/d	H:mm:ss (zzzz)	H:mm:ss (z)	H:mm:ss	H:mm
 ps_PK					h:mm:ss a zzzz	h:mm:ss a z	h:mm:ss a	h:mm a
 pt	EEEE, d 'de' MMMM 'de' y	d 'de' MMMM 'de' y	d 'de' MMM 'de' y	dd/MM/y	HH:mm:ss zzzz	HH:mm:ss z	HH:mm:ss	HH:mm
 pt_MO					h:mm:ss a zzzz	h:mm:ss a z	h:mm:ss a	h:mm a
 pt_PT	EEEE, d 'de' MMMM 'de' y	d 'de' MMMM 'de' y	dd/MM/y	dd/MM/yy	HH:mm:ss zzzz	HH:mm:ss z	HH:mm:ss	HH:mm
 qu	EEEE, d MMMM, y	d MMMM y	d MMM y	d/M/yy	h:mm:ss a zzzz	h:mm:ss a z	h:mm:ss a	h:mm a
+quc				d/M/yy				
 raj					h:mm:ss a zzzz	h:mm:ss a z	h:mm:ss a	h:mm a
 rhg					HH:mm:ss zzzz	HH:mm:ss z	HH:mm:ss	H:mm
 rhg_Rohg_BD					h:mm:ss a zzzz	h:mm:ss a z	h:mm:ss a	h:mm a
@@ -351,7 +361,7 @@ sg	EEEE d MMMM y	d MMMM y	d MMM, y	d/M/y	HH:mm:ss zzzz	HH:mm:ss z	HH:mm:ss	HH:mm
 shi	EEEE d MMMM y	d MMMM y	d MMM, y	d/M/y				
 shi_Latn	EEEE d MMMM y	d MMMM y	d MMM, y	d/M/y				
 shn	y MMMM d - EEEE	y MMMM d	y MMM d	y-MM-dd	HH:mm:ss zzzz	HH:mm:ss z	HH:mm:ss	HH:mm
-si	y MMMM d, EEEE	y MMMM d	y MMM d	y-MM-dd	HH.mm.ss zzzz	HH.mm.ss z	HH.mm.ss	HH.mm
+si	y MMMM d, EEEE	y MMMM d	y MMM d	y-MM-dd	HH:mm:ss zzzz	HH:mm:ss z	HH:mm:ss	HH:mm
 sid	EEEE, MMMM dd, y	dd MMMM y	dd-MMM-y	dd/MM/yy	h:mm:ss a zzzz	h:mm:ss a z	h:mm:ss a	h:mm a
 sk	EEEE d. MMMM y	d. MMMM y	d. M. y	d. M. y	H:mm:ss zzzz	H:mm:ss z	H:mm:ss	H:mm
 sl	EEEE, d. MMMM y	d. MMMM y	d. MMM y	d. M. y	HH:mm:ss zzzz	HH:mm:ss z	HH:mm:ss	HH:mm
@@ -376,13 +386,13 @@ syr	EEEE، d ܒMMMM y	d ܒMMMM y	d ܒMMM y	d-MM-y	h:mm:ss a zzzz	h:mm:ss a z	h:m
 szl	EEEE, d MMMM y	d MMMM y	d MMM y	dd.MM.y	HH:mm:ss zzzz	HH:mm:ss z	HH:mm:ss	HH:mm
 ta	EEEE, d MMMM, y	d MMMM, y	d MMM, y	d/M/yy	h:mm:ss a zzzz	h:mm:ss a z	h:mm:ss a	h:mm a
 ta_LK					HH:mm:ss zzzz	HH:mm:ss z	HH:mm:ss	HH:mm
-te	d, MMMM y, EEEE	d MMMM, y	d MMM, y	dd-MM-yy	h:mm:ss a zzzz	h:mm:ss a z	h:mm:ss a	h:mm a
+te	d, MMMM y, EEEE	d MMMM, y	d MMM, y	d/M/yy	h:mm:ss a zzzz	h:mm:ss a z	h:mm:ss a	h:mm a
 teo	EEEE, d MMMM y	d MMMM y	d MMM y	dd/MM/y	HH:mm:ss zzzz	HH:mm:ss z	HH:mm:ss	HH:mm
 tg	EEEE, dd MMMM y	dd MMMM y	dd MMM y	dd/MM/yy	HH:mm:ss zzzz	HH:mm:ss z	HH:mm:ss	HH:mm
-th	EEEEที่ d MMMM G y	d MMMM G y	d MMM y	d/M/yy	H นาฬิกา mm นาที ss วินาที zzzz	H นาฬิกา mm นาที ss วินาที z	HH:mm:ss	HH:mm
+th	EEEEที่ d MMMM G y	d MMMM G y	d MMM y	d/M/yy	H นาฬิกา mm นาที ss วินาที zzzz	H นาฬิกา mm นาที ss วินาที z	HH:mm:ss	HH:mm น.
 ti	EEEE፣ d MMMM y	MMMM d, y	MMM d, y	M/d/yy	h:mm:ss a zzzz	h:mm:ss a z	h:mm:ss a	h:mm a
 tig	EEEE፡ dd MMMM ዮም y G	dd MMMM y	dd-MMM-y	dd/MM/yy	h:mm:ss a zzzz	h:mm:ss a z	h:mm:ss a	h:mm a
-tk	d MMMM y EEEE	d MMMM y	d MMM y	dd.MM.y	HH:mm:ss zzzz	HH:mm:ss z	HH:mm:ss	HH:mm
+tk	d MMMM y, EEEE	d MMMM y	d MMM y	dd.MM.y	HH:mm:ss zzzz	HH:mm:ss z	HH:mm:ss	HH:mm
 tn					HH:mm:ss zzzz	HH:mm:ss z	HH:mm:ss	HH:mm
 to	EEEE d MMMM y	d MMMM y	d MMM y	d/M/yy	h:mm:ss a zzzz	h:mm:ss a z	h:mm:ss a	h:mm a
 tok	'sike' #y 'la' MMM 'la' 'suno' #d	'tenpo' 'sike' #y 'la' 'tenpo' MMMM 'la' 'tenpo' 'suno' #d	'sike' #y 'la' MMM 'la' 'suno' #d	y-MM-dd	zzzz 'la' HH:mm:ss	z 'la' HH:mm:ss	HH:mm:ss	HH:mm
@@ -431,4 +441,4 @@ zh_Hans_SG				dd/MM/yy	zzzz ah:mm:ss	z ah:mm:ss	ah:mm:ss	ah:mm
 zh_Hant	y年M月d日 EEEE	y年M月d日	y年M月d日	y/M/d	Bh:mm:ss [zzzz]	Bh:mm:ss [z]	Bh:mm:ss	Bh:mm
 zh_Hant_HK	y年M月d日EEEE	y年M月d日	y年M月d日	d/M/y	ah:mm:ss [zzzz]	ah:mm:ss [z]	ah:mm:ss	ah:mm
 zh_Hant_MY					zzzz ah:mm:ss	z ah:mm:ss	ah:mm:ss	ah:mm
-zu	EEEE, MMMM d, y	MMMM d, y	MMM d, y	M/d/yy	HH:mm:ss zzzz	HH:mm:ss z	HH:mm:ss	HH:mm
+zu	EEEE, MMMM d, y	MMMM d, y	MMM d, y	y-MM-dd	HH:mm:ss zzzz	HH:mm:ss z	HH:mm:ss	HH:mm

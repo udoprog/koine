@@ -161,7 +161,7 @@
 //!   of the codes; the identifiers are used as published, neither modified
 //!   nor extended.
 //! * **Countries, scripts, locales and conventions** (`country`, `script`,
-//!   `locale`, `defaults`, `dates`): [Unicode CLDR] release 48.2, from [unicode.org], under the
+//!   `locale`, `defaults`, `dates`): [Unicode CLDR] release 49, from [unicode.org], under the
 //!   [Unicode License v3]
 //!   (`Unicode-3.0`), whose text ships with this crate as
 //!   `data/cldr/LICENSE`. The countries are the regular CLDR regions with an
@@ -169,7 +169,8 @@
 //!   their UN M49 regions from CLDR's territory containment. The scripts are
 //!   the ISO 15924 codes CLDR has English names for, without the private use
 //!   ones. The locales are
-//!   each language and country combined by a locale in CLDR's `common/main`.
+//!   each language and country combined by a locale in `common/main` of
+//!   CLDR's repository, those below its Basic coverage level included.
 //!   The regional conventions (`defaults`) are CLDR's `weekData`,
 //!   `timeData` and `measurementData`. The date and time patterns (`dates`)
 //!   are the gregorian `dateFormats` and `timeFormats` of each locale in

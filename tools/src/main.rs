@@ -244,7 +244,11 @@ fn download_languages(out: &mut Output<'_>) -> Result<()> {
 
 fn download_cldr(out: &mut Output<'_>) -> Result<()> {
     let zip = download(&cldr::url(), &format!("Unicode CLDR {}", cldr::VERSION))?;
-    let files = cldr::extract(&zip)?;
+    let listing = download(
+        &cldr::main_url(),
+        &format!("the locales of Unicode CLDR {}", cldr::VERSION),
+    )?;
+    let files = cldr::extract(&zip, &cldr::main_names(&listing)?)?;
 
     // Check the new files make a table before any of them is written.
     let find = |name: &str| {
@@ -277,7 +281,11 @@ fn download_cldr(out: &mut Output<'_>) -> Result<()> {
 fn download(url: &str, what: &str) -> Result<Vec<u8>> {
     _ = writeln!(io::stdout(), "Downloading {what} from {url}");
 
-    let body = reqwest::blocking::get(url)
+    // GitHub refuses requests without a user agent.
+    let body = reqwest::blocking::Client::builder()
+        .user_agent("reqwest")
+        .build()
+        .and_then(|client| client.get(url).send())
         .and_then(|response| response.error_for_status())
         .with_context(|| Message::Downloading(what.to_owned()))?
         .bytes()
