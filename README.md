@@ -96,7 +96,9 @@ crates by surprise.
 
 koine itself needs neither: without them it is `no_std` and does not
 allocate. Both are passed on to the integrations you turn on, so leaving
-out `std` builds those without the standard library too.
+out `std` builds those without the standard library too. The exception is
+`sqll015`: turn on the features of sqll you need in your own dependency on
+it.
 
 <br>
 
@@ -134,7 +136,7 @@ The byte order is fixed, so the stored value is the same on every
 platform. Reading a value checks only that it is well formed, not that it
 is in the tables, so a code that a later release drops from its tables
 still reads back unchanged. A malformed value is an error with sqll's
-`MISMATCH` code; its message is kept only with the `alloc` feature.
+`MISMATCH` code; its message is kept only with sqll's own `alloc` feature.
 
 <br>
 

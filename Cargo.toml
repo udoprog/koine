@@ -26,10 +26,14 @@ rustdoc-args = ["--cfg", "koine_docsrs"]
 
 # Pre-1.0 public dependencies are named after their version so a later one
 # can be added beside them.
+#
+# `std` and `alloc` leave sqll out: naming it there, even as `sqll015?/std`,
+# puts it in the lock file of every dependent, where its `links = "sqlite3"`
+# conflicts with any other version of sqll.
 [features]
 default = ["std", "language", "country", "locale"]
-std = ["alloc", "phf?/std", "serde?/std", "musli-core02?/std", "sqll015?/std"]
-alloc = ["serde?/alloc", "musli-core02?/alloc", "sqll015?/alloc"]
+std = ["alloc", "phf?/std", "serde?/std", "musli-core02?/std"]
+alloc = ["serde?/alloc", "musli-core02?/alloc"]
 language = ["dep:phf"]
 country = ["dep:phf"]
 locale = ["language", "country"]
