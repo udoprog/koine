@@ -42,7 +42,7 @@
 //!
 //! ```toml
 //! [dependencies]
-//! koine = "0.4.0"
+//! koine = "0.5.0"
 //! ```
 //!
 //! Everything else is opt-in, and you can turn off the defaults to build only
@@ -109,9 +109,9 @@
 //! ```toml
 //! [dependencies]
 //! # Countries only, with serde, in a crate that uses the standard library.
-//! koine = { version = "0.4.0", default-features = false, features = ["std", "country", "serde"] }
+//! koine = { version = "0.5.0", default-features = false, features = ["std", "country", "serde"] }
 //! # Languages only, in a no_std crate without an allocator.
-//! koine = { version = "0.4.0", default-features = false, features = ["language"] }
+//! koine = { version = "0.5.0", default-features = false, features = ["language"] }
 //! ```
 //!
 //! <br>
