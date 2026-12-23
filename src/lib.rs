@@ -134,7 +134,9 @@
 //!   `0x545704057a686fd4`. They are zero without a script, so locales stored
 //!   before koine had scripts read back the same; koine 0.4 and earlier
 //!   reject a locale that has one.
-//! * The `DEFAULT` value of each type is `0`.
+//! * The `DEFAULT` value of each type is `0`. A locale stored with a country
+//!   but no language, which koine 0.4 and earlier could write, reads back as
+//!   `DEFAULT`.
 //!
 //! The byte order is fixed, so the stored value is the same on every
 //! platform. Reading a value checks only that it is well formed, not that it

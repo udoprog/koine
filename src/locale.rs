@@ -23,7 +23,7 @@
 //! # Ok::<_, koine::locale::ParseLocaleErr>(())
 //! ```
 
-use core::fmt;
+use core::fmt::{self, Write};
 use core::str::FromStr;
 
 use crate::{Country, Language, Script};
@@ -195,10 +195,11 @@ pub fn contains(language: &str, country: &str) -> bool {
 /// ([`Locale::to_u64`]). Locales are ordered by language, then script, then
 /// country, an unset one first.
 ///
-/// [`Locale::DEFAULT`] (both components default) is a sentinel for "no
-/// locale". A locale that is not [`Locale::DEFAULT`] always names a real
-/// language. A locale need not be in the [table](crate::locale::contains):
-/// any language may pair with any script and country.
+/// [`Locale::DEFAULT`] (every component default) is a sentinel for "no
+/// locale". A script or country is never kept without a language, so a locale
+/// that is not [`Locale::DEFAULT`] always names one. A locale need not be in
+/// the [table](crate::locale::contains): any language may pair with any script
+/// and country.
 #[derive(Default, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct Locale(
     /// The language's 3 letters in the high 24 bits, then 4 zero bits and the
@@ -340,13 +341,28 @@ impl Locale {
 
     /// Construct a locale from its language and country components, with
     /// [`Script::DEFAULT`]. Use [`Locale::with_script`] to give it a script.
+    ///
+    /// With [`Language::DEFAULT`] this is [`Locale::DEFAULT`], whatever the
+    /// country.
+    ///
+    /// ```
+    /// use koine::{Country, Language, Locale};
+    ///
+    /// assert_eq!(Locale::new(Language::DEFAULT, Country::US), Locale::DEFAULT);
+    /// ```
     #[inline]
     pub const fn new(language: Language, country: Country) -> Self {
         Self::from_parts(language, Script::DEFAULT, country)
     }
 
+    /// Every locale is built here, so that one without a language is always
+    /// `DEFAULT`.
     #[inline]
     const fn from_parts(language: Language, script: Script, country: Country) -> Self {
+        if language.is_default() {
+            return Self::DEFAULT;
+        }
+
         // A language is 3 letters and a country 2, so these shift out only
         // padding.
         let language = (u32::from_be_bytes(language.to_raw()) >> 8) as u64;
@@ -355,7 +371,8 @@ impl Locale {
     }
 
     /// This locale with its script replaced, or removed by
-    /// [`Script::DEFAULT`].
+    /// [`Script::DEFAULT`]. [`Locale::DEFAULT`] has no language to give a
+    /// script to and stays as it is.
     ///
     /// ```
     /// use koine::{Country, Language, Locale, Script};
@@ -363,6 +380,7 @@ impl Locale {
     /// let locale = Locale::new(Language::new(b"zho"), Country::new(b"TW"));
     /// assert_eq!(locale.with_script(Script::HANT).to_string(), "zh-Hant-TW");
     /// assert_eq!(locale.with_script(Script::HANT).with_script(Script::DEFAULT), locale);
+    /// assert_eq!(Locale::DEFAULT.with_script(Script::HANT), Locale::DEFAULT);
     /// ```
     #[inline]
     #[must_use]
@@ -399,8 +417,8 @@ impl Locale {
         Country::from_raw_unchecked(((self.0 as u32) << 16).to_be_bytes())
     }
 
-    /// Whether the language is [`Language::DEFAULT`], which is what makes
-    /// this the [`Locale::DEFAULT`] sentinel.
+    /// Whether this is the [`Locale::DEFAULT`] sentinel, the only locale whose
+    /// language is [`Language::DEFAULT`].
     #[inline]
     pub const fn is_default(&self) -> bool {
         self.language().is_default()
@@ -501,7 +519,8 @@ impl Locale {
 
     /// Rebuild a locale from its 64-bit integer representation, the inverse
     /// of [`Locale::to_u64`]. A component that is not in the tables becomes
-    /// its `DEFAULT`.
+    /// its `DEFAULT`, and without a language the whole locale is
+    /// [`Locale::DEFAULT`].
     #[inline]
     pub const fn from_u64(value: u64) -> Self {
         let (language, script, country) = Self::split_u64(value);
@@ -520,7 +539,8 @@ impl Locale {
     /// lowercase letters, a script of 4 letters and a country code of 2
     /// uppercase letters, or zero. A code retired from the tables after it was
     /// stored therefore reads back intact. Returns `None` if any component is
-    /// malformed.
+    /// malformed, and [`Locale::DEFAULT`] if they are well formed but the
+    /// language is zero.
     ///
     /// ```
     /// use koine::{Country, Language, Locale};
@@ -558,8 +578,9 @@ impl Locale {
 
     /// Build from a `language[-script][-country]` code (case-insensitive),
     /// such as `"en-US"`, `"eng-US"`, `"zh-Hant-TW"` or `"en"`. An empty
-    /// string or `"default"` maps to [`Locale::DEFAULT`]. Returns `None` for
-    /// anything else, including a part of `"default"`.
+    /// string or `"default"` maps to [`Locale::DEFAULT`]. Whitespace around
+    /// the whole code is ignored. Returns `None` for anything else, including
+    /// a part of `"default"` and whitespace around a `-`.
     ///
     /// Use this to read back a stored or serialized value, where
     /// `"default"` has to round-trip. For input that must name a real
@@ -573,6 +594,7 @@ impl Locale {
     /// assert_eq!(Locale::from_iso("default"), Some(Locale::DEFAULT));
     /// assert_eq!(Locale::from_iso("en-default"), None);
     /// assert_eq!(Locale::from_iso("en-ZZ"), None);
+    /// assert_eq!(Locale::from_iso("en - US"), None);
     /// ```
     #[inline]
     pub fn from_iso(code: &str) -> Option<Self> {
@@ -591,6 +613,11 @@ impl Locale {
 
         if code.is_empty() || code.eq_ignore_ascii_case("default") {
             return Ok(Self::DEFAULT);
+        }
+
+        // The parts' own parsers trim what they are given.
+        if code.contains(char::is_whitespace) {
+            return Err(MALFORMED);
         }
 
         let (language, rest) = match code.split_once('-') {
@@ -686,6 +713,34 @@ impl Locale {
     pub fn display_name(&self) -> impl fmt::Display + use<> {
         DisplayName(*self)
     }
+
+    /// The string form. The longest is a 3-letter language, a 4-letter script
+    /// and a 2-letter country with `-` between, which fits the buffer.
+    fn to_buf(self) -> Result<Buf, fmt::Error> {
+        let mut buf = Buf::default();
+
+        if self.is_default() {
+            buf.write_str("default")?;
+            return Ok(buf);
+        }
+
+        let language = self.language();
+        let script = self.script();
+        let country = self.country();
+        buf.write_str(language.to_tag().unwrap_or(language.as_str()))?;
+
+        if !script.is_default() {
+            buf.write_str("-")?;
+            buf.write_str(script.as_str())?;
+        }
+
+        if !country.is_default() {
+            buf.write_str("-")?;
+            buf.write_str(country.as_str())?;
+        }
+
+        Ok(buf)
+    }
 }
 
 /// The [`Locale::display_name`] of a locale.
@@ -725,25 +780,9 @@ impl fmt::Display for DisplayName {
 }
 
 impl fmt::Display for Locale {
+    #[inline]
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        if self.is_default() {
-            return f.write_str("default");
-        }
-
-        let language = self.language();
-        let script = self.script();
-        let country = self.country();
-        f.write_str(language.to_tag().unwrap_or(language.as_str()))?;
-
-        if !script.is_default() {
-            write!(f, "-{script}")?;
-        }
-
-        if !country.is_default() {
-            write!(f, "-{country}")?;
-        }
-
-        Ok(())
+        f.pad(self.to_buf()?.as_str())
     }
 }
 
@@ -824,11 +863,8 @@ macro_rules! locale_musli {
             {
                 // Not `musli::display::encode`: it formats through
                 // `Encoder::collect_string`, which allocates a buffer from the
-                // context's allocator. The longest form is a 3-letter
-                // language, a 4-letter script and a 2-letter country with `-`
-                // between, so a stack buffer does.
-                let mut buf = Buf::default();
-                fmt::write(&mut buf, format_args!("{self}")).map_err(|_| {
+                // context's allocator.
+                let buf = self.to_buf().map_err(|_| {
                     $musli::Context::message(encoder.cx(), "locale longer than expected")
                 })?;
                 encoder.encode_string(buf.as_str())
@@ -1037,6 +1073,17 @@ mod tests {
             ("e", Malformed),
             ("english", Malformed),
             ("e1-US", Malformed),
+            ("en - US", Malformed),
+            ("en- US", Malformed),
+            ("en -US", Malformed),
+            ("en-\tUS", Malformed),
+            ("en-\u{a0}US", Malformed),
+            ("zh - Hant", Malformed),
+            ("zh - Hant-TW", Malformed),
+            ("zh-Hant - TW", Malformed),
+            ("zh-Hant- TW", Malformed),
+            ("zz - US", Malformed),
+            ("en - ", Malformed),
         ];
 
         for (input, kind) in cases {
@@ -1160,6 +1207,66 @@ mod tests {
             assert_eq!(Locale::from_u64_lossless(en_us | bits), None, "{bits:#x}");
             assert_eq!(Locale::from_u64(en_us | bits), Locale::EN_US, "{bits:#x}");
         }
+    }
+
+    #[test]
+    fn whitespace_around_the_whole_code_is_ignored() {
+        assert_eq!(" en-US\n".parse(), Ok(Locale::EN_US));
+        assert_eq!(" default ".parse(), Ok(Locale::DEFAULT));
+        assert_eq!("  ".parse(), Ok(Locale::DEFAULT));
+    }
+
+    #[test]
+    fn no_language_is_always_the_default() {
+        // "US", "Latn", both, and "QQ", which is not in the table.
+        let us = 0x5553_0000_0000_0000;
+        let latn = Locale::new(Language::ENG, Country::DEFAULT)
+            .with_script(Script::LATN)
+            .to_u64()
+            & !0xffff_ff00;
+        let stored = [us, latn, us | latn, 0x5151_0000_0000_0000]
+            .map(|value| Locale::from_u64_lossless(value).unwrap());
+
+        let built = [
+            Locale::new(Language::DEFAULT, Country::US),
+            Locale::new(Language::DEFAULT, Country::US).with_script(Script::LATN),
+            Locale::DEFAULT.with_script(Script::LATN),
+            Locale::from_u64(us),
+            Locale::from_u64(latn),
+            // "qqq-US", whose language is not in the table.
+            Locale::from_u64(us | 0x7171_7100),
+        ];
+
+        for locale in stored.into_iter().chain(built) {
+            assert!(locale.is_default());
+            assert_eq!(locale, Locale::DEFAULT);
+            assert_eq!(locale.script(), Script::DEFAULT);
+            assert_eq!(locale.country(), Country::DEFAULT);
+            assert_eq!(locale.flag(), None);
+            assert_eq!(locale.to_u64(), 0);
+            assert_eq!(locale.to_string().parse(), Ok(locale));
+        }
+
+        // Malformed components are still rejected without a language.
+        assert_eq!(Locale::from_u64_lossless(0x3132_0000_0000_0000), None);
+        assert_eq!(Locale::from_u64_lossless(0x01), None);
+    }
+
+    #[test]
+    fn display_honours_width_and_precision() {
+        use alloc::format;
+
+        assert_eq!(format!("{:>6}|", Language::ENG), "   eng|");
+        assert_eq!(format!("{:<6}|", Country::US), "US    |");
+        assert_eq!(format!("{:^6}|", Script::LATN), " Latn |");
+        assert_eq!(format!("{:->9}|", Country::DEFAULT), "--default|");
+        assert_eq!(format!("{:>8}|", Locale::EN_US), "   en-US|");
+        assert_eq!(format!("{:.2}|", Locale::EN_US), "en|");
+        assert_eq!(format!("{:<9}|", Locale::DEFAULT), "default  |");
+
+        let longest: Locale = "yue-Hant-HK".parse().unwrap();
+        assert_eq!(format!("{longest:>13}|"), "  yue-Hant-HK|");
+        assert_eq!(format!("{longest:>4}|"), "yue-Hant-HK|");
     }
 
     #[test]

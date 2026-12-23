@@ -304,6 +304,24 @@ mod sqll_tests {
         Ok(())
     }
 
+    /// A country or script stored without a language reads as `DEFAULT`.
+    #[test]
+    fn no_language_reads_as_the_default() -> Result<()> {
+        // "US", "Latn" and "Latn" with "US".
+        for raw in [
+            0x5553_0000_0000_0000,
+            0x0000_0606_0000_008e,
+            0x5553_0606_0000_008e,
+        ] {
+            assert_eq!(
+                <(Locale,)>::from_row(&mut Integers([raw, 0, 0]))?,
+                (Locale::DEFAULT,)
+            );
+        }
+
+        Ok(())
+    }
+
     #[test]
     fn malformed_values_are_errors() {
         fn code<T>(value: i64) -> Option<Code>
