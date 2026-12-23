@@ -43,8 +43,7 @@ jobs:
     steps:
     - uses: actions/checkout@v7
     - uses: dtolnay/rust-toolchain@1.95
-    # Every feature but the sqll ones: sqll sets its own, higher minimum Rust version.
-    - run: cargo build -p koine --features serde,musli02,yew023
+    - run: cargo build -p koine --features serde,musli02,sqll,yew023
 
   # Each feature is checked alone, because a feature that only compiles
   # alongside another breaks the crates that take it alone. Without default
@@ -64,9 +63,9 @@ jobs:
     - run: 'cargo clippy -p koine --all-targets --no-default-features --features alloc,locale'
     - run: 'cargo clippy -p koine --all-targets --no-default-features --features language,serde'
     - run: 'cargo clippy -p koine --all-targets --no-default-features --features language,musli02'
-    - run: 'cargo clippy -p koine --all-targets --no-default-features --features language,sqll015'
+    - run: 'cargo clippy -p koine --all-targets --no-default-features --features language,sqll'
     - run: 'cargo clippy -p koine --all-targets --no-default-features --features language,yew023'
-    - run: 'cargo clippy -p koine --no-default-features --features locale,serde,musli02,sqll015'
+    - run: 'cargo clippy -p koine --no-default-features --features locale,serde,musli02,sqll'
     - run: cargo clippy --workspace --all-targets --all-features
 
   wasm:
@@ -76,7 +75,7 @@ jobs:
     - uses: dtolnay/rust-toolchain@stable
       with:
         targets: wasm32-unknown-unknown
-    - run: cargo check -p koine --target wasm32-unknown-unknown --features serde,musli02,yew023
+    - run: cargo check -p koine --target wasm32-unknown-unknown --features serde,musli02,sqll,yew023
 
   docs:
     runs-on: ubuntu-latest

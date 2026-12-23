@@ -3,7 +3,7 @@
 
 #![cfg(all(
     feature = "locale",
-    any(feature = "serde", feature = "musli02", feature = "sqll015")
+    any(feature = "serde", feature = "musli02", feature = "sqll")
 ))]
 
 use koine::{Country, Language, Locale};
@@ -105,114 +105,175 @@ macro_rules! musli_tests {
 
 musli_tests!("musli02", musli, musli02_tests);
 
-/// The sqll tests, against the sqll named `$sqll` under `$feature`.
-macro_rules! sqll_tests {
-    ($feature:literal, $sqll:ident, $module:ident) => {
-        #[cfg(feature = $feature)]
-        mod $module {
-            use super::*;
+#[cfg(feature = "sqll")]
+mod sqll_tests {
+    use core::ffi::{CStr, c_int};
 
-            /// The stored integers are a stable format: changing any of them breaks every
-            /// database written before.
-            #[test]
-            fn sqll_stored_values() -> ::$sqll::Result<()> {
-                use ::$sqll::Connection;
-
-                assert_eq!(Locale::EN_US.to_u64(), 0x5553_0000_656e_6700);
-                assert_eq!(Locale::DEFAULT.to_u64(), 0);
-
-                let c = Connection::open_in_memory()?;
-                c.execute("CREATE TABLE t (language INTEGER, country INTEGER, locale INTEGER)")?;
-
-                let mut insert = c.prepare("INSERT INTO t VALUES (?, ?, ?)")?;
-                insert.execute((Language::ENG, Country::US, Locale::EN_US))?;
-                insert.reset()?;
-                insert.execute((Language::DEFAULT, Country::DEFAULT, Locale::DEFAULT))?;
-
-                let mut select =
-                    c.prepare("SELECT language, country, locale FROM t ORDER BY rowid")?;
-                let raw = select
-                    .iter::<(i64, i64, i64)>()
-                    .collect::<::$sqll::Result<Vec<_>>>()?;
-                assert_eq!(
-                    raw,
-                    [(0x656e_6700, 0x5553_0000, 0x5553_0000_656e_6700), (0, 0, 0)]
-                );
-
-                select.reset()?;
-                let typed = select
-                    .iter::<(Language, Country, Locale)>()
-                    .collect::<::$sqll::Result<Vec<_>>>()?;
-                assert_eq!(
-                    typed,
-                    [
-                        (Language::ENG, Country::US, Locale::EN_US),
-                        (Language::DEFAULT, Country::DEFAULT, Locale::DEFAULT)
-                    ]
-                );
-                Ok(())
-            }
-
-            /// A well-formed code missing from the tables, such as one retired after it
-            /// was stored, reads back intact; a malformed one is an error.
-            #[test]
-            fn sqll_keeps_codes_missing_from_the_tables() -> ::$sqll::Result<()> {
-                use ::$sqll::Connection;
-
-                // "qqq" and "QQ" are well formed but in neither table.
-                let language = 0x7171_7100_i64;
-                let country = 0x5151_0000_i64;
-                let locale = (country << 32) | language;
-
-                let c = Connection::open_in_memory()?;
-                c.execute("CREATE TABLE t (language INTEGER, country INTEGER, locale INTEGER)")?;
-                let mut insert = c.prepare("INSERT INTO t VALUES (?, ?, ?)")?;
-                insert.execute((language, country, locale))?;
-                insert.reset()?;
-                // A known language with an unknown country.
-                insert.execute((language, country, (country << 32) | 0x656e_6700))?;
-
-                let mut select =
-                    c.prepare("SELECT language, country, locale FROM t ORDER BY rowid")?;
-                let rows = select
-                    .iter::<(Language, Country, Locale)>()
-                    .collect::<::$sqll::Result<Vec<_>>>()?;
-                assert_eq!(rows[0].0.as_str(), "qqq");
-                assert_eq!(rows[0].1.as_str(), "QQ");
-                assert_eq!(rows[0].2.to_string(), "qqq-QQ");
-                assert_eq!(rows[1].2.to_string(), "en-QQ");
-
-                // Write the read values back and check nothing was lost.
-                c.execute("DELETE FROM t")?;
-                insert.reset()?;
-                for row in &rows {
-                    insert.execute(*row)?;
-                    insert.reset()?;
-                }
-
-                select.reset()?;
-                let raw = select
-                    .iter::<(i64, i64, i64)>()
-                    .collect::<::$sqll::Result<Vec<_>>>()?;
-                assert_eq!(
-                    raw,
-                    [
-                        (language, country, locale),
-                        (language, country, (country << 32) | 0x656e_6700)
-                    ]
-                );
-
-                // Malformed: digits, a gap in the padding, the wrong case.
-                for bad in [0x3132_3300_i64, 0x7100_7100, 0x5555_5500] {
-                    let mut select = c.prepare("SELECT ?")?;
-                    select.bind((bad,))?;
-                    assert!(select.next::<(Locale,)>().is_err(), "{bad:#x}");
-                }
-
-                Ok(())
-            }
-        }
+    use sqll_core::{
+        BindValue, Code, Column, Columns, Error, FromColumn, Index, Parameters, Result, Row, Text,
+        ValueType,
     };
-}
 
-sqll_tests!("sqll015", sqll015, sqll015_tests);
+    use super::*;
+
+    /// A row of integers which is bound to and read from without SQLite.
+    #[derive(Default)]
+    struct Integers([i64; 3]);
+
+    impl Integers {
+        fn get(&self, column: Column) -> Option<i64> {
+            self.0.get(usize::try_from(column.raw()).ok()?).copied()
+        }
+    }
+
+    fn unsupported<T>() -> Result<T> {
+        Err(Error::mismatch("only integers are supported"))
+    }
+
+    impl Parameters for Integers {
+        fn bind_parameter_index(&self, _: &CStr) -> Option<Index> {
+            None
+        }
+
+        fn bind_null(&mut self, _: Index) -> Result<()> {
+            unsupported()
+        }
+
+        fn bind_integer(&mut self, index: Index, value: i64) -> Result<()> {
+            self.0[usize::try_from(index.raw() - 1).unwrap()] = value;
+            Ok(())
+        }
+
+        fn bind_float(&mut self, _: Index, _: f64) -> Result<()> {
+            unsupported()
+        }
+
+        fn bind_text(&mut self, _: Index, _: &Text) -> Result<()> {
+            unsupported()
+        }
+
+        fn bind_blob(&mut self, _: Index, _: &[u8]) -> Result<()> {
+            unsupported()
+        }
+    }
+
+    impl Columns for Integers {
+        fn column_count(&self) -> c_int {
+            3
+        }
+
+        fn column_type(&self, column: Column) -> ValueType {
+            self.get(column)
+                .map_or(ValueType::NULL, |_| ValueType::INTEGER)
+        }
+
+        fn column_name(&self, _: Column) -> Option<&Text> {
+            None
+        }
+
+        fn column_len(&mut self, _: Column) -> Result<usize> {
+            unsupported()
+        }
+
+        fn column_integer(&self, column: Column) -> Result<i64> {
+            self.get(column)
+                .ok_or_else(|| Error::new(Code::RANGE, "no such column"))
+        }
+
+        fn column_float(&self, _: Column) -> Result<f64> {
+            unsupported()
+        }
+
+        fn column_text(&self, _: Column) -> Result<&Text> {
+            unsupported()
+        }
+
+        fn column_blob(&self, _: Column) -> Result<&[u8]> {
+            unsupported()
+        }
+    }
+
+    type Values = (Language, Country, Locale);
+
+    fn store((language, country, locale): Values) -> Result<[i64; 3]> {
+        let mut stmt = Integers::default();
+        language.bind_value(&mut stmt, Index::BIND)?;
+        country.bind_value(&mut stmt, Index::BIND + 1)?;
+        locale.bind_value(&mut stmt, Index::BIND + 2)?;
+        Ok(stmt.0)
+    }
+
+    fn load(raw: [i64; 3]) -> Result<Values> {
+        Values::from_row(&mut Integers(raw))
+    }
+
+    /// The stored integers are a stable format: changing any of them breaks every
+    /// database written before.
+    #[test]
+    fn stored_values() -> Result<()> {
+        assert_eq!(Locale::EN_US.to_u64(), 0x5553_0000_656e_6700);
+        assert_eq!(Locale::DEFAULT.to_u64(), 0);
+
+        for (values, raw) in [
+            (
+                (Language::ENG, Country::US, Locale::EN_US),
+                [0x656e_6700, 0x5553_0000, 0x5553_0000_656e_6700],
+            ),
+            (
+                (Language::DEFAULT, Country::DEFAULT, Locale::DEFAULT),
+                [0, 0, 0],
+            ),
+        ] {
+            assert_eq!(store(values)?, raw);
+            assert_eq!(load(raw)?, values);
+        }
+
+        Ok(())
+    }
+
+    /// A well-formed code missing from the tables, such as one retired after it
+    /// was stored, reads back intact.
+    #[test]
+    fn keeps_codes_missing_from_the_tables() -> Result<()> {
+        // "qqq" and "QQ" are well formed but in neither table.
+        let language = 0x7171_7100_i64;
+        let country = 0x5151_0000_i64;
+
+        for (locale, code) in [
+            ((country << 32) | language, "qqq-QQ"),
+            // A known language with an unknown country.
+            ((country << 32) | 0x656e_6700, "en-QQ"),
+        ] {
+            let raw = [language, country, locale];
+            let values = load(raw)?;
+            assert_eq!(values.0.as_str(), "qqq");
+            assert_eq!(values.1.as_str(), "QQ");
+            assert_eq!(values.2.to_string(), code);
+            assert_eq!(store(values)?, raw);
+        }
+
+        Ok(())
+    }
+
+    #[test]
+    fn malformed_values_are_errors() {
+        fn code<T>(value: i64) -> Option<Code>
+        where
+            T: for<'stmt> FromColumn<'stmt, Type = sqll_core::ty::Integer>,
+        {
+            let mut stmt = Integers([value, 0, 0]);
+            <(T,)>::from_row(&mut stmt).err().map(|e| e.code())
+        }
+
+        // Digits, a gap in the padding, the wrong case.
+        for bad in [0x3132_3300, 0x7100_7100, 0x5555_5500] {
+            assert_eq!(code::<Locale>(bad), Some(Code::MISMATCH), "{bad:#x}");
+            assert_eq!(code::<Language>(bad), Some(Code::MISMATCH), "{bad:#x}");
+        }
+
+        // Digits, the wrong case, more than 32 bits, negative.
+        for bad in [0x3132_0000, 0x7573_0000, 0x5553_0000_0000, -1] {
+            assert_eq!(code::<Country>(bad), Some(Code::MISMATCH), "{bad:#x}");
+        }
+    }
+}

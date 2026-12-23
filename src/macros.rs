@@ -26,7 +26,7 @@ macro_rules! define_code {
         $(#[$meta])*
         ///
         /// The in-memory representation is the code's bytes directly. The
-        /// only place the bytes are turned into an integer is the `sqll015`
+        /// only place the bytes are turned into an integer is the `sqll`
         /// conversion, which pins the byte order so the stored value is the
         /// same whatever the host's endianness; see
         /// [Storage in SQLite](crate#storage-in-sqlite).
@@ -279,7 +279,51 @@ macro_rules! define_code {
         }
 
         code_musli!("musli02", musli_core02, $name);
-        code_sqll!("sqll015", sqll015, $name, $stored_msg);
+
+        /// Stored as an integer; see [Storage in SQLite](crate#storage-in-sqlite).
+        #[cfg(feature = "sqll")]
+        #[cfg_attr(koine_docsrs, doc(cfg(feature = "sqll")))]
+        impl ::sqll_core::FromColumn<'_> for $name {
+            type Type = ::sqll_core::ty::Integer;
+
+            #[inline]
+            fn from_column<S>(
+                stmt: &S,
+                index: ::sqll_core::ty::Integer,
+            ) -> ::sqll_core::Result<Self>
+            where
+                S: ?Sized + ::sqll_core::Columns,
+            {
+                let value = i64::from_column(stmt, index)?;
+
+                // Only the shape is checked, so that a code missing from the
+                // current tables still reads.
+                if let Ok(value) = u32::try_from(value)
+                    && let Some(code) = $name::from_raw_shape(value.to_be_bytes())
+                {
+                    return Ok(code);
+                }
+
+                Err(::sqll_core::Error::mismatch($stored_msg))
+            }
+        }
+
+        /// Stored as an integer; see [Storage in SQLite](crate#storage-in-sqlite).
+        #[cfg(feature = "sqll")]
+        #[cfg_attr(koine_docsrs, doc(cfg(feature = "sqll")))]
+        impl ::sqll_core::BindValue for $name {
+            #[inline]
+            fn bind_value<S>(
+                &self,
+                stmt: &mut S,
+                index: ::sqll_core::Index,
+            ) -> ::sqll_core::Result<()>
+            where
+                S: ?Sized + ::sqll_core::Parameters,
+            {
+                stmt.bind_integer(index, i64::from(u32::from_be_bytes(self.0)))
+            }
+        }
 
         #[cfg(feature = "yew023")]
         #[cfg_attr(koine_docsrs, doc(cfg(feature = "yew023")))]
@@ -331,52 +375,6 @@ macro_rules! code_musli {
                 D: ::$musli::Decoder<'de, Mode = M, Allocator = A>,
             {
                 ::$musli::display::decode(decoder)
-            }
-        }
-    };
-}
-
-/// sqll `FromColumn` and `BindValue` for a code type defined by
-/// `define_code!`, against the sqll named `$sqll` under `$feature`.
-#[allow(unused_macros)]
-macro_rules! code_sqll {
-    ($feature:literal, $sqll:ident, $name:ident, $stored_msg:literal) => {
-        /// Stored as an integer; see [Storage in SQLite](crate#storage-in-sqlite).
-        #[cfg(feature = $feature)]
-        #[cfg_attr(koine_docsrs, doc(cfg(feature = $feature)))]
-        impl ::$sqll::FromColumn<'_> for $name {
-            type Type = ::$sqll::ty::Integer;
-
-            #[inline]
-            fn from_column(
-                stmt: &::$sqll::Statement,
-                index: ::$sqll::ty::Integer,
-            ) -> ::$sqll::Result<Self> {
-                let value = i64::from_column(stmt, index)?;
-
-                // Only the shape is checked, so that a code missing from the
-                // current tables still reads.
-                if let Ok(value) = u32::try_from(value)
-                    && let Some(code) = $name::from_raw_shape(value.to_be_bytes())
-                {
-                    return Ok(code);
-                }
-
-                Err(::$sqll::Error::new(::$sqll::Code::MISMATCH, $stored_msg))
-            }
-        }
-
-        /// Stored as an integer; see [Storage in SQLite](crate#storage-in-sqlite).
-        #[cfg(feature = $feature)]
-        #[cfg_attr(koine_docsrs, doc(cfg(feature = $feature)))]
-        impl ::$sqll::BindValue for $name {
-            #[inline]
-            fn bind_value(
-                &self,
-                stmt: &mut ::$sqll::Statement,
-                index: ::$sqll::Index,
-            ) -> ::$sqll::Result<()> {
-                i64::from(u32::from_be_bytes(self.0)).bind_value(stmt, index)
             }
         }
     };

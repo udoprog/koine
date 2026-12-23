@@ -75,15 +75,15 @@ None is on by default.
 |---|---|
 | `serde` | Serialize and deserialize koine's types with serde, as their codes (`"eng"`, `"SE"`, `"pt-BR"`). |
 | `musli02` | Encode and decode koine's types with musli 0.2, as their codes. |
-| `sqll015` | Store koine's types in SQLite with sqll 0.15: bind them as query parameters and read them back from columns. They are stored as integers in a stable format; see [Storage in SQLite](#storage-in-sqlite). |
+| `sqll` | Store koine's types in SQLite with sqll 0.17 or later: bind them as query parameters and read them back from columns. They are stored as integers in a stable format; see [Storage in SQLite](#storage-in-sqlite). |
 | `jiff` | Format a jiff date, time or date-time with those patterns in a locale, with its month, weekday and AM/PM names (`EEEE, MMMM d, y`, `h:mm a`); eras, zones and flexible day periods are an error. Numeric-only patterns (`M/d/yy`, `HH:mm`) also turn into [strtime][jiff::fmt::strtime] formats. Turns on `dates` and `alloc`. See [`dates::Pattern`]. |
 | `yew023` | Pass koine's types straight to yew 0.23: any of them as an `Html` prop, shown as its code; a [`Country`] or [`Locale`] as an attribute value, giving the country's English name or the locale's code; and a [`Country`] as a list `key`. Turns on `alloc`. |
 
 An integration with a crate that is not yet 1.0 is named after the version
-it supports: `musli02` is musli 0.2, `sqll015` is sqll 0.15 and `yew023` is
-yew 0.23. Support for a later version gets a feature of its own beside the
-existing one, so upgrading koine never moves you to a new version of those
-crates by surprise.
+it supports: `musli02` is musli 0.2 and `yew023` is yew 0.23. Support for a
+later version gets a feature of its own beside the existing one, so
+upgrading koine never moves you to a new version of those crates by
+surprise.
 
 <br>
 
@@ -96,9 +96,7 @@ crates by surprise.
 
 koine itself needs neither: without them it is `no_std` and does not
 allocate. Both are passed on to the integrations you turn on, so leaving
-out `std` builds those without the standard library too. The exception is
-`sqll015`: turn on the features of sqll you need in your own dependency on
-it.
+out `std` builds those without the standard library too.
 
 <br>
 
@@ -119,7 +117,7 @@ koine = { version = "0.3.4", default-features = false, features = ["language"] }
 
 ## Storage in SQLite
 
-With the `sqll015` feature, koine's types are stored in SQLite as integers.
+With the `sqll` feature, koine's types are stored in SQLite as integers.
 This format is a compatibility promise: koine keeps it stable across
 releases, so values you have stored keep reading back the same after you
 upgrade.
@@ -136,7 +134,7 @@ The byte order is fixed, so the stored value is the same on every
 platform. Reading a value checks only that it is well formed, not that it
 is in the tables, so a code that a later release drops from its tables
 still reads back unchanged. A malformed value is an error with sqll's
-`MISMATCH` code; its message is kept only with sqll's own `alloc` feature.
+`MISMATCH` code; its message is kept only with the `alloc` feature.
 
 <br>
 

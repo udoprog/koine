@@ -733,54 +733,40 @@ impl fmt::Write for Buf {
     }
 }
 
-/// sqll `FromColumn` and `BindValue` against the sqll named `$sqll` under
-/// `$feature`.
-macro_rules! locale_sqll {
-    ($feature:literal, $sqll:ident) => {
-        /// Stored as the integer of [`Locale::to_u64`]; see
-        /// [Storage in SQLite](crate#storage-in-sqlite).
-        #[cfg(feature = $feature)]
-        #[cfg_attr(koine_docsrs, doc(cfg(feature = $feature)))]
-        impl $sqll::FromColumn<'_> for Locale {
-            type Type = $sqll::ty::Integer;
+/// Stored as the integer of [`Locale::to_u64`]; see
+/// [Storage in SQLite](crate#storage-in-sqlite).
+#[cfg(feature = "sqll")]
+#[cfg_attr(koine_docsrs, doc(cfg(feature = "sqll")))]
+impl sqll_core::FromColumn<'_> for Locale {
+    type Type = sqll_core::ty::Integer;
 
-            #[inline]
-            fn from_column(
-                stmt: &$sqll::Statement,
-                index: $sqll::ty::Integer,
-            ) -> $sqll::Result<Self> {
-                let value = i64::from_column(stmt, index)?;
+    #[inline]
+    fn from_column<S>(stmt: &S, index: sqll_core::ty::Integer) -> sqll_core::Result<Self>
+    where
+        S: ?Sized + sqll_core::Columns,
+    {
+        let value = i64::from_column(stmt, index)?;
 
-                // Only the shape is checked, so that a code missing from the current
-                // tables still reads.
-                match Locale::from_u64_lossless(value.cast_unsigned()) {
-                    Some(locale) => Ok(locale),
-                    None => Err($sqll::Error::new(
-                        $sqll::Code::MISMATCH,
-                        "invalid stored locale",
-                    )),
-                }
-            }
-        }
-
-        /// Stored as the integer of [`Locale::to_u64`]; see
-        /// [Storage in SQLite](crate#storage-in-sqlite).
-        #[cfg(feature = $feature)]
-        #[cfg_attr(koine_docsrs, doc(cfg(feature = $feature)))]
-        impl $sqll::BindValue for Locale {
-            #[inline]
-            fn bind_value(
-                &self,
-                stmt: &mut $sqll::Statement,
-                index: $sqll::Index,
-            ) -> $sqll::Result<()> {
-                self.to_u64().cast_signed().bind_value(stmt, index)
-            }
-        }
-    };
+        // Only the shape is checked, so that a code missing from the current
+        // tables still reads.
+        Locale::from_u64_lossless(value.cast_unsigned())
+            .ok_or_else(|| sqll_core::Error::mismatch("invalid stored locale"))
+    }
 }
 
-locale_sqll!("sqll015", sqll015);
+/// Stored as the integer of [`Locale::to_u64`]; see
+/// [Storage in SQLite](crate#storage-in-sqlite).
+#[cfg(feature = "sqll")]
+#[cfg_attr(koine_docsrs, doc(cfg(feature = "sqll")))]
+impl sqll_core::BindValue for Locale {
+    #[inline]
+    fn bind_value<S>(&self, stmt: &mut S, index: sqll_core::Index) -> sqll_core::Result<()>
+    where
+        S: ?Sized + sqll_core::Parameters,
+    {
+        stmt.bind_integer(index, self.to_u64().cast_signed())
+    }
+}
 
 #[cfg(feature = "yew023")]
 #[cfg_attr(koine_docsrs, doc(cfg(feature = "yew023")))]
