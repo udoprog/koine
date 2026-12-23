@@ -126,17 +126,16 @@ macro_rules! define_code {
             $(#[$new_meta])*
             #[inline]
             pub const fn new(bytes: &[u8]) -> Self {
-                if bytes.len() > 4 {
-                    return Self::DEFAULT;
-                }
+                use $crate::macros::case::$to_case as case;
 
-                let mut out = [0u8; 4];
-                let mut n = 0;
-
-                while n < bytes.len() {
-                    out[n] = $crate::macros::case::$to_case(n, bytes[n]);
-                    n += 1;
-                }
+                let out = match *bytes {
+                    [] => [0; 4],
+                    [a] => [case(0, a), 0, 0, 0],
+                    [a, b] => [case(0, a), case(1, b), 0, 0],
+                    [a, b, c] => [case(0, a), case(1, b), case(2, c), 0],
+                    [a, b, c, d] => [case(0, a), case(1, b), case(2, c), case(3, d)],
+                    _ => return Self::DEFAULT,
+                };
 
                 let mut test = out.as_slice();
 
@@ -162,21 +161,23 @@ macro_rules! define_code {
                     return Some(Self::DEFAULT);
                 }
 
+                let mut rest = bytes.as_slice();
                 let mut n = 0;
 
-                while n < bytes.len() {
+                while let [b, tail @ ..] = rest {
                     // `as_raw_code` relies on the letters being ASCII, and
                     // `Locale` on there being exactly this many.
                     let valid = if n < $letters {
-                        $crate::macros::case::$is_case(n, bytes[n])
+                        $crate::macros::case::$is_case(n, *b)
                     } else {
-                        bytes[n] == 0
+                        *b == 0
                     };
 
                     if !valid {
                         return None;
                     }
 
+                    rest = tail;
                     n += 1;
                 }
 
@@ -222,11 +223,11 @@ macro_rules! define_code {
 
             #[inline]
             fn as_raw_code(&self) -> &str {
-                let end = self.0.iter().position(|&b| b == 0).unwrap_or(self.0.len());
+                let code = self.0.split(|&b| b == 0).next().unwrap_or_default();
 
                 // SAFETY: Every constructor only stores ASCII letters and
                 // zero padding.
-                unsafe { ::core::str::from_utf8_unchecked(&self.0[..end]) }
+                unsafe { ::core::str::from_utf8_unchecked(code) }
             }
 
             /// Whether this is the `DEFAULT` sentinel.
@@ -239,12 +240,9 @@ macro_rules! define_code {
             /// is too long or not alphabetic.
             fn normalize<'a>(buf: &'a mut [u8; 4], input: &str) -> Option<&'a str> {
                 let bytes = input.as_bytes();
+                let out = buf.get_mut(..bytes.len())?;
 
-                if bytes.len() > buf.len() {
-                    return None;
-                }
-
-                for (n, (b, o)) in bytes.iter().zip(buf.iter_mut()).enumerate() {
+                for (n, (b, o)) in bytes.iter().zip(out.iter_mut()).enumerate() {
                     if !b.is_ascii_alphabetic() {
                         return None;
                     }
@@ -252,7 +250,7 @@ macro_rules! define_code {
                     *o = $crate::macros::case::$to_case(n, *b);
                 }
 
-                ::core::str::from_utf8(&buf[..bytes.len()]).ok()
+                ::core::str::from_utf8(out).ok()
             }
         }
 

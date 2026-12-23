@@ -83,7 +83,9 @@ fn entry(locale: &Locale, entries: &[Entry]) -> u16 {
     let script = if locale.script().is_default() {
         generated::SCRIPTS
             .binary_search_by(|(l, c, _)| (l, c).cmp(&(&language, &country)))
-            .map_or([0; 4], |i| generated::SCRIPTS[i].2)
+            .ok()
+            .and_then(|i| generated::SCRIPTS.get(i))
+            .map_or([0; 4], |e| e.2)
     } else {
         locale.script().to_raw()
     };
@@ -92,7 +94,8 @@ fn entry(locale: &Locale, entries: &[Entry]) -> u16 {
         entries
             .binary_search_by(|(l, s, c, _)| (l, s, c).cmp(&(&language, &script, &country)))
             .ok()
-            .map(|i| entries[i].3)
+            .and_then(|i| entries.get(i))
+            .map(|e| e.3)
     };
 
     find(script, country)
@@ -102,8 +105,15 @@ fn entry(locale: &Locale, entries: &[Entry]) -> u16 {
         .unwrap_or(0)
 }
 
-fn set(locale: &Locale) -> &'static [u16; 8] {
-    &generated::SETS[usize::from(entry(locale, &generated::ENTRIES))]
+/// The pattern in `slot` of the set the locale uses: the date formats by
+/// [`FormatLength`], then the time formats.
+fn pattern(locale: &Locale, slot: usize) -> &'static str {
+    generated::SETS
+        .get(usize::from(entry(locale, &generated::ENTRIES)))
+        .and_then(|set| set.get(slot))
+        .and_then(|&i| generated::PATTERNS.get(usize::from(i)))
+        .copied()
+        .unwrap_or_default()
 }
 
 #[cfg_attr(koine_docsrs, doc(cfg(feature = "dates")))]
@@ -119,7 +129,7 @@ impl Locale {
     /// # Ok::<_, koine::locale::ParseLocaleErr>(())
     /// ```
     pub fn date_pattern(&self, length: FormatLength) -> &'static str {
-        generated::PATTERNS[usize::from(set(self)[length as usize])]
+        pattern(self, length as usize)
     }
 
     /// The time pattern of this locale at `length`.
@@ -131,7 +141,7 @@ impl Locale {
     /// assert_eq!(Locale::EN_US.time_pattern(FormatLength::Short), "h:mm\u{202f}a");
     /// ```
     pub fn time_pattern(&self, length: FormatLength) -> &'static str {
-        generated::PATTERNS[usize::from(set(self)[4 + length as usize])]
+        pattern(self, 4 + length as usize)
     }
 }
 

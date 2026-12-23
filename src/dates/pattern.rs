@@ -82,38 +82,30 @@ impl<'a> Iterator for Tokens<'a> {
         loop {
             let first = self.rest.chars().next()?;
 
-            if self.quoted {
-                let Some(end) = self.rest.find('\'') else {
-                    let len = self.rest.len();
-                    return Some(Token::Literal(take(&mut self.rest, len, 0)));
-                };
-
-                if end > 0 {
-                    return Some(Token::Literal(take(&mut self.rest, end, 0)));
+            if let Some(rest) = self.rest.strip_prefix('\'') {
+                // A doubled quote is a quote, inside quotes or not.
+                if let Some(rest) = rest.strip_prefix('\'') {
+                    self.rest = rest;
+                    return Some(Token::Literal("'"));
                 }
 
-                if self.rest[1..].starts_with('\'') {
-                    return Some(Token::Literal(take(&mut self.rest, 1, 1)));
-                }
-
-                self.rest = &self.rest[1..];
-                self.quoted = false;
+                self.rest = rest;
+                self.quoted = !self.quoted;
                 continue;
             }
 
-            if first == '\'' {
-                if self.rest[1..].starts_with('\'') {
-                    return Some(Token::Literal(take(&mut self.rest, 1, 1)));
-                }
-
-                self.rest = &self.rest[1..];
-                self.quoted = true;
-                continue;
+            if self.quoted {
+                let end = self.rest.find('\'').unwrap_or(self.rest.len());
+                return Some(Token::Literal(take(&mut self.rest, end)));
             }
 
             if first.is_ascii_alphabetic() {
-                let count = self.rest.chars().take_while(|c| *c == first).count();
-                self.rest = &self.rest[count..];
+                let end = self
+                    .rest
+                    .find(|c: char| c != first)
+                    .unwrap_or(self.rest.len());
+                // The field is ASCII, so its length in bytes is its count.
+                let count = take(&mut self.rest, end).len();
                 return Some(Token::Field {
                     letter: first,
                     count,
@@ -124,15 +116,17 @@ impl<'a> Iterator for Tokens<'a> {
                 .rest
                 .find(|c: char| c == '\'' || c.is_ascii_alphabetic())
                 .unwrap_or(self.rest.len());
-            return Some(Token::Literal(take(&mut self.rest, end, 0)));
+            return Some(Token::Literal(take(&mut self.rest, end)));
         }
     }
 }
 
-/// Split off `len` bytes of `rest` and skip `skip` more.
-fn take<'a>(rest: &mut &'a str, len: usize, skip: usize) -> &'a str {
-    let head = &rest[..len];
-    *rest = &rest[len + skip..];
+/// Split off the first `len` bytes of `rest`, or all of it if `len` is not a
+/// boundary in it.
+fn take<'a>(rest: &mut &'a str, len: usize) -> &'a str {
+    let current: &'a str = rest;
+    let (head, tail) = current.split_at_checked(len).unwrap_or((current, ""));
+    *rest = tail;
     head
 }
 

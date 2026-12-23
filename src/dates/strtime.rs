@@ -1,5 +1,6 @@
 use alloc::string::String;
 use core::fmt::Write;
+use core::iter;
 
 use jiff::civil::{Date, DateTime, Time};
 
@@ -222,9 +223,30 @@ fn unsupported(letter: char, count: usize) -> Error {
     }
 }
 
+/// Append `value` padded with zeros to `width` characters, its sign included.
 fn pad(out: &mut String, value: impl Into<i32>, width: usize) {
+    // The most digits an `i32` has.
+    const DIGITS: usize = 10;
+
+    let value = value.into();
+
+    let width = if value < 0 {
+        out.push('-');
+        width.saturating_sub(1)
+    } else {
+        width
+    };
+
+    // `write!` panics on a runtime width above `u16::MAX`, so zeros beyond what
+    // the digits can fill are pushed by hand.
+    out.extend(iter::repeat_n('0', width.saturating_sub(DIGITS)));
     // Writing to a string never fails.
-    _ = write!(out, "{:0width$}", value.into());
+    _ = write!(
+        out,
+        "{:0width$}",
+        value.unsigned_abs(),
+        width = width.min(DIGITS)
+    );
 }
 
 fn weekday(date: Date) -> Weekday {
@@ -359,6 +381,24 @@ mod tests {
             "2024|24|2024|2024|02024"
         );
         assert_eq!(format("y|yy|yyyy", 7), "7|07|0007");
+        assert_eq!(format("y|yy|yyyy|yyyyy", -7), "-7|93|-007|-0007");
+    }
+
+    #[test]
+    fn long_year_fields() {
+        let format = |count: usize, year| {
+            Pattern::new(&"y".repeat(count))
+                .format_date(&Locale::DEFAULT, date(year, 1, 1))
+                .unwrap()
+        };
+
+        for count in [10, 11, 12, 65535, 65536] {
+            assert_eq!(format(count, 2024), "0".repeat(count - 4) + "2024");
+            assert_eq!(
+                format(count, -7),
+                "-".to_string() + &"0".repeat(count - 2) + "7"
+            );
+        }
     }
 
     #[test]

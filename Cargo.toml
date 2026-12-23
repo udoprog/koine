@@ -20,6 +20,13 @@ members = ["tools"]
 [lints.rust]
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(koine_docsrs)'] }
 
+[lints.clippy]
+expect_used = "warn"
+indexing_slicing = "warn"
+panic = "warn"
+string_slice = "warn"
+unwrap_used = "warn"
+
 [package.metadata.docs.rs]
 all-features = true
 rustdoc-args = ["--cfg", "koine_docsrs"]

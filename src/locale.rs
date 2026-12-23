@@ -136,8 +136,9 @@ pub fn by_language(language: Language) -> impl ExactSizeIterator<Item = &'static
     // The table is ordered by language code, which orders the same as the
     // code's raw bytes.
     let start = ENTRIES.partition_point(|e| e.to_language() < language);
-    let len = ENTRIES[start..].partition_point(|e| e.to_language() == language);
-    ENTRIES[start..start + len].iter()
+    let rest = ENTRIES.get(start..).unwrap_or_default();
+    let len = rest.partition_point(|e| e.to_language() == language);
+    rest.get(..len).unwrap_or_default().iter()
 }
 
 /// Iterate over the combinations of the given country, ordered by language.
@@ -169,24 +170,12 @@ pub fn by_country(country: Country) -> impl Iterator<Item = &'static Entry> {
 /// assert!(!koine::locale::contains("en", "US"), "takes ISO 639-3 codes");
 /// ```
 pub fn contains(language: &str, country: &str) -> bool {
-    // The `"<language>-<country>"` key, built on the stack.
-    let mut buf = [0u8; 8];
-    let (language, country) = (language.as_bytes(), country.as_bytes());
-    let len = language.len() + 1 + country.len();
+    // The `"<language>-<country>"` key, built on the stack. One too long for
+    // the buffer is not in the table.
+    let mut key = Buf::default();
 
-    let Some(key) = buf.get_mut(..len) else {
-        return false;
-    };
-
-    let (head, tail) = key.split_at_mut(language.len());
-    head.copy_from_slice(language);
-    tail[0] = b'-';
-    tail[1..].copy_from_slice(country);
-
-    match core::str::from_utf8(key) {
-        Ok(key) => generated::BY_KEY.contains_key(key),
-        Err(_) => false,
-    }
+    fmt::write(&mut key, format_args!("{language}-{country}")).is_ok()
+        && generated::BY_KEY.contains_key(key.as_str())
 }
 
 /// A locale: a [`Language`] with an optional [`Script`] and [`Country`], for
@@ -870,27 +859,29 @@ macro_rules! locale_musli {
 
 locale_musli!("musli02", musli_core02);
 
-/// A fixed buffer to format a locale into without allocating.
-#[cfg(feature = "musli02")]
+/// A fixed buffer to format into without allocating.
 #[derive(Default)]
 struct Buf {
     bytes: [u8; 16],
     len: usize,
 }
 
-#[cfg(feature = "musli02")]
 impl Buf {
     fn as_str(&self) -> &str {
-        core::str::from_utf8(&self.bytes[..self.len]).unwrap_or_default()
+        let bytes = self.bytes.get(..self.len).unwrap_or_default();
+        core::str::from_utf8(bytes).unwrap_or_default()
     }
 }
 
-#[cfg(feature = "musli02")]
 impl fmt::Write for Buf {
     fn write_str(&mut self, s: &str) -> fmt::Result {
-        let end = self.len + s.len();
+        let end = self.len.checked_add(s.len()).ok_or(fmt::Error)?;
         let target = self.bytes.get_mut(self.len..end).ok_or(fmt::Error)?;
-        target.copy_from_slice(s.as_bytes());
+
+        for (o, b) in target.iter_mut().zip(s.bytes()) {
+            *o = b;
+        }
+
         self.len = end;
         Ok(())
     }
