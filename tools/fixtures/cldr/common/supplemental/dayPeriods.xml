@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE supplementalData SYSTEM "../../common/dtd/ldmlSupplemental.dtd">
+<!-- A cut-down fixture in the shape of CLDR's dayPeriods.xml. -->
+<supplementalData>
+	<version number="$Revision$"/>
+	<dayPeriodRuleSet>
+		<dayPeriodRules locales="root">
+			<dayPeriodRule type="am" from="00:00" before="12:00"/>
+			<dayPeriodRule type="pm" from="12:00" before="24:00"/>
+		</dayPeriodRules>
+		<dayPeriodRules locales="en">
+			<dayPeriodRule type="midnight" at="00:00"/>
+			<dayPeriodRule type="noon" at="12:00"/>
+			<dayPeriodRule type="morning1" from="06:00" before="12:00"/>
+			<dayPeriodRule type="afternoon1" from="12:00" before="18:00"/>
+			<dayPeriodRule type="evening1" from="18:00" before="21:00"/>
+			<dayPeriodRule type="night1" from="21:00" before="06:00"/>
+		</dayPeriodRules>
+	</dayPeriodRuleSet>
+	<dayPeriodRuleSet type="selection">
+		<dayPeriodRules locales="en">
+			<dayPeriodRule type="morning1" from="00:00" before="24:00"/>
+		</dayPeriodRules>
+	</dayPeriodRuleSet>
+</supplementalData>

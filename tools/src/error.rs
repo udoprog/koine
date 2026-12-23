@@ -62,6 +62,14 @@ pub enum Message {
     CldrVersion { found: String, pinned: &'static str },
     #[message("Creating {0}")]
     Creating(PathBuf),
+    #[message("The day period rules of {locales} leave out hour {hour}")]
+    DayPeriodHour { locales: String, hour: usize },
+    #[message("Unsupported day period rule for {0:?}")]
+    DayPeriodRule(String),
+    #[message("A dayPeriodRules without locales")]
+    DayPeriodRulesWithoutLocales,
+    #[message("dayPeriods.xml has no rules for root")]
+    DayPeriodRulesWithoutRoot,
     #[message("The downloaded CLDR release")]
     DownloadedCldr,
     #[message("The downloaded ISO 639-3 table")]

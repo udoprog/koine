@@ -12,13 +12,15 @@
 //!   each territory (`weekData`, `timeData`, `measurementData`).
 //! * `common/supplemental/likelySubtags.xml`: the script a language is most
 //!   likely written in, by itself and in a country.
+//! * `common/supplemental/dayPeriods.xml`: which hours each language's day
+//!   periods, such as "in the morning", cover.
 //! * `common/main/en.xml`: the English names of countries, regions and
 //!   scripts.
 //! * `date-patterns.tsv`: the gregorian date and time patterns of each locale
 //!   in `common/main`, taken from the files of the release (see
 //!   [`DatePatterns`]). Like the listing below, it is a digest, not a file of
 //!   the release.
-//! * `date-names.tsv`: the gregorian month, weekday and AM/PM names of each
+//! * `date-names.tsv`: the gregorian month, weekday and day period names of each
 //!   locale in `common/main`, and the aliases `root` gives between their
 //!   contexts and widths (see [`DateNames`]). It is a digest too.
 //! * `main-locales.txt`: the names of the locales in `common/main`, one per
@@ -60,11 +62,18 @@ pub fn main_url() -> String {
 }
 
 /// The files vendored verbatim, by their path in the release.
-pub const VENDORED: &[&str] = &[REGION_VALIDITY, SUPPLEMENTAL_DATA, LIKELY_SUBTAGS, ENGLISH];
+pub const VENDORED: &[&str] = &[
+    REGION_VALIDITY,
+    SUPPLEMENTAL_DATA,
+    LIKELY_SUBTAGS,
+    DAY_PERIODS,
+    ENGLISH,
+];
 
 pub const REGION_VALIDITY: &str = "common/validity/region.xml";
 pub const SUPPLEMENTAL_DATA: &str = "common/supplemental/supplementalData.xml";
 pub const LIKELY_SUBTAGS: &str = "common/supplemental/likelySubtags.xml";
+pub const DAY_PERIODS: &str = "common/supplemental/dayPeriods.xml";
 pub const ENGLISH: &str = "common/main/en.xml";
 
 const MAIN: &str = "common/main";
@@ -75,7 +84,8 @@ pub const MAIN_LOCALES: &str = "main-locales.txt";
 /// The date and time patterns of each locale, written by the download.
 pub const DATE_PATTERNS: &str = "date-patterns.tsv";
 
-/// The month, weekday and AM/PM names of each locale, written by the download.
+/// The month, weekday and day period names of each locale, written by the
+/// download.
 pub const DATE_NAMES: &str = "date-names.tsv";
 
 /// The vendored copy of the release's license (Unicode-3.0).
@@ -183,8 +193,9 @@ pub fn extract(zip: &[u8], locales: &BTreeSet<String>) -> Result<Vec<(String, St
     );
 
     let mut names_tsv = format!(
-        "# The gregorian month, weekday and AM/PM names of each locale in common/main of CLDR {VERSION}:\n\
-         # the locale, the kind, context and width, then the names (months from 1, weekdays from Monday, am and pm),\n\
+        "# The gregorian month, weekday and day period names of each locale in common/main of CLDR {VERSION}:\n\
+         # the locale, the kind, context and width, then the names (months from 1, weekdays from Monday,\n\
+         # am, pm, midnight, noon, morning1, morning2, afternoon1, afternoon2, evening1, evening2, night1 and night2),\n\
          # or `=context/width` for an alias to another context and width of the same kind.\n\
          # An empty column is inherited. Written by `cargo run -p tools -- download-cldr`; do not edit by hand.\n"
     );
@@ -861,6 +872,15 @@ impl NameKind {
         match self {
             NameKind::Months => 12,
             NameKind::Days => 7,
+            NameKind::DayPeriods => DAY_PERIOD_TYPES.len(),
+        }
+    }
+
+    /// How many of those names, the first ones, every locale has. The others
+    /// are the day periods which only some languages use.
+    pub fn required(self) -> usize {
+        match self {
+            NameKind::Months | NameKind::Days => self.len(),
             NameKind::DayPeriods => 2,
         }
     }
@@ -895,18 +915,39 @@ impl NameKind {
     }
 
     /// The position of the name of `type` in its group, or `None` for a
-    /// name left out (such as the day periods other than am and pm).
+    /// name left out.
     fn position(self, ty: &str) -> Option<usize> {
         let position = match self {
             NameKind::Months => ty.parse::<usize>().ok()?.checked_sub(1)?,
             NameKind::Days => ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
                 .iter()
                 .position(|day| *day == ty)?,
-            NameKind::DayPeriods => ["am", "pm"].iter().position(|period| *period == ty)?,
+            NameKind::DayPeriods => day_period(ty)?,
         };
 
         (position < self.len()).then_some(position)
     }
+}
+
+/// The day periods, in the order their names are listed.
+const DAY_PERIOD_TYPES: [&str; 12] = [
+    "am",
+    "pm",
+    "midnight",
+    "noon",
+    "morning1",
+    "morning2",
+    "afternoon1",
+    "afternoon2",
+    "evening1",
+    "evening2",
+    "night1",
+    "night2",
+];
+
+/// The position of a day period among the names of [`NameKind::DayPeriods`].
+fn day_period(ty: &str) -> Option<usize> {
+    DAY_PERIOD_TYPES.iter().position(|period| *period == ty)
 }
 
 /// The name contexts, in the order the generated tables use.
@@ -928,9 +969,9 @@ pub struct DateNames {
     pub aliases: BTreeMap<NameGroup, (usize, usize)>,
 }
 
-/// The gregorian month, weekday and AM/PM names of a locale file
+/// The gregorian month, weekday and day period names of a locale file
 /// (`common/main/<locale>.xml`). The `alt` variants, the `short` weekday
-/// width and the day periods other than am and pm are left out.
+/// width and the stand-alone day periods other than am and pm are left out.
 pub fn date_names(xml: &str) -> Result<DateNames> {
     let mut out = DateNames::default();
 
@@ -983,6 +1024,10 @@ pub fn date_names(xml: &str) -> Result<DateNames> {
         let Some(position) = kind.position(element.attr("type").unwrap_or_default()) else {
             continue;
         };
+
+        if position >= kind.required() && context != 0 {
+            continue;
+        }
 
         let name = element.text.trim();
 
@@ -1154,6 +1199,122 @@ pub fn parent_locales(xml: &str) -> Result<BTreeMap<String, String>> {
     }
 
     Ok(out)
+}
+
+/// The day period names a language uses for a time, as positions among the
+/// names of [`NameKind::DayPeriods`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DayPeriodRules {
+    /// The one each hour of the day is in.
+    pub hours: [usize; 24],
+    /// The one for exactly 00:00, where it has one.
+    pub midnight: Option<usize>,
+    /// The one for exactly 12:00, where it has one.
+    pub noon: Option<usize>,
+}
+
+/// The rules `dayPeriods.xml` gives each locale for formatting, without those
+/// for selecting a message by the time of day (`type="selection"`).
+pub fn day_period_rules(xml: &str) -> Result<BTreeMap<String, DayPeriodRules>> {
+    let mut out = BTreeMap::new();
+    let mut hours = [None; 24];
+    let mut midnight = None;
+    let mut noon = None;
+
+    // The rules of a group end before the group does.
+    for element in elements(xml)? {
+        if !element
+            .ancestors
+            .iter()
+            .any(|(name, ty)| name == "dayPeriodRuleSet" && ty.is_empty())
+        {
+            continue;
+        }
+
+        if element.name == "dayPeriodRules" {
+            let locales = element
+                .attr("locales")
+                .context(Message::DayPeriodRulesWithoutLocales)?;
+
+            let mut covered = [0; 24];
+
+            for (hour, (covered, period)) in covered.iter_mut().zip(hours).enumerate() {
+                *covered = period.with_context(|| Message::DayPeriodHour {
+                    locales: locales.to_owned(),
+                    hour,
+                })?;
+            }
+
+            let rules = DayPeriodRules {
+                hours: covered,
+                midnight,
+                noon,
+            };
+
+            for locale in locales.split_whitespace() {
+                if out.insert(locale.to_owned(), rules.clone()).is_some() {
+                    return Err(Message::ListedTwice {
+                        name: element.name.clone(),
+                        territory: locale.to_owned(),
+                    }
+                    .into());
+                }
+            }
+
+            hours = [None; 24];
+            midnight = None;
+            noon = None;
+            continue;
+        }
+
+        if element.name != "dayPeriodRule" {
+            continue;
+        }
+
+        let ty = element
+            .attr("type")
+            .with_context(|| Message::WithoutType(element.name.clone()))?;
+        let period = day_period(ty).with_context(|| Message::DayPeriodRule(ty.to_owned()))?;
+        let bounds = (
+            element.attr("at"),
+            element.attr("from").and_then(whole_hour),
+            element.attr("before").and_then(whole_hour),
+        );
+
+        match bounds {
+            (Some("00:00"), None, None) if ty == "midnight" => midnight = Some(period),
+            (Some("12:00"), None, None) if ty == "noon" => noon = Some(period),
+            (None, Some(from), Some(before)) => {
+                for (hour, slot) in hours.iter_mut().enumerate() {
+                    // A period may go on past midnight.
+                    let within = if from < before {
+                        (from..before).contains(&hour)
+                    } else {
+                        hour >= from || hour < before
+                    };
+
+                    if within && slot.replace(period).is_some() {
+                        return Err(Message::DayPeriodRule(ty.to_owned()).into());
+                    }
+                }
+            }
+            _ => return Err(Message::DayPeriodRule(ty.to_owned()).into()),
+        }
+    }
+
+    if !out.contains_key("root") {
+        return Err(Message::DayPeriodRulesWithoutRoot.into());
+    }
+
+    Ok(out)
+}
+
+/// The hour of a time on the hour, such as `05:00`.
+fn whole_hour(time: &str) -> Option<usize> {
+    time.strip_suffix(":00")?
+        .parse()
+        .ok()
+        .filter(|hour| *hour <= 24)
 }
 
 /// The script `likelySubtags.xml` gives each locale without one, such as
@@ -1513,6 +1674,10 @@ mod tests {
                     <dayPeriod type="am">AM</dayPeriod>
                     <dayPeriod type="am" alt="variant">am</dayPeriod>
                     <dayPeriod type="pm">PM</dayPeriod>
+                    <dayPeriod type="morning1">morgens</dayPeriod>
+                </dayPeriodWidth></dayPeriodContext>
+                <dayPeriodContext type="stand-alone"><dayPeriodWidth type="wide">
+                    <dayPeriod type="morning1">Morgen</dayPeriod>
                 </dayPeriodWidth></dayPeriodContext></dayPeriods>
             </calendar>
         </calendars></dates></ldml>"#;
@@ -1528,12 +1693,19 @@ mod tests {
         assert_eq!(days[0].as_deref(), Some("Montag"));
         assert_eq!(days[6].as_deref(), Some("Sonntag"));
 
-        assert_eq!(
-            found.names[&(NameKind::DayPeriods, 0, 0)],
-            [Some("AM".to_owned()), Some("PM".to_owned())]
-        );
+        let periods = &found.names[&(NameKind::DayPeriods, 0, 0)];
+        let named = |ty| periods[day_period(ty).unwrap()].as_deref();
+        assert_eq!(named("am"), Some("AM"));
+        assert_eq!(named("pm"), Some("PM"));
+        assert_eq!(named("midnight"), Some("Mitternacht"));
+        assert_eq!(named("noon"), None);
+        assert_eq!(named("morning1"), Some("morgens"));
 
-        assert_eq!(found.names.len(), 3, "no short weekdays");
+        assert_eq!(
+            found.names.len(),
+            3,
+            "neither short weekdays nor stand-alone day periods"
+        );
         assert_eq!(found.aliases[&(NameKind::Months, 0, 0)], (0, 1));
         assert_eq!(found.aliases[&(NameKind::Months, 1, 2)], (0, 2));
 
@@ -1545,19 +1717,94 @@ mod tests {
 
     #[test]
     fn date_name_rows_parse() {
-        assert!(date_name_rows("de\tdayPeriods\tformat\twide\tAM\tPM\n").is_err());
-        assert!(date_name_rows("root\tdayPeriods\tformat\twide\tAM\n").is_err());
-        assert!(date_name_rows("root\tdayPeriods\tformat\tshort\tAM\tPM\n").is_err());
+        let empty = "\t".repeat(10);
+        assert!(date_name_rows(&format!("de\tdayPeriods\tformat\twide\tAM\tPM{empty}\n")).is_err());
+        assert!(date_name_rows("root\tdayPeriods\tformat\twide\tAM\tPM\n").is_err());
+        assert!(
+            date_name_rows(&format!("root\tdayPeriods\tformat\tshort\tAM\tPM{empty}\n")).is_err()
+        );
         assert!(
             date_name_rows("root\tdays\tformat\twide\t=format/abbreviated\nroot\tdays\tformat\twide\t\t\t\t\t\t\t\n")
                 .is_err()
         );
 
-        let rows = date_name_rows("root\tdayPeriods\tstand-alone\tnarrow\ta\t\n").unwrap();
-        assert_eq!(
-            rows["root"].names[&(NameKind::DayPeriods, 1, 2)],
-            [Some("a".to_owned()), None]
-        );
+        let rows = date_name_rows(&format!(
+            "root\tdayPeriods\tstand-alone\tnarrow\ta\t{empty}\n"
+        ))
+        .unwrap();
+        let names = &rows["root"].names[&(NameKind::DayPeriods, 1, 2)];
+        assert_eq!(names.len(), 12);
+        assert_eq!(names[0].as_deref(), Some("a"));
+        assert!(names[1..].iter().all(Option::is_none));
+    }
+
+    #[test]
+    fn day_period_rules_parse() {
+        let parse = |rules: &str| {
+            day_period_rules(&format!(
+                r#"<supplementalData>
+                    <dayPeriodRuleSet>
+                        <dayPeriodRules locales="root">
+                            <dayPeriodRule type="am" from="00:00" before="12:00"/>
+                            <dayPeriodRule type="pm" from="12:00" before="24:00"/>
+                        </dayPeriodRules>
+                        <dayPeriodRules locales="ja ko">{rules}</dayPeriodRules>
+                    </dayPeriodRuleSet>
+                    <dayPeriodRuleSet type="selection">
+                        <dayPeriodRules locales="ja">
+                            <dayPeriodRule type="morning1" from="00:00" before="24:00"/>
+                        </dayPeriodRules>
+                    </dayPeriodRuleSet>
+                </supplementalData>"#
+            ))
+        };
+
+        let rules = parse(
+            r#"<dayPeriodRule type="midnight" at="00:00"/>
+            <dayPeriodRule type="morning1" from="04:00" before="23:00"/>
+            <dayPeriodRule type="night2" from="23:00" before="04:00"/>"#,
+        )
+        .unwrap();
+
+        let period = |ty| day_period(ty).unwrap();
+        let ja = &rules["ja"];
+        assert_eq!(ja, &rules["ko"]);
+        assert_eq!(ja.midnight, Some(period("midnight")));
+        assert_eq!(ja.noon, None);
+
+        for hour in [23, 0, 3] {
+            assert_eq!(ja.hours[hour], period("night2"), "{hour}");
+        }
+
+        for hour in [4, 12, 22] {
+            assert_eq!(ja.hours[hour], period("morning1"), "{hour}");
+        }
+
+        assert_eq!(rules["root"].hours[11], period("am"));
+        assert_eq!(rules["root"].hours[12], period("pm"));
+        assert_eq!(rules["root"].midnight, None);
+
+        for (rules, error) in [
+            (
+                r#"<dayPeriodRule type="morning1" from="00:00" before="23:00"/>"#,
+                "The day period rules of ja ko leave out hour 23",
+            ),
+            (
+                r#"<dayPeriodRule type="morning1" from="00:00" before="24:00"/>
+                <dayPeriodRule type="night1" from="21:00" before="24:00"/>"#,
+                "Unsupported day period rule for \"night1\"",
+            ),
+            (
+                r#"<dayPeriodRule type="morning1" from="00:30" before="24:00"/>"#,
+                "Unsupported day period rule for \"morning1\"",
+            ),
+            (
+                r#"<dayPeriodRule type="noon" at="13:00"/>"#,
+                "Unsupported day period rule for \"noon\"",
+            ),
+        ] {
+            assert_eq!(parse(rules).unwrap_err().to_string(), error);
+        }
     }
 
     #[test]

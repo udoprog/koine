@@ -9,7 +9,7 @@ use std::fmt::Write as _;
 use because::Context;
 use serde::{Deserialize, Serialize};
 
-use crate::cldr::{self, Country};
+use crate::cldr::{self, Country, DayPeriodRules};
 use crate::error::{Message, Result};
 
 /// Where `data/language/iso-639-3.tab` is downloaded from (SIL International,
@@ -1048,19 +1048,23 @@ pub fn dates_module(
 }
 
 /// Generate `src/dates/names/generated.rs`: the gregorian month, weekday and
-/// AM/PM names of CLDR's locales, each resolved here through `parentLocales`,
+/// day period names of CLDR's locales, each resolved here through `parentLocales`,
 /// `root` and root's aliases between contexts and widths, so a lookup walks
 /// nothing.
 ///
 /// `NAMES` holds each distinct name once, end to end, name `i` ending at
 /// `ENDS[i]`. `MONTHS`, `DAYS` and `DAY_PERIODS`
-/// hold each distinct group of 12, 7 and 2 names as indexes into it. `SETS`
-/// holds each distinct set of a locale's groups: its 6 month groups, then 6
-/// weekday and 6 day period groups, each 6 being the format then stand-alone
-/// context at the abbreviated, wide and narrow width. Set 0 is `root`'s, and
-/// `ENTRIES` lists locales as on [`dates_module`].
+/// hold each distinct group of 12, 7 and 2 names as indexes into it.
+/// `FLEXIBLE_DAY_PERIODS` holds the ones of flexible day periods: the name for
+/// each hour, then for exactly midnight and exactly noon. `SETS` holds each
+/// distinct set of a locale's groups: its 6 month groups, then 6 weekday and 6
+/// day period groups, each 6 being the format then stand-alone context at the
+/// abbreviated, wide and narrow width, then its 3 flexible day period groups,
+/// of the format context alone. Set 0 is `root`'s, and `ENTRIES` lists locales
+/// as on [`dates_module`].
 pub fn date_names_module(
     names_tsv: &str,
+    day_periods_xml: &str,
     listing: &str,
     supplemental_xml: &str,
     likely_xml: &str,
@@ -1070,15 +1074,16 @@ pub fn date_names_module(
     use cldr::{CONTEXTS, NameGroup, NameKind, WIDTHS};
 
     const GROUPS: usize = CONTEXTS.len() * WIDTHS.len();
-    const SET_LEN: usize = NameKind::ALL.len() * GROUPS;
+    const SET_LEN: usize = NameKind::ALL.len() * GROUPS + WIDTHS.len();
 
     let rows = cldr::date_name_rows(names_tsv)?;
+    let rules = cldr::day_period_rules(day_periods_xml)?;
     let parents = cldr::parent_locales(supplemental_xml)?;
 
     // A name is looked up in the locale and its parents; where one of them
     // aliases the group instead, the lookup starts over at the locale with
     // the group it points at.
-    let lookup = |id: &str, mut group: NameGroup, position: usize| -> Result<&str> {
+    let find = |id: &str, mut group: NameGroup, position: usize| -> Result<Option<&str>> {
         let mut current = id;
         let mut aliases = 0_usize;
 
@@ -1090,7 +1095,7 @@ pub fn date_names_module(
                 .and_then(|names| names.get(position))
                 .and_then(Option::as_deref)
             {
-                return Ok(name);
+                return Ok(Some(name));
             }
 
             if let Some(&(context, width)) = row.and_then(|row| row.aliases.get(&group)) {
@@ -1110,20 +1115,51 @@ pub fn date_names_module(
             }
 
             if current == "root" {
-                return Err(Message::NoDateName {
-                    position,
-                    group,
-                    id: id.to_owned(),
-                }
-                .into());
+                return Ok(None);
             }
 
             current = cldr_parent(&parents, current);
         }
     };
 
+    let lookup = |id: &str, group: NameGroup, position: usize| -> Result<&str> {
+        find(id, group, position)?.with_context(|| Message::NoDateName {
+            position,
+            group,
+            id: id.to_owned(),
+        })
+    };
+
+    // The names of the flexible day periods for each hour, exactly midnight and
+    // exactly noon. One without a name is AM or PM, as all are in a language
+    // without rules; midnight and noon are then the period of their hour.
+    let flexible = |id: &str, width: usize| -> Result<Vec<&str>> {
+        let rules = day_period_rules(&rules, id)?;
+        let group = (NameKind::DayPeriods, 0, width);
+        let mut out = Vec::new();
+
+        for (hour, &period) in rules.hours.iter().enumerate() {
+            out.push(match find(id, group, period)? {
+                Some(name) => name,
+                None => lookup(id, group, usize::from(hour >= 12))?,
+            });
+        }
+
+        for (hour, period) in [(0, rules.midnight), (12, rules.noon)] {
+            let name = match period {
+                Some(period) => find(id, group, period)?,
+                None => None,
+            };
+
+            out.extend(name.or_else(|| out.get(hour).copied()));
+        }
+
+        Ok(out)
+    };
+
     let mut names = BTreeMap::<String, u16>::new();
-    let mut groups = BTreeMap::<NameKind, (Vec<Vec<u16>>, BTreeMap<Vec<u16>, u16>)>::new();
+    let mut groups = BTreeMap::<NameKind, Groups>::new();
+    let mut flexible_groups = Groups::default();
     let mut sets = Vec::<Vec<u16>>::new();
     let mut set_index = BTreeMap::<Vec<u16>, u16>::new();
 
@@ -1135,21 +1171,17 @@ pub fn date_names_module(
                 for width in 0..WIDTHS.len() {
                     let mut group = Vec::new();
 
-                    for position in 0..kind.len() {
-                        let name = lookup(id, (kind, context, width), position)?;
-                        let next = u16::try_from(names.len()).context(Message::Numbering)?;
-                        group.push(*names.entry(name.to_owned()).or_insert(next));
+                    for position in 0..kind.required() {
+                        group.push(lookup(id, (kind, context, width), position)?);
                     }
 
-                    let (list, index) = groups.entry(kind).or_default();
-                    let next = u16::try_from(list.len()).context(Message::Numbering)?;
-
-                    set.push(*index.entry(group.clone()).or_insert_with(|| {
-                        list.push(group);
-                        next
-                    }));
+                    set.push(groups.entry(kind).or_default().intern(&mut names, &group)?);
                 }
             }
+        }
+
+        for width in 0..WIDTHS.len() {
+            set.push(flexible_groups.intern(&mut names, &flexible(id, width)?)?);
         }
 
         let next = u16::try_from(sets.len()).context(Message::Numbering)?;
@@ -1172,8 +1204,9 @@ pub fn date_names_module(
         &mut o,
         &[
             &format!(
-                "data/cldr/{}, the parentLocales of data/cldr/{} and data/cldr/{}, from Unicode CLDR {} ({})",
+                "data/cldr/{}, data/cldr/{}, the parentLocales of data/cldr/{} and data/cldr/{}, from Unicode CLDR {} ({})",
                 cldr::DATE_NAMES,
+                cldr::DAY_PERIODS,
                 cldr::SUPPLEMENTAL_DATA,
                 cldr::LIKELY_SUBTAGS,
                 cldr::VERSION,
@@ -1214,25 +1247,16 @@ pub fn date_names_module(
         (NameKind::Days, "DAYS"),
         (NameKind::DayPeriods, "DAY_PERIODS"),
     ] {
-        let list = groups
-            .get(&kind)
-            .map(|(list, _)| list.as_slice())
-            .unwrap_or_default();
-
         writeln!(o)?;
-        writeln!(
-            o,
-            "pub(super) static {constant}: [[u16; {}]; {}] = [",
-            kind.len(),
-            list.len()
-        )?;
-
-        for group in list {
-            writeln!(o, "    {group:?},")?;
-        }
-
-        writeln!(o, "];")?;
+        groups
+            .remove(&kind)
+            .unwrap_or_default()
+            .write(&mut o, constant, kind.required())?;
     }
+
+    writeln!(o)?;
+    writeln!(o, "#[cfg(feature = \"jiff\")]")?;
+    flexible_groups.write(&mut o, "FLEXIBLE_DAY_PERIODS", 26)?;
 
     writeln!(o)?;
     writeln!(
@@ -1249,6 +1273,74 @@ pub fn date_names_module(
     writeln!(o)?;
     write_locale_entries(&mut o, &entries)?;
     Ok(o)
+}
+
+/// The distinct groups of names of a generated table, as indexes into its
+/// names.
+#[derive(Default)]
+struct Groups {
+    list: Vec<Vec<u16>>,
+    index: BTreeMap<Vec<u16>, u16>,
+}
+
+impl Groups {
+    /// The number of the group of `group`'s names, numbering any new one.
+    fn intern(&mut self, names: &mut BTreeMap<String, u16>, group: &[&str]) -> Result<u16> {
+        let mut indexes = Vec::new();
+
+        for &name in group {
+            let next = u16::try_from(names.len()).context(Message::Numbering)?;
+            indexes.push(*names.entry(name.to_owned()).or_insert(next));
+        }
+
+        let next = u16::try_from(self.list.len()).context(Message::Numbering)?;
+
+        Ok(*self.index.entry(indexes.clone()).or_insert_with(|| {
+            self.list.push(indexes);
+            next
+        }))
+    }
+
+    /// Write the groups, each of `len` names, as a static.
+    fn write(&self, o: &mut String, constant: &str, len: usize) -> Result<()> {
+        writeln!(
+            o,
+            "pub(super) static {constant}: [[u16; {len}]; {}] = [",
+            self.list.len()
+        )?;
+
+        for group in &self.list {
+            writeln!(o, "    {group:?},")?;
+        }
+
+        writeln!(o, "];")?;
+        Ok(())
+    }
+}
+
+/// The day period rules of `id`: its own, else those of the locale with its
+/// last subtag removed, as rules are not inherited through `parentLocales`.
+fn day_period_rules<'a>(
+    rules: &'a BTreeMap<String, DayPeriodRules>,
+    id: &str,
+) -> Result<&'a DayPeriodRules> {
+    let mut current = id;
+
+    loop {
+        if let Some(rules) = rules.get(current) {
+            return Ok(rules);
+        }
+
+        let Some((parent, _)) = current.rsplit_once('_') else {
+            break;
+        };
+
+        current = parent;
+    }
+
+    rules
+        .get("root")
+        .context(Message::DayPeriodRulesWithoutRoot)
 }
 
 /// A language, script and country of the dates tables, with an empty string
@@ -1796,6 +1888,7 @@ mod tests {
     fn date_names_from_cldr() {
         let module = super::date_names_module(
             &fixture(crate::cldr::DATE_NAMES),
+            &fixture(crate::cldr::DAY_PERIODS),
             &fixture("main-locales.txt"),
             &fixture(crate::cldr::SUPPLEMENTAL_DATA),
             &fixture(crate::cldr::LIKELY_SUBTAGS),
@@ -1897,6 +1990,51 @@ mod tests {
                     .collect::<Vec<_>>()
             )));
         assert_eq!(module.matches("\"PM\",").count(), 1, "deduplicated");
+
+        // The abbreviated flexible day periods, the last three groups of a set.
+        // en's rules name night1 and midnight, which have no name, so those are
+        // AM and PM; de has no rules, so all are root's.
+        let periods = sets("FLEXIBLE_DAY_PERIODS");
+        let period = |set: usize| {
+            let set = sets("SETS")[set].clone();
+            let group = set.split(", ").nth(18).unwrap().parse::<usize>();
+            periods[group.unwrap()].clone()
+        };
+        let (am, pm) = (index("AM"), index("PM"));
+        let hours = |parts: &[(usize, usize)], midnight, noon| {
+            let mut names = Vec::new();
+
+            for &(name, count) in parts {
+                names.extend(std::iter::repeat_n(name, count));
+            }
+
+            names.extend([midnight, noon]);
+            format!("{names:?},")
+        };
+
+        let morning = index("in the morning");
+        let afternoon = index("in the afternoon");
+        let evening = index("in the evening");
+        assert_eq!(period(0), hours(&[(am, 12), (pm, 12)], am, pm));
+        assert_eq!(period(1), period(0));
+        assert_eq!(
+            period(2),
+            hours(
+                &[(am, 6), (morning, 6), (afternoon, 6), (evening, 3), (pm, 3)],
+                am,
+                index("noon")
+            )
+        );
+    }
+
+    #[test]
+    fn day_period_rules_are_those_of_the_language() {
+        let rules = crate::cldr::day_period_rules(&fixture(crate::cldr::DAY_PERIODS)).unwrap();
+        let find = |id| super::day_period_rules(&rules, id).unwrap();
+
+        // Not those of its parent in parentLocales, which is root.
+        assert_eq!(find("en_Shaw_GB"), &rules["en"]);
+        assert_eq!(find("de_DE"), &rules["root"]);
     }
 
     #[test]

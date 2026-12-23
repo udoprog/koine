@@ -4,6 +4,7 @@ use core::iter;
 
 use jiff::civil::{Date, DateTime, Time};
 
+use super::names::flexible_day_period;
 use super::pattern::{Error, ErrorKind, Needs, Pattern, Token};
 use super::{Context, DayPeriod, Weekday, Width};
 use crate::Locale;
@@ -77,8 +78,8 @@ impl Pattern<'_> {
     /// Besides the numeric fields of [`to_strtime`][Self::to_strtime], this
     /// supports any `y` length, month names (`MMM` to `MMMMM`, stand-alone
     /// `LLL` to `LLLLL`) and weekday names (`E` to `EEEEE`, stand-alone
-    /// `ccc` to `ccccc`). Eras, zones, flexible day periods and any other
-    /// field are an error naming it.
+    /// `ccc` to `ccccc`). Eras, zones and any other field are an error naming
+    /// it.
     ///
     /// ```
     /// use koine::Locale;
@@ -100,7 +101,13 @@ impl Pattern<'_> {
     }
 
     /// Format a time with the pattern, which must only have time fields,
-    /// taking the AM/PM names of the `a` field from `locale`.
+    /// taking the names of day periods from `locale`: AM and PM (`a` to
+    /// `aaaaa`), and the flexible ones such as "in the morning" (`B` to
+    /// `BBBBB`).
+    ///
+    /// Midnight and noon have a flexible period of their own in some
+    /// languages, used where the fields of the pattern show exactly that time.
+    /// A language without flexible periods uses AM and PM for them.
     ///
     /// ```
     /// use koine::Locale;
@@ -110,6 +117,12 @@ impl Pattern<'_> {
     /// let pattern = Pattern::new(Locale::EN_US.time_pattern(FormatLength::Short));
     ///
     /// assert_eq!(pattern.format_time(&Locale::EN_US, time)?, "3:05\u{202f}PM");
+    ///
+    /// let zh_tw: Locale = "zh-TW".parse().unwrap();
+    /// let pattern = Pattern::new(zh_tw.time_pattern(FormatLength::Short));
+    ///
+    /// assert_eq!(pattern.as_str(), "Bh:mm");
+    /// assert_eq!(pattern.format_time(&zh_tw, time)?, "下午3:05");
     /// # Ok::<_, koine::dates::Error>(())
     /// ```
     pub fn format_time(&self, locale: &Locale, time: Time) -> Result<String, Error> {
@@ -181,7 +194,7 @@ impl Pattern<'_> {
                     pad(&mut out, value, count);
                     continue;
                 }
-                ('M' | 'E' | 'a', _) => (Context::Format, count),
+                ('M' | 'E' | 'a' | 'B', _) => (Context::Format, count),
                 ('L' | 'c', 3..) => (Context::StandAlone, count),
                 _ => return Err(unsupported(letter, count)),
             };
@@ -199,6 +212,13 @@ impl Pattern<'_> {
                     locale.month_name(month, context, width).unwrap_or_default()
                 }
                 'E' | 'c' => locale.weekday_name(weekday(date()?), context, width),
+                'B' => {
+                    let time = time()?;
+                    let exact = (time.minute() == 0 || !self.has('m'))
+                        && (time.second() == 0 || !self.has('s'));
+                    let hour = time.hour().unsigned_abs();
+                    flexible_day_period(locale, hour, exact, width)
+                }
                 _ => {
                     let period = if time()?.hour() < 12 {
                         DayPeriod::Am
@@ -214,6 +234,11 @@ impl Pattern<'_> {
         }
 
         Ok(out)
+    }
+
+    fn has(&self, field: char) -> bool {
+        self.tokens()
+            .any(|token| matches!(token, Token::Field { letter, .. } if letter == field))
     }
 }
 
@@ -329,6 +354,44 @@ mod tests {
     }
 
     #[test]
+    fn flexible_day_periods() {
+        let at = |code: &str, h, m, s| format_time(code, Short, time(h, m, s, 0)).unwrap();
+
+        assert_eq!(at("zh-TW", 9, 5, 0), "上午9:05");
+        assert_eq!(at("zh-TW", 12, 0, 0), "中午12:00");
+        assert_eq!(at("zh-TW", 15, 5, 0), "下午3:05");
+        assert_eq!(at("yue-HK", 5, 0, 0), "清晨5:00");
+        assert_eq!(at("yue-MO", 23, 59, 59), "晚上11:59");
+
+        // Midnight is the time shown, whatever is left out of it.
+        assert_eq!(at("zh-TW", 0, 0, 0), "午夜12:00");
+        assert_eq!(at("zh-TW", 0, 0, 30), "午夜12:00");
+        assert_eq!(at("zh-TW", 0, 1, 0), "凌晨12:01");
+        assert_eq!(
+            format_time("zh-TW", Medium, time(0, 0, 30, 0)).unwrap(),
+            "凌晨12:00:30"
+        );
+
+        let en_us = |pattern: &str, h, m| {
+            Pattern::new(pattern)
+                .format_time(&Locale::EN_US, time(h, m, 0, 0))
+                .unwrap()
+        };
+
+        assert_eq!(en_us("h:mm B", 21, 0), "9:00 at night");
+        assert_eq!(en_us("h:mm B", 12, 0), "12:00 noon");
+        assert_eq!(en_us("h:mm B", 12, 30), "12:30 in the afternoon");
+        assert_eq!(en_us("h B", 12, 30), "12 noon");
+        assert_eq!(en_us("h:mm BBBBB", 12, 0), "12:00 n");
+        assert_eq!(en_us("h:mm BBBB", 18, 0), "6:00 in the evening");
+
+        let error = Pattern::new("B")
+            .format_date(&Locale::EN_US, date(2024, 7, 5))
+            .unwrap_err();
+        assert_eq!(error.to_string(), "pattern field `B` needs a time");
+    }
+
+    #[test]
     fn long_and_full_dates() {
         let d = date(2024, 7, 5);
 
@@ -414,7 +477,7 @@ mod tests {
 
         assert_eq!(error("G y"), "unsupported pattern field `G`");
         assert_eq!(error("HH:mm zzzz"), "unsupported pattern field `zzzz`");
-        assert_eq!(error("h B"), "unsupported pattern field `B`");
+        assert_eq!(error("h BBBBBB"), "unsupported pattern field `BBBBBB`");
         assert_eq!(error("h b"), "unsupported pattern field `b`");
         assert_eq!(error("EEEEEE"), "unsupported pattern field `EEEEEE`");
         assert_eq!(error("MMMMMM"), "unsupported pattern field `MMMMMM`");
@@ -449,6 +512,7 @@ mod tests {
             .unwrap_err();
         assert_eq!(error.to_string(), "unsupported pattern field `a`");
 
+        assert!(Pattern::new("Bh:mm").to_strtime().is_err());
         assert!(Pattern::new("MMM").to_strtime().is_err());
         assert!(Pattern::new("yyy").to_strtime().is_err());
         assert!(Pattern::new("zzzz").to_strtime().is_err());

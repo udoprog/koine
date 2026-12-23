@@ -217,6 +217,7 @@ fn generate_dates(out: &mut Output<'_>) -> Result<()> {
         DATE_NAMES_GENERATED,
         &generate::date_names_module(
             &out.read_cldr(cldr::DATE_NAMES)?,
+            &out.read_cldr(cldr::DAY_PERIODS)?,
             &out.read_cldr(cldr::MAIN_LOCALES)?,
             &out.read_cldr(cldr::SUPPLEMENTAL_DATA)?,
             &out.read_cldr(cldr::LIKELY_SUBTAGS)?,
@@ -270,6 +271,7 @@ fn download_cldr(out: &mut Output<'_>) -> Result<()> {
     cldr::scripts(find(cldr::ENGLISH)?).context(Message::DownloadedCldr)?;
     cldr::date_pattern_rows(find(cldr::DATE_PATTERNS)?).context(Message::DownloadedCldr)?;
     cldr::date_name_rows(find(cldr::DATE_NAMES)?).context(Message::DownloadedCldr)?;
+    cldr::day_period_rules(find(cldr::DAY_PERIODS)?).context(Message::DownloadedCldr)?;
 
     for (path, body) in &files {
         out.write(&format!("{CLDR_DIR}/{path}"), body)?;

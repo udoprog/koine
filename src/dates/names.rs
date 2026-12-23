@@ -66,6 +66,25 @@ fn lookup<const N: usize>(
     name(*table.get(usize::from(*group))?.get(index)?)
 }
 
+/// The name of the flexible day period (the `B` field) which `hour` is in, or
+/// where `exact`, and the language has one, that of midnight or noon itself.
+#[cfg(feature = "jiff")]
+pub(super) fn flexible_day_period(
+    locale: &Locale,
+    hour: u8,
+    exact: bool,
+    width: Width,
+) -> &'static str {
+    let index = match hour {
+        0 if exact => 24,
+        12 if exact => 25,
+        hour => usize::from(hour),
+    };
+
+    let table = &generated::FLEXIBLE_DAY_PERIODS;
+    lookup(locale, table, 18, Context::Format, width, index).unwrap_or_default()
+}
+
 #[cfg_attr(koine_docsrs, doc(cfg(feature = "dates")))]
 impl Locale {
     /// The name of `month` (1 to 12) in this locale, or `None` for any other
@@ -226,6 +245,18 @@ mod tests {
             }
         }
 
+        #[cfg(feature = "jiff")]
+        {
+            for &index in generated::FLEXIBLE_DAY_PERIODS.iter().flatten() {
+                assert!(name(index).is_some(), "name {index}");
+            }
+
+            for &group in generated::SETS.iter().flat_map(|set| &set[18..]) {
+                let len = generated::FLEXIBLE_DAY_PERIODS.len();
+                assert!(usize::from(group) < len, "group {group}");
+            }
+        }
+
         for &(.., set) in &generated::ENTRIES {
             assert!(usize::from(set) < generated::SETS.len(), "set {set}");
         }
@@ -237,6 +268,63 @@ mod tests {
 
         for &(.., set) in &patterns::ENTRIES {
             assert!(usize::from(set) < patterns::SETS.len(), "set {set}");
+        }
+    }
+
+    #[cfg(feature = "jiff")]
+    #[test]
+    fn flexible_day_periods() {
+        let name =
+            |code: &str, hour, exact, width| flexible_day_period(&l(code), hour, exact, width);
+
+        // The first hour of each of the rules of zh and yue.
+        let periods = [
+            (0, "凌晨"),
+            (5, "清晨"),
+            (8, "上午"),
+            (12, "中午"),
+            (13, "下午"),
+            (19, "晚上"),
+            (24, ""),
+        ];
+
+        for pair in periods.windows(2) {
+            for hour in pair[0].0..pair[1].0 {
+                for code in ["zh-TW", "zh-Hant", "yue-HK", "yue-MO"] {
+                    let found = name(code, hour, false, Abbreviated);
+                    assert_eq!(found, pair[0].1, "{code} {hour}");
+                }
+            }
+        }
+
+        // It has a word for midnight, but none for noon.
+        assert_eq!(name("zh-TW", 0, true, Abbreviated), "午夜");
+        assert_eq!(name("zh-TW", 12, true, Abbreviated), "中午");
+        assert_eq!(name("zh-TW", 13, true, Abbreviated), "下午");
+
+        // The names of zh_Hant_HK, and widths which differ.
+        assert_eq!(name("zh-HK", 5, false, Abbreviated), "早上");
+        assert_eq!(name("zh-CN", 5, false, Abbreviated), "早上");
+        assert_eq!(name("zh-CN", 5, false, Wide), "清晨");
+
+        assert_eq!(name("en-US", 12, true, Wide), "noon");
+        assert_eq!(name("en-US", 12, true, Narrow), "n");
+        assert_eq!(name("en-US", 12, false, Wide), "in the afternoon");
+        assert_eq!(name("en-US", 21, false, Wide), "at night");
+
+        // A period which goes on past midnight.
+        assert_eq!(
+            name("ja-JP", 23, false, Wide),
+            name("ja-JP", 3, false, Wide)
+        );
+
+        // Languages without rules, and root, use AM and PM.
+        for (hour, period) in [(0, DayPeriod::Am), (12, DayPeriod::Pm)] {
+            for code in ["eo", "default"] {
+                let expected = l(code).day_period(period, Format, Abbreviated);
+                assert_eq!(name(code, hour, true, Abbreviated), expected, "{code}");
+                assert_eq!(name(code, hour, false, Abbreviated), expected, "{code}");
+            }
         }
     }
 

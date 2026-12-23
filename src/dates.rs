@@ -15,7 +15,7 @@
 //! [`Width`] a field asks for, resolved the same way.
 //!
 //! A [`Pattern`] parses a pattern string. With the `jiff` feature it also
-//! formats jiff dates and times in a locale, names and AM/PM included, and
+//! formats jiff dates and times in a locale, names and day periods included, and
 //! converts to a jiff `strtime` format as long as it only has numeric
 //! fields.
 //!
