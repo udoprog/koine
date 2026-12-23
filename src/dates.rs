@@ -15,9 +15,11 @@
 //! [`Width`] a field asks for, resolved the same way.
 //!
 //! A [`Pattern`] parses a pattern string. With the `jiff` feature it also
-//! formats jiff dates and times in a locale, names and day periods included, and
-//! converts to a jiff `strtime` format as long as it only has numeric
-//! fields.
+//! formats jiff dates and times in a locale, names, day periods and eras
+//! included, and converts to a jiff `strtime` format as long as it only has
+//! numeric fields. It formats every locale's own patterns but the full and long
+//! times, which have a zone, and writes numbers in Latin digits for all of
+//! them.
 //!
 //! [Unicode CLDR]: https://cldr.unicode.org
 //! [UTS #35]: https://www.unicode.org/reports/tr35/tr35-dates.html#Date_Format_Patterns

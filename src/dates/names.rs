@@ -1,3 +1,6 @@
+#[cfg(feature = "jiff")]
+use jiff::civil::Era;
+
 use crate::Locale;
 use crate::weekday::Weekday;
 
@@ -83,6 +86,18 @@ pub(super) fn flexible_day_period(
 
     let table = &generated::FLEXIBLE_DAY_PERIODS;
     lookup(locale, table, 18, Context::Format, width, index).unwrap_or_default()
+}
+
+/// The abbreviated name of `era`.
+#[cfg(feature = "jiff")]
+pub(super) fn era_name(locale: &Locale, era: Era) -> &'static str {
+    let index = match era {
+        Era::BCE => 0,
+        Era::CE => 1,
+    };
+
+    let (context, width) = (Context::Format, Width::Abbreviated);
+    lookup(locale, &generated::ERAS, 21, context, width, index).unwrap_or_default()
 }
 
 #[cfg_attr(koine_docsrs, doc(cfg(feature = "dates")))]
@@ -251,9 +266,18 @@ mod tests {
                 assert!(name(index).is_some(), "name {index}");
             }
 
-            for &group in generated::SETS.iter().flat_map(|set| &set[18..]) {
-                let len = generated::FLEXIBLE_DAY_PERIODS.len();
-                assert!(usize::from(group) < len, "group {group}");
+            for &index in generated::ERAS.iter().flatten() {
+                assert!(name(index).is_some(), "name {index}");
+            }
+
+            for set in &generated::SETS {
+                for &group in &set[18..21] {
+                    let len = generated::FLEXIBLE_DAY_PERIODS.len();
+                    assert!(usize::from(group) < len, "group {group}");
+                }
+
+                let eras = usize::from(set[21]);
+                assert!(eras < generated::ERAS.len(), "eras {eras}");
             }
         }
 

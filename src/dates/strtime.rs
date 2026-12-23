@@ -4,7 +4,7 @@ use core::iter;
 
 use jiff::civil::{Date, DateTime, Time};
 
-use super::names::flexible_day_period;
+use super::names::{era_name, flexible_day_period};
 use super::pattern::{Error, ErrorKind, Needs, Pattern, Token};
 use super::{Context, DayPeriod, Weekday, Width};
 use crate::Locale;
@@ -78,8 +78,13 @@ impl Pattern<'_> {
     /// Besides the numeric fields of [`to_strtime`][Self::to_strtime], this
     /// supports any `y` length, month names (`MMM` to `MMMMM`, stand-alone
     /// `LLL` to `LLLLL`) and weekday names (`E` to `EEEEE`, stand-alone
-    /// `ccc` to `ccccc`). Eras, zones and any other field are an error naming
-    /// it.
+    /// `ccc` to `ccccc`) and abbreviated eras (`G` to `GGG`), which make the
+    /// years those of the era. Any other field is an error naming it, among
+    /// them the wide and narrow eras (`GGGG` and `GGGGG`), quarters and weeks.
+    ///
+    /// The date patterns of every locale only have supported fields. Numbers
+    /// are written in Latin digits, also in the locales where CLDR's default is
+    /// others, such as `fa`, `mr`, `my`, `ne` and `ar-EG`.
     ///
     /// ```
     /// use koine::Locale;
@@ -109,6 +114,12 @@ impl Pattern<'_> {
     /// languages, used where the fields of the pattern show exactly that time.
     /// A language without flexible periods uses AM and PM for them.
     ///
+    /// Any other field is an error naming it, among them the zones (`z`) in the
+    /// [`Full`][super::FormatLength::Full] and
+    /// [`Long`][super::FormatLength::Long] time patterns of every locale, as a
+    /// time has none. The shorter ones only have supported fields. Numbers are
+    /// written in Latin digits, as by [`format_date`][Self::format_date].
+    ///
     /// ```
     /// use koine::Locale;
     /// use koine::dates::{FormatLength, Pattern};
@@ -129,7 +140,9 @@ impl Pattern<'_> {
         self.format(locale, None, Some(time))
     }
 
-    /// Format a date and time with the pattern.
+    /// Format a date and time with the pattern, which may have the fields of
+    /// both [`format_date`][Self::format_date] and
+    /// [`format_time`][Self::format_time].
     ///
     /// ```
     /// use koine::Locale;
@@ -173,12 +186,27 @@ impl Pattern<'_> {
             let time = || time.ok_or_else(|| missing(Needs::Time));
 
             let (context, width) = match (letter, count) {
-                ('y', 2) => {
-                    pad(&mut out, date()?.year().rem_euclid(100), 2);
+                ('y', _) => {
+                    let date = date()?;
+
+                    let year = if self.has('G') {
+                        date.era_year().0
+                    } else {
+                        date.year()
+                    };
+
+                    let year = if count == 2 {
+                        year.rem_euclid(100)
+                    } else {
+                        year
+                    };
+
+                    pad(&mut out, year, count);
                     continue;
                 }
-                ('y', _) => {
-                    pad(&mut out, date()?.year(), count);
+                ('G', 1..=3) => {
+                    let (_, era) = date()?.era_year();
+                    out.push_str(era_name(locale, era));
                     continue;
                 }
                 ('M' | 'L' | 'd' | 'H' | 'h' | 'm' | 's', 1 | 2) => {
@@ -288,12 +316,15 @@ fn weekday(date: Date) -> Weekday {
 
 #[cfg(test)]
 mod tests {
+    use alloc::format;
     use alloc::string::ToString;
+    use alloc::vec::Vec;
 
     use jiff::civil::{date, time};
 
     use super::*;
     use crate::dates::FormatLength::{self, *};
+    use crate::dates::generated;
 
     fn l(code: &str) -> Locale {
         code.parse().unwrap()
@@ -448,6 +479,30 @@ mod tests {
     }
 
     #[test]
+    fn eras() {
+        let d = date(2024, 7, 5);
+
+        // A gregorian pattern, so the year is not of the Buddhist era.
+        assert_eq!(
+            format_date("th-TH", Full, d).unwrap(),
+            "วันศุกร์ที่ 5 กรกฎาคม ค.ศ. 2024"
+        );
+        assert_eq!(format_date("la-VA", Short, d).unwrap(), "5 7 2024 p.C.n.");
+
+        let format = |pattern: &str, year| {
+            Pattern::new(pattern)
+                .format_date(&Locale::EN_US, date(year, 1, 1))
+                .unwrap()
+        };
+
+        assert_eq!(format("y G|GG|GGG", 1), "1 AD|AD|AD");
+        assert_eq!(format("y G", 0), "1 BC");
+        assert_eq!(format("G yyyy", -43), "BC 0044");
+        assert_eq!(format("yy G", -143), "44 BC");
+        assert_eq!(format("y 'G'", -43), "-43 G");
+    }
+
+    #[test]
     fn long_year_fields() {
         let format = |count: usize, year| {
             Pattern::new(&"y".repeat(count))
@@ -475,7 +530,7 @@ mod tests {
                 .to_string()
         };
 
-        assert_eq!(error("G y"), "unsupported pattern field `G`");
+        assert_eq!(error("GGGG y"), "unsupported pattern field `GGGG`");
         assert_eq!(error("HH:mm zzzz"), "unsupported pattern field `zzzz`");
         assert_eq!(error("h BBBBBB"), "unsupported pattern field `BBBBBB`");
         assert_eq!(error("h b"), "unsupported pattern field `b`");
@@ -491,6 +546,73 @@ mod tests {
                 .to_string(),
             "unsupported pattern field `zzzz`"
         );
+    }
+
+    /// The listed locales, and those of the pattern table: languages without
+    /// a country, and locales with a script.
+    fn locales() -> impl Iterator<Item = Locale> {
+        let listed = crate::locale::iter().map(|entry| entry.to_locale());
+
+        let table = generated::ENTRIES
+            .iter()
+            .map(|(language, script, country, _)| {
+                let mut code = str::from_utf8(language).unwrap().to_string();
+
+                for part in [script.as_slice(), country.as_slice()] {
+                    if part[0] != 0 {
+                        code.push('-');
+                        code.push_str(str::from_utf8(part).unwrap());
+                    }
+                }
+
+                l(&code)
+            });
+
+        listed.chain(table).chain([Locale::DEFAULT])
+    }
+
+    /// Zones are the only fields of the locales' own patterns which are an
+    /// error, and they are only in the full and long times.
+    #[test]
+    fn every_locale_formats_its_own_patterns() {
+        let mut failed = Vec::new();
+
+        for locale in locales() {
+            for length in [Full, Long, Medium, Short] {
+                let pattern = locale.date_pattern(length);
+
+                for d in [date(2024, 7, 5), date(0, 1, 31)] {
+                    if let Err(error) = Pattern::new(pattern).format_date(&locale, d) {
+                        failed.push(format!("{locale} {length:?} date `{pattern}`: {error}"));
+                        break;
+                    }
+                }
+
+                let pattern = locale.time_pattern(length);
+                let zoned = matches!(length, Full | Long);
+
+                let fields = Pattern::new(pattern)
+                    .tokens()
+                    .filter_map(|token| match token {
+                        Token::Field { letter: 'z', .. } if zoned => None,
+                        Token::Field { letter, count } => Some(letter.to_string().repeat(count)),
+                        Token::Literal(_) => None,
+                    })
+                    .collect::<Vec<_>>()
+                    .join(" ");
+
+                for hour in 0..24 {
+                    let t = time(hour, 0, 0, 0);
+
+                    if let Err(error) = Pattern::new(&fields).format_time(&locale, t) {
+                        failed.push(format!("{locale} {length:?} time `{pattern}`: {error}"));
+                        break;
+                    }
+                }
+            }
+        }
+
+        assert!(failed.is_empty(), "{}", failed.join("\n"));
     }
 
     #[test]

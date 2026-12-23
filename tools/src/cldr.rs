@@ -20,8 +20,8 @@
 //!   in `common/main`, taken from the files of the release (see
 //!   [`DatePatterns`]). Like the listing below, it is a digest, not a file of
 //!   the release.
-//! * `date-names.tsv`: the gregorian month, weekday and day period names of each
-//!   locale in `common/main`, and the aliases `root` gives between their
+//! * `date-names.tsv`: the gregorian month, weekday, day period and era names of
+//!   each locale in `common/main`, and the aliases `root` gives between their
 //!   contexts and widths (see [`DateNames`]). It is a digest too.
 //! * `main-locales.txt`: the names of the locales in `common/main`, one per
 //!   line. It is the release's file listing, not a file of the release:
@@ -84,7 +84,7 @@ pub const MAIN_LOCALES: &str = "main-locales.txt";
 /// The date and time patterns of each locale, written by the download.
 pub const DATE_PATTERNS: &str = "date-patterns.tsv";
 
-/// The month, weekday and day period names of each locale, written by the
+/// The month, weekday, day period and era names of each locale, written by the
 /// download.
 pub const DATE_NAMES: &str = "date-names.tsv";
 
@@ -193,9 +193,10 @@ pub fn extract(zip: &[u8], locales: &BTreeSet<String>) -> Result<Vec<(String, St
     );
 
     let mut names_tsv = format!(
-        "# The gregorian month, weekday and day period names of each locale in common/main of CLDR {VERSION}:\n\
+        "# The gregorian month, weekday, day period and era names of each locale in common/main of CLDR {VERSION}:\n\
          # the locale, the kind, context and width, then the names (months from 1, weekdays from Monday,\n\
-         # am, pm, midnight, noon, morning1, morning2, afternoon1, afternoon2, evening1, evening2, night1 and night2),\n\
+         # am, pm, midnight, noon, morning1, morning2, afternoon1, afternoon2, evening1, evening2, night1 and night2,\n\
+         # the eras before and after year 1),\n\
          # or `=context/width` for an alias to another context and width of the same kind.\n\
          # An empty column is inherited. Written by `cargo run -p tools -- download-cldr`; do not edit by hand.\n"
     );
@@ -862,10 +863,18 @@ pub enum NameKind {
     Months,
     Days,
     DayPeriods,
+    /// Abbreviated in the format context alone, as eras have no contexts and
+    /// the locales' patterns use no other width.
+    Eras,
 }
 
 impl NameKind {
-    pub const ALL: [NameKind; 3] = [NameKind::Months, NameKind::Days, NameKind::DayPeriods];
+    const ALL: [NameKind; 4] = [
+        NameKind::Months,
+        NameKind::Days,
+        NameKind::DayPeriods,
+        NameKind::Eras,
+    ];
 
     /// How many names a group of this kind has.
     pub fn len(self) -> usize {
@@ -873,6 +882,7 @@ impl NameKind {
             NameKind::Months => 12,
             NameKind::Days => 7,
             NameKind::DayPeriods => DAY_PERIOD_TYPES.len(),
+            NameKind::Eras => 2,
         }
     }
 
@@ -880,7 +890,7 @@ impl NameKind {
     /// are the day periods which only some languages use.
     pub fn required(self) -> usize {
         match self {
-            NameKind::Months | NameKind::Days => self.len(),
+            NameKind::Months | NameKind::Days | NameKind::Eras => self.len(),
             NameKind::DayPeriods => 2,
         }
     }
@@ -890,6 +900,7 @@ impl NameKind {
             NameKind::Months => "months",
             NameKind::Days => "days",
             NameKind::DayPeriods => "dayPeriods",
+            NameKind::Eras => "eras",
         }
     }
 
@@ -911,6 +922,7 @@ impl NameKind {
                 "dayPeriodWidth",
                 "dayPeriod",
             ],
+            NameKind::Eras => ["calendar", "eras", "eraAbbr", "era"],
         }
     }
 
@@ -923,6 +935,7 @@ impl NameKind {
                 .iter()
                 .position(|day| *day == ty)?,
             NameKind::DayPeriods => day_period(ty)?,
+            NameKind::Eras => ["0", "1"].iter().position(|era| *era == ty)?,
         };
 
         (position < self.len()).then_some(position)
@@ -969,9 +982,10 @@ pub struct DateNames {
     pub aliases: BTreeMap<NameGroup, (usize, usize)>,
 }
 
-/// The gregorian month, weekday and day period names of a locale file
+/// The gregorian month, weekday, day period and era names of a locale file
 /// (`common/main/<locale>.xml`). The `alt` variants, the `short` weekday
-/// width and the stand-alone day periods other than am and pm are left out.
+/// width, the stand-alone day periods other than am and pm and the wide and
+/// narrow eras are left out.
 pub fn date_names(xml: &str) -> Result<DateNames> {
     let mut out = DateNames::default();
 
@@ -998,14 +1012,20 @@ pub fn date_names(xml: &str) -> Result<DateNames> {
             continue;
         };
 
-        let Some(width) = WIDTHS.iter().position(|w| w == width_type) else {
-            continue;
-        };
+        let (context, width) = if kind == NameKind::Eras {
+            (0, 0)
+        } else {
+            let Some(width) = WIDTHS.iter().position(|w| w == width_type) else {
+                continue;
+            };
 
-        let context = CONTEXTS
-            .iter()
-            .position(|c| c == context_type)
-            .with_context(|| Message::UnknownNameContext(context_type.clone()))?;
+            let context = CONTEXTS
+                .iter()
+                .position(|c| c == context_type)
+                .with_context(|| Message::UnknownNameContext(context_type.clone()))?;
+
+            (context, width)
+        };
 
         let key = (kind, context, width);
 
@@ -1679,6 +1699,15 @@ mod tests {
                 <dayPeriodContext type="stand-alone"><dayPeriodWidth type="wide">
                     <dayPeriod type="morning1">Morgen</dayPeriod>
                 </dayPeriodWidth></dayPeriodContext></dayPeriods>
+                <eras>
+                    <eraNames><era type="1">nach Christus</era></eraNames>
+                    <eraAbbr>
+                        <era type="0">v. Chr.</era>
+                        <era type="0" alt="variant">v. u. Z.</era>
+                        <era type="1">n. Chr.</era>
+                    </eraAbbr>
+                    <eraNarrow><alias source="locale" path="../eraAbbr"/></eraNarrow>
+                </eras>
             </calendar>
         </calendars></dates></ldml>"#;
 
@@ -1702,9 +1731,14 @@ mod tests {
         assert_eq!(named("morning1"), Some("morgens"));
 
         assert_eq!(
+            found.names[&(NameKind::Eras, 0, 0)],
+            [Some("v. Chr.".to_owned()), Some("n. Chr.".to_owned())]
+        );
+
+        assert_eq!(
             found.names.len(),
-            3,
-            "neither short weekdays nor stand-alone day periods"
+            4,
+            "neither short weekdays, stand-alone day periods nor wide eras"
         );
         assert_eq!(found.aliases[&(NameKind::Months, 0, 0)], (0, 1));
         assert_eq!(found.aliases[&(NameKind::Months, 1, 2)], (0, 2));

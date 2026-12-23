@@ -4,6 +4,7 @@ root	months	stand-alone	narrow	1	2	3	4	5	6	7	8	9	10	11	12
 root	days	format	wide	Mon	Tue	Wed	Thu	Fri	Sat	Sun
 root	days	stand-alone	narrow	M	T	W	T	F	S	S
 root	dayPeriods	format	abbreviated	AM	PM										
+root	eras	format	abbreviated	BCE	CE
 root	months	format	abbreviated	=format/wide
 root	months	format	narrow	=stand-alone/narrow
 root	months	stand-alone	abbreviated	=format/abbreviated
@@ -19,6 +20,7 @@ root	dayPeriods	stand-alone	wide	=stand-alone/abbreviated
 root	dayPeriods	stand-alone	narrow	=stand-alone/abbreviated
 de	months	format	wide	Januar	Februar	März	April	Mai	Juni	Juli	August	September	Oktober	November	Dezember
 de	months	stand-alone	abbreviated	Jan	Feb	Mär	Apr	Mai	Jun	Jul	Aug	Sep	Okt	Nov	Dez
+de	eras	format	abbreviated		n. Chr.
 en	months	format	wide	January	February	March	April	May	June	July	August	September	October	November	December
 en	dayPeriods	format	abbreviated	AM	PM		noon	in the morning		in the afternoon		in the evening			
 en	dayPeriods	format	narrow	a	p										

@@ -77,7 +77,7 @@ None is on by default.
 | `serde` | Serialize and deserialize koine's types with serde, as their codes (`"eng"`, `"SE"`, `"pt-BR"`). |
 | `musli02` | Encode and decode koine's types with musli 0.2, as their codes. |
 | `sqll` | Store koine's types in SQLite with sqll 0.17 or later: bind them as query parameters and read them back from columns. They are stored as integers in a stable format; see [Storage in SQLite](#storage-in-sqlite). |
-| `jiff` | Format a jiff date, time or date-time with those patterns in a locale, with its month, weekday and day period names (`EEEE, MMMM d, y`, `h:mm a`, `Bh:mm`); eras and zones are an error. Numeric-only patterns (`M/d/yy`, `HH:mm`) also turn into [strtime][jiff::fmt::strtime] formats. Turns on `dates` and `alloc`. See [`dates::Pattern`]. |
+| `jiff` | Format a jiff date, time or date-time with those patterns in a locale, with its month, weekday, day period and era names (`EEEE, MMMM d, y`, `h:mm a`, `Bh:mm`) and Latin digits; zones, which the full and long times have, are an error. Numeric-only patterns (`M/d/yy`, `HH:mm`) also turn into [strtime][jiff::fmt::strtime] formats. Turns on `dates` and `alloc`. See [`dates::Pattern`]. |
 | `yew023` | Pass koine's types straight to yew 0.23: any of them as an `Html` prop, shown as its code; a [`Country`] or [`Locale`] as an attribute value, giving the country's English name or the locale's code; and a [`Country`] as a list `key`. Turns on `alloc`. |
 
 An integration with a crate that is not yet 1.0 is named after the version
@@ -176,9 +176,9 @@ from keeps its own terms:
   The regional conventions (`defaults`) are CLDR's `weekData`,
   `timeData` and `measurementData`. The date and time patterns (`dates`)
   are the gregorian `dateFormats` and `timeFormats` of each locale in
-  `common/main`, and the names in its gregorian `months`, `days` and
-  `dayPeriods`, resolved through `parentLocales`, `root` and root's
-  aliases. The hours of the flexible day periods are those of
+  `common/main`, and the names in its gregorian `months`, `days`,
+  `dayPeriods` and `eras`, resolved through `parentLocales`, `root` and
+  root's aliases. The hours of the flexible day periods are those of
   `dayPeriods.xml`. Where a country writes a language in several
   scripts, a locale without one uses that of CLDR's `likelySubtags`.
 * **Language flags** ([`language::Entry::flag`]):

@@ -1047,8 +1047,8 @@ pub fn dates_module(
     Ok(o)
 }
 
-/// Generate `src/dates/names/generated.rs`: the gregorian month, weekday and
-/// day period names of CLDR's locales, each resolved here through `parentLocales`,
+/// Generate `src/dates/names/generated.rs`: the gregorian month, weekday, day
+/// period and era names of CLDR's locales, each resolved here through `parentLocales`,
 /// `root` and root's aliases between contexts and widths, so a lookup walks
 /// nothing.
 ///
@@ -1056,11 +1056,12 @@ pub fn dates_module(
 /// `ENDS[i]`. `MONTHS`, `DAYS` and `DAY_PERIODS`
 /// hold each distinct group of 12, 7 and 2 names as indexes into it.
 /// `FLEXIBLE_DAY_PERIODS` holds the ones of flexible day periods: the name for
-/// each hour, then for exactly midnight and exactly noon. `SETS` holds each
+/// each hour, then for exactly midnight and exactly noon. `ERAS` holds the
+/// abbreviated names of the eras before and after year 1. `SETS` holds each
 /// distinct set of a locale's groups: its 6 month groups, then 6 weekday and 6
 /// day period groups, each 6 being the format then stand-alone context at the
 /// abbreviated, wide and narrow width, then its 3 flexible day period groups,
-/// of the format context alone. Set 0 is `root`'s, and `ENTRIES` lists locales
+/// of the format context alone, and its eras. Set 0 is `root`'s, and `ENTRIES` lists locales
 /// as on [`dates_module`].
 pub fn date_names_module(
     names_tsv: &str,
@@ -1074,7 +1075,12 @@ pub fn date_names_module(
     use cldr::{CONTEXTS, NameGroup, NameKind, WIDTHS};
 
     const GROUPS: usize = CONTEXTS.len() * WIDTHS.len();
-    const SET_LEN: usize = NameKind::ALL.len() * GROUPS + WIDTHS.len();
+    const KINDS: [(NameKind, &str); 3] = [
+        (NameKind::Months, "MONTHS"),
+        (NameKind::Days, "DAYS"),
+        (NameKind::DayPeriods, "DAY_PERIODS"),
+    ];
+    const SET_LEN: usize = KINDS.len() * GROUPS + WIDTHS.len() + 1;
 
     let rows = cldr::date_name_rows(names_tsv)?;
     let rules = cldr::day_period_rules(day_periods_xml)?;
@@ -1160,13 +1166,14 @@ pub fn date_names_module(
     let mut names = BTreeMap::<String, u16>::new();
     let mut groups = BTreeMap::<NameKind, Groups>::new();
     let mut flexible_groups = Groups::default();
+    let mut eras = Groups::default();
     let mut sets = Vec::<Vec<u16>>::new();
     let mut set_index = BTreeMap::<Vec<u16>, u16>::new();
 
     let mut intern = |id: &str| -> Result<u16> {
         let mut set = Vec::new();
 
-        for kind in NameKind::ALL {
+        for (kind, _) in KINDS {
             for context in 0..CONTEXTS.len() {
                 for width in 0..WIDTHS.len() {
                     let mut group = Vec::new();
@@ -1183,6 +1190,9 @@ pub fn date_names_module(
         for width in 0..WIDTHS.len() {
             set.push(flexible_groups.intern(&mut names, &flexible(id, width)?)?);
         }
+
+        let era = |position| lookup(id, (NameKind::Eras, 0, 0), position);
+        set.push(eras.intern(&mut names, &[era(0)?, era(1)?])?);
 
         let next = u16::try_from(sets.len()).context(Message::Numbering)?;
 
@@ -1242,11 +1252,7 @@ pub fn date_names_module(
 
     writeln!(o, "];")?;
 
-    for (kind, constant) in [
-        (NameKind::Months, "MONTHS"),
-        (NameKind::Days, "DAYS"),
-        (NameKind::DayPeriods, "DAY_PERIODS"),
-    ] {
+    for (kind, constant) in KINDS {
         writeln!(o)?;
         groups
             .remove(&kind)
@@ -1257,6 +1263,9 @@ pub fn date_names_module(
     writeln!(o)?;
     writeln!(o, "#[cfg(feature = \"jiff\")]")?;
     flexible_groups.write(&mut o, "FLEXIBLE_DAY_PERIODS", 26)?;
+    writeln!(o)?;
+    writeln!(o, "#[cfg(feature = \"jiff\")]")?;
+    eras.write(&mut o, "ERAS", NameKind::Eras.len())?;
 
     writeln!(o)?;
     writeln!(
@@ -1991,7 +2000,17 @@ mod tests {
             )));
         assert_eq!(module.matches("\"PM\",").count(), 1, "deduplicated");
 
-        // The abbreviated flexible day periods, the last three groups of a set.
+        // de gives the name of one era, and inherits the other.
+        let eras = sets("ERAS");
+        let era = |set: usize| {
+            let set = sets("SETS")[set].clone();
+            let group = set.trim_end_matches("],").rsplit(", ").next().unwrap();
+            eras[group.parse::<usize>().unwrap()].clone()
+        };
+        assert_eq!(era(0), format!("{:?},", [index("BCE"), index("CE")]));
+        assert_eq!(era(1), format!("{:?},", [index("BCE"), index("n. Chr.")]));
+
+        // The abbreviated flexible day periods, after the 18 other groups.
         // en's rules name night1 and midnight, which have no name, so those are
         // AM and PM; de has no rules, so all are root's.
         let periods = sets("FLEXIBLE_DAY_PERIODS");
