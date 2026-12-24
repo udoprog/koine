@@ -67,13 +67,8 @@ koine = "1.0.0"
 | `serde` | no | Serialize with serde. |
 | `sqll` | no | Store in SQLite with sqll. |
 | `jiff` | no | Format jiff dates and times in a locale. See [`dates::Pattern`]. |
-| `yew023` | no | Use as text in yew 0.23, and a [`Locale`] as an attribute. |
 | `std` | yes | Use the standard library. Turns on `alloc`. |
 | `alloc` | with `std` | Use an allocator without `std`. |
-
-An integration with a crate that is not yet 1.0 is named after the version it
-supports. A later version gets a feature of its own, so upgrading koine never
-moves you to a new version of those crates.
 
 <br>
 

@@ -466,15 +466,6 @@ impl sqll_core::BindValue for Region {
     }
 }
 
-#[cfg(feature = "yew023")]
-#[cfg_attr(koine_docsrs, doc(cfg(feature = "yew023")))]
-impl yew023::html::IntoPropValue<yew023::virtual_dom::VNode> for Region {
-    #[inline]
-    fn into_prop_value(self) -> yew023::virtual_dom::VNode {
-        alloc::string::ToString::to_string(&self).into()
-    }
-}
-
 impl Region {
     /// The world (`001`).
     pub const WORLD: Region = Region::from_raw_unchecked(*b"001\0");
@@ -672,15 +663,6 @@ impl PartialEq<Entry> for Region {
     #[inline]
     fn eq(&self, other: &Entry) -> bool {
         self.as_raw_code() == other.code()
-    }
-}
-
-#[cfg(feature = "yew023")]
-#[cfg_attr(koine_docsrs, doc(cfg(feature = "yew023")))]
-impl From<Region> for yew023::virtual_dom::Key {
-    #[inline]
-    fn from(region: Region) -> Self {
-        region.as_str().into()
     }
 }
 

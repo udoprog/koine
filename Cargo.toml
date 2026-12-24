@@ -46,14 +46,12 @@ defaults = ["country", "koine-data/defaults"]
 dates = ["locale", "koine-data/dates"]
 serde = ["dep:serde"]
 jiff = ["dates", "alloc", "dep:jiff", "jiff/alloc"]
-yew023 = ["alloc", "dep:yew023"]
 sqll = ["dep:sqll-core"]
 
 [dependencies]
 koine-data = { version = "1.0.0", path = "koine-data", default-features = false }
 serde = { version = "1.0.229", default-features = false, optional = true }
 jiff = { version = "1.0.0", default-features = false, optional = true }
-yew023 = { package = "yew", version = "0.23.0", default-features = false, optional = true }
 sqll-core = { version = "1.0.0", default-features = false, optional = true }
 
 [dev-dependencies]

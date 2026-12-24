@@ -1245,29 +1245,6 @@ impl sqll_core::BindValue for Locale {
     }
 }
 
-#[cfg(feature = "yew023")]
-#[cfg_attr(koine_docsrs, doc(cfg(feature = "yew023")))]
-impl yew023::html::IntoPropValue<yew023::virtual_dom::VNode> for Locale {
-    #[inline]
-    fn into_prop_value(self) -> yew023::virtual_dom::VNode {
-        alloc::string::ToString::to_string(&self).into()
-    }
-}
-
-/// The locale's string form, or `None` for [`Locale::DEFAULT`].
-#[cfg(feature = "yew023")]
-#[cfg_attr(koine_docsrs, doc(cfg(feature = "yew023")))]
-impl yew023::html::IntoPropValue<Option<yew023::AttrValue>> for Locale {
-    #[inline]
-    fn into_prop_value(self) -> Option<yew023::AttrValue> {
-        if self.is_default() {
-            None
-        } else {
-            Some(alloc::string::ToString::to_string(&self).into())
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     #[test]

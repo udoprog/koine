@@ -505,15 +505,6 @@ impl sqll_core::BindValue for Country {
     }
 }
 
-#[cfg(feature = "yew023")]
-#[cfg_attr(koine_docsrs, doc(cfg(feature = "yew023")))]
-impl yew023::html::IntoPropValue<yew023::virtual_dom::VNode> for Country {
-    #[inline]
-    fn into_prop_value(self) -> yew023::virtual_dom::VNode {
-        alloc::string::ToString::to_string(&self).into()
-    }
-}
-
 impl Country {
     /// United States (`US`).
     pub const US: Country = Country::from_raw_unchecked(*b"US\0\0");
@@ -676,16 +667,6 @@ impl PartialEq<Entry> for Country {
     #[inline]
     fn eq(&self, other: &Entry) -> bool {
         self.as_raw_code() == other.alpha2()
-    }
-}
-
-/// Keyed by the alpha-2 code.
-#[cfg(feature = "yew023")]
-#[cfg_attr(koine_docsrs, doc(cfg(feature = "yew023")))]
-impl From<Country> for yew023::virtual_dom::Key {
-    #[inline]
-    fn from(country: Country) -> Self {
-        country.as_str().into()
     }
 }
 

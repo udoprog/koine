@@ -561,15 +561,6 @@ impl sqll_core::BindValue for Language {
     }
 }
 
-#[cfg(feature = "yew023")]
-#[cfg_attr(koine_docsrs, doc(cfg(feature = "yew023")))]
-impl yew023::html::IntoPropValue<yew023::virtual_dom::VNode> for Language {
-    #[inline]
-    fn into_prop_value(self) -> yew023::virtual_dom::VNode {
-        alloc::string::ToString::to_string(&self).into()
-    }
-}
-
 impl Language {
     /// English (`eng`).
     pub const ENG: Language = Language::from_raw_unchecked(*b"eng\0");

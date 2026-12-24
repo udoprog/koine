@@ -68,7 +68,6 @@ jobs:
     - run: 'cargo clippy -p koine --all-targets --no-default-features --features alloc,locale'
     - run: 'cargo clippy -p koine --all-targets --no-default-features --features language,serde'
     - run: 'cargo clippy -p koine --all-targets --no-default-features --features language,sqll'
-    - run: 'cargo clippy -p koine --all-targets --no-default-features --features language,yew023'
     - run: 'cargo clippy -p koine --no-default-features --features locale,serde,sqll'
     - run: cargo clippy --workspace --all-targets --all-features
 

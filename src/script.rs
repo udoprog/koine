@@ -468,15 +468,6 @@ impl sqll_core::BindValue for Script {
     }
 }
 
-#[cfg(feature = "yew023")]
-#[cfg_attr(koine_docsrs, doc(cfg(feature = "yew023")))]
-impl yew023::html::IntoPropValue<yew023::virtual_dom::VNode> for Script {
-    #[inline]
-    fn into_prop_value(self) -> yew023::virtual_dom::VNode {
-        alloc::string::ToString::to_string(&self).into()
-    }
-}
-
 impl Script {
     /// Cyrillic (`Cyrl`).
     pub const CYRL: Script = Script::from_raw_unchecked(*b"Cyrl");
