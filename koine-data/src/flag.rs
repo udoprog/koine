@@ -224,6 +224,8 @@ mod tests {
         assert_eq!(primary("spa", "", "419"), Some("MX"));
         assert_eq!(primary("spa", "", "150"), Some("ES"));
         assert_eq!(primary("eng", "", "150"), Some("GB"));
+        assert_eq!(primary("eng", "", "001"), Some("GB"));
+        assert_eq!(primary("eng", "", ""), Some("US"));
 
         // The region has one in any language, known or not.
         for language in ["sqi", "srp", "eng", "und", "qqq"] {

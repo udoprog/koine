@@ -48,6 +48,8 @@ dz,BT
 ee,GH
 el,GR CY
 en,US GB CA AU IE NZ ZA SG JM IN PK NG PH TZ SD MW CM KE GH ZW MG PG LR ER HK SS ZM SL RW BW UG PR TT GM MU SZ FJ GY SB LS MT BS BZ BB VU NA GU LC KI GD JE VC IM AG VI MH DM GG BM KY TC FM KN MP AS VG SC SX TO GI AI NR CK BI SH WS IO MS FK PW NF CX NU TV TK UM CC PN GS
+# English outside of the United States, which most other Englishes follow in CLDR.
+en-001,GB AU IE NZ ZA IN SG
 # English in Europe.
 en-150,GB IE MT
 # Of no country. Its author was from Białystok, now in Poland.
