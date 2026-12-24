@@ -38,8 +38,9 @@ than you can afford to update.
   ISO 639-3 registration authority, from [iso639-3.sil.org], used under their
   ISO 639-3 Code Tables Terms of Use. The identifiers are used as published,
   neither modified nor extended.
-* **Flags**: maintained by hand in the repository, best-effort and not from a
-  standard.
+* **Flags**: the country [Unicode CLDR] finds a language most likely to be from,
+  and those it is official in, by speakers. Exceptions are maintained by hand in
+  the repository. This is best-effort and not from a standard.
 * **Tags which stand for others**: the [language subtag registry] of IANA,
   whose registries are in the public domain (CC0).
 * **Countries, regions, scripts, locales, conventions and dates**:

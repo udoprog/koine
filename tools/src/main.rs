@@ -3,8 +3,8 @@
 //! Updating koine's data is: `cargo run -p tools -- download`, then
 //! `cargo run -p tools`, then review the diff. When a table changes, that
 //! also raises the patch version of koine-data and dates it today.
-//! `data/locale-flags.csv` is maintained by hand; no command here
-//! ever writes it.
+//! `data/locale-flags.csv` has the locales whose flags are not those from CLDR.
+//! It is maintained by hand; no command here ever writes it.
 
 use std::fs;
 use std::io::{self, Write as _};
@@ -195,6 +195,8 @@ fn generate_flag(out: &mut Output<'_>) -> Result<()> {
         FLAG_GENERATED,
         &generate::flag_module(
             &out.read(LOCALE_FLAGS)?,
+            &out.read_cldr(cldr::SUPPLEMENTAL_DATA)?,
+            &out.read_cldr(cldr::LIKELY_SUBTAGS)?,
             &languages,
             &scripts.into_iter().map(|s| s.code).collect(),
             &regions(out)?,

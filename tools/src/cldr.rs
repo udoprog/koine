@@ -9,9 +9,11 @@
 //! * `common/supplemental/supplementalData.xml`: the alpha-3 and numeric code
 //!   of each region (`codeMappings`) and the UN M49 containment tree
 //!   (`territoryContainment`), and the week and hour cycle conventions of
-//!   each territory (`weekData`, `timeData`, `measurementData`).
+//!   each territory (`weekData`, `timeData`, `measurementData`), and the
+//!   territories each language is official in (`territoryInfo`).
 //! * `common/supplemental/likelySubtags.xml`: the script a language is most
-//!   likely written in, by itself and in a country.
+//!   likely written in, by itself and in a country, and the region it is most
+//!   likely from.
 //! * `common/supplemental/dayPeriods.xml`: which hours each language's day
 //!   periods, such as "in the morning", cover.
 //! * `common/main/en.xml`: the English names of countries, regions and
@@ -709,6 +711,67 @@ pub fn measurement_data(xml: &str) -> Result<MeasurementData> {
     }
 
     Ok(out)
+}
+
+/// The territories each language is official in as a whole, not only in a part
+/// of them, those where the most people speak it first.
+///
+/// A language is the subtag CLDR uses, with a script after it where it has one
+/// (`pa_Arab`).
+pub fn official_territories(xml: &str) -> Result<BTreeMap<String, Vec<String>>> {
+    let mut out = BTreeMap::<String, Vec<(f64, String)>>::new();
+    // The languages of a territory end before it does.
+    let mut languages = Vec::new();
+
+    for element in elements(xml)? {
+        match (element.parent.as_str(), element.name.as_str()) {
+            ("territory", "languagePopulation") => {
+                let status = element.attr("officialStatus");
+
+                if !matches!(status, Some("official" | "de_facto_official")) {
+                    continue;
+                }
+
+                let language = element
+                    .attr("type")
+                    .context(Message::LanguagePopulationIncomplete)?;
+                let percent = number(element.attr("populationPercent"))?;
+                languages.push((language.to_owned(), percent));
+            }
+            ("territoryInfo", "territory") => {
+                let territory = element
+                    .attr("type")
+                    .context(Message::TerritoryWithoutType)?;
+                let population = number(element.attr("population"))?;
+
+                for (language, percent) in languages.drain(..) {
+                    out.entry(language)
+                        .or_default()
+                        .push((population * percent, territory.to_owned()));
+                }
+            }
+            _ => {}
+        }
+    }
+
+    if out.is_empty() {
+        return Err(Message::NoOfficialLanguages.into());
+    }
+
+    Ok(out
+        .into_iter()
+        .map(|(language, mut territories)| {
+            territories.sort_by(|(a, x), (b, y)| b.total_cmp(a).then_with(|| x.cmp(y)));
+            (language, territories.into_iter().map(|(_, t)| t).collect())
+        })
+        .collect())
+}
+
+fn number(value: Option<&str>) -> Result<f64> {
+    let value = value.context(Message::LanguagePopulationIncomplete)?;
+    value
+        .parse()
+        .with_context(|| Message::Population(value.to_owned()))
 }
 
 /// The English name of each territory, from `en.xml`, leaving out the `alt`
@@ -1670,6 +1733,42 @@ mod tests {
         assert_eq!(data.temperature["LR"], "metric");
         assert!(!data.temperature.contains_key("US"));
         assert_eq!(data.paper_size["CA"], "US-Letter");
+    }
+
+    #[test]
+    fn official_territories_are_ordered_by_speakers() {
+        let xml = r#"<supplementalData><territoryInfo>
+            <territory type="FI" population="1000">
+                <languagePopulation type="sv" populationPercent="5" officialStatus="official"/>
+                <languagePopulation type="en" populationPercent="70"/>
+                <languagePopulation type="sms" populationPercent="1" officialStatus="official_regional"/>
+            </territory>
+            <territory type="SE" population="2000">
+                <languagePopulation type="sv" populationPercent="95.5" officialStatus="de_facto_official"/>
+            </territory>
+            <territory type="AX" population="100">
+                <languagePopulation type="sv" populationPercent="50" officialStatus="official"/>
+            </territory>
+        </territoryInfo></supplementalData>"#;
+
+        let found = official_territories(xml).unwrap();
+        assert_eq!(found.len(), 1);
+        // Those with as many speakers are ordered by code.
+        assert_eq!(found["sv"], ["SE", "AX", "FI"]);
+
+        let error = |xml: &str| official_territories(xml).unwrap_err().to_string();
+        assert_eq!(
+            error("<supplementalData/>"),
+            "supplementalData.xml has no official languages"
+        );
+        assert_eq!(
+            error(&xml.replace("95.5", "most")),
+            "\"most\" is not a population"
+        );
+        assert_eq!(
+            error(&xml.replace(r#" population="100""#, "")),
+            "A territory or languagePopulation lacks an attribute"
+        );
     }
 
     #[test]

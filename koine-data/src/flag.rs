@@ -1,7 +1,8 @@
 //! The countries whose flags can stand for locales.
 //!
-//! This is a judgement and not from a standard, so which flags a locale has,
-//! their order and the primary one can change from one release to another; see
+//! They are derived from which countries speak a language, with exceptions by
+//! hand, and not from a standard. Which flags a locale has, their order and the
+//! primary one can change from one release to another; see
 //! [Stability of the data](crate#stability-of-the-data).
 
 use core::fmt;

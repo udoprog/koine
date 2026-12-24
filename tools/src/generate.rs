@@ -139,7 +139,8 @@ struct RawLanguageRow {
 }
 
 /// A row of the hand-maintained flags: a locale, and the countries whose flags
-/// can stand for it, separated by spaces with the primary one first.
+/// can stand for it, separated by spaces with the primary one first. They
+/// replace those from CLDR.
 #[derive(Debug, Deserialize)]
 struct FlagRow {
     locale: String,
@@ -170,14 +171,22 @@ pub fn language_module(tab: &str) -> Result<String> {
 /// language, script and region, with `BY_LOCALE` to find them, and the distinct
 /// `COUNTRIES`.
 ///
+/// Every language with an ISO 639-1 code has the flag of the country CLDR finds
+/// it most likely to be from, followed by those of the countries it is official
+/// in. The rows of `csv` replace the flags of a language, or add another locale.
+/// One with the flags from CLDR is an error, so that only exceptions are kept.
+///
 /// A locale of a country is an error, as it always has the flag of that.
 pub fn flag_module(
     csv: &str,
+    supplemental_xml: &str,
+    likely_xml: &str,
     languages: &LanguageCodes,
     scripts: &BTreeSet<String>,
     regions: &Regions,
     countries: &BTreeSet<String>,
 ) -> Result<String> {
+    let mut from_cldr = cldr_flags(supplemental_xml, likely_xml, languages, countries)?;
     let mut entries = BTreeMap::new();
     let mut distinct = BTreeSet::new();
     let mut reader = csv::Reader::from_reader(csv.as_bytes());
@@ -223,7 +232,12 @@ pub fn flag_module(
             return Err(Message::NoFlags(locale).into());
         }
 
-        distinct.extend(flags.iter().cloned());
+        if script.is_none()
+            && region.is_none()
+            && from_cldr.remove(language).as_ref() == Some(&flags)
+        {
+            return Err(Message::FlagsRedundant(locale).into());
+        }
 
         let key = (
             language.to_owned(),
@@ -236,10 +250,25 @@ pub fn flag_module(
         }
     }
 
+    for (language, flags) in from_cldr {
+        if flags.is_empty() {
+            return Err(Message::FlagsMissing(language).into());
+        }
+
+        entries.insert((language, String::new(), String::new()), flags);
+    }
+
+    for flags in entries.values() {
+        distinct.extend(flags.iter().cloned());
+    }
+
     let mut o = String::new();
     write_header(
         &mut o,
-        &["data/locale-flags.csv, maintained by hand in this repository"],
+        &[
+            "data/cldr/common/supplemental/likelySubtags.xml and supplementalData.xml",
+            "data/locale-flags.csv, the exceptions maintained by hand in this repository",
+        ],
     )?;
     writeln!(o, "use super::Row;")?;
     writeln!(o)?;
@@ -444,6 +473,37 @@ pub fn script_module(scripts: &[cldr::Script]) -> Result<String> {
     writeln!(o)?;
     index::write(&mut o, "BY_CODE", &by_code)?;
     Ok(o)
+}
+
+/// The flags CLDR gives each language with an ISO 639-1 code, by its ISO 639-3
+/// id. Empty if it has no country for one.
+fn cldr_flags(
+    supplemental_xml: &str,
+    likely_xml: &str,
+    languages: &LanguageCodes,
+    countries: &BTreeSet<String>,
+) -> Result<BTreeMap<String, Vec<String>>> {
+    let likely = cldr::likely_regions(likely_xml)?;
+    let official = cldr::official_territories(supplemental_xml)?;
+    let mut out = BTreeMap::new();
+
+    for (code, id) in &languages.by_part1 {
+        let mut flags = Vec::new();
+
+        for country in likely
+            .get(code)
+            .into_iter()
+            .chain(official.get(code).into_iter().flatten())
+        {
+            if countries.contains(country) && !flags.contains(country) {
+                flags.push(country.clone());
+            }
+        }
+
+        out.insert(id.clone(), flags);
+    }
+
+    Ok(out)
 }
 
 /// The ISO 639-3 ids of the language table, and the ISO 639-1 code -> id map.
@@ -1673,17 +1733,51 @@ mod tests {
         let scripts = BTreeSet::from(["Hant".to_owned()]);
         let regions = fixture_regions();
 
+        let tab = include_str!("../../data/language/iso-639-3.tab");
+        let tab = tab
+            .lines()
+            .filter(|line| {
+                ["Id", "eng", "epo", "spa", "swe", "zho"]
+                    .contains(&line.split('\t').next().unwrap())
+            })
+            .collect::<Vec<_>>()
+            .join("\n");
+        let languages = super::language_codes(&tab).unwrap();
+
+        let likely = r#"<supplementalData><likelySubtags>
+            <likelySubtag from="en" to="en_Latn_US"/>
+            <likelySubtag from="eo" to="eo_Latn_001"/>
+            <likelySubtag from="es" to="es_Latn_MX"/>
+            <likelySubtag from="sv" to="sv_Latn_SE"/>
+            <likelySubtag from="zh" to="zh_Hans_GB"/>
+        </likelySubtags></supplementalData>"#;
+        let supplemental = r#"<supplementalData><territoryInfo>
+            <territory type="GB" population="100">
+                <languagePopulation type="en" populationPercent="99" officialStatus="official"/>
+                <languagePopulation type="es" populationPercent="1"/>
+            </territory>
+            <territory type="IC" population="1000">
+                <languagePopulation type="es" populationPercent="99" officialStatus="official"/>
+            </territory>
+            <territory type="US" population="10">
+                <languagePopulation type="en" populationPercent="99" officialStatus="official"/>
+                <languagePopulation type="es" populationPercent="9" officialStatus="official"/>
+            </territory>
+        </territoryInfo></supplementalData>"#;
+
         let module = |rows: &str| {
             super::flag_module(
                 &format!("locale,flags\n{rows}"),
-                &languages(),
+                supplemental,
+                likely,
+                &languages,
                 &scripts,
                 &regions,
                 &countries,
             )
         };
 
-        let found = module("sv,SE\nen,US GB\nzh-Hant-419,MX\nes-419,MX\n").unwrap();
+        let found = module("eo,SE GB\nsv,GB SE\nzh-Hant-419,MX\nes-419,MX\n").unwrap();
 
         let entries = found
             .lines()
@@ -1695,8 +1789,11 @@ mod tests {
             entries,
             [
                 r#"Row { language: "eng", script: "", region: "", flags: &["US", "GB"] },"#,
+                r#"Row { language: "epo", script: "", region: "", flags: &["SE", "GB"] },"#,
+                r#"Row { language: "spa", script: "", region: "", flags: &["MX", "US"] },"#,
                 r#"Row { language: "spa", script: "", region: "419", flags: &["MX"] },"#,
-                r#"Row { language: "swe", script: "", region: "", flags: &["SE"] },"#,
+                r#"Row { language: "swe", script: "", region: "", flags: &["GB", "SE"] },"#,
+                r#"Row { language: "zho", script: "", region: "", flags: &["GB"] },"#,
                 r#"Row { language: "zho", script: "Hant", region: "419", flags: &["MX"] },"#,
             ]
         );
@@ -1714,6 +1811,14 @@ mod tests {
                 "locale-flags.csv gives en the flag of \"us\", which is not an ISO 3166-1 country in the vendored CLDR data",
             ),
             ("en,US\neng,GB", "eng names the same locale as another"),
+            (
+                "en,US GB",
+                "locale-flags.csv gives en the flags it already has from CLDR; remove it",
+            ),
+            (
+                "en,US",
+                "CLDR has no country for epo, so it needs flags in locale-flags.csv",
+            ),
         ] {
             assert_eq!(module(rows).unwrap_err().to_string(), error);
         }

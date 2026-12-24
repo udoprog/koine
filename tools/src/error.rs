@@ -1,6 +1,6 @@
 use std::fmt;
 use std::io;
-use std::num::{ParseIntError, TryFromIntError};
+use std::num::{ParseFloatError, ParseIntError, TryFromIntError};
 use std::path::PathBuf;
 use std::string::FromUtf8Error;
 
@@ -33,6 +33,7 @@ enum Source {
     Csv(csv::Error),
     Format(fmt::Error),
     Http(reqwest::Error),
+    Float(ParseFloatError),
     Int(ParseIntError),
     Io(io::Error),
     Json(serde_json::Error),
@@ -96,6 +97,16 @@ pub enum Message {
     FlagTwice { locale: String, country: String },
     #[message("locale-flags.csv gives {0} no flags")]
     NoFlags(String),
+    #[message("CLDR has no country for {0}, so it needs flags in locale-flags.csv")]
+    FlagsMissing(String),
+    #[message("locale-flags.csv gives {0} the flags it already has from CLDR; remove it")]
+    FlagsRedundant(String),
+    #[message("A territory or languagePopulation lacks an attribute")]
+    LanguagePopulationIncomplete,
+    #[message("supplementalData.xml has no official languages")]
+    NoOfficialLanguages,
+    #[message("{0:?} is not a population")]
+    Population(String),
     #[message("Formatting a generated table")]
     Formatting,
     #[message("A group without type")]

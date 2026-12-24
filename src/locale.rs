@@ -626,9 +626,9 @@ impl Locale {
     /// [`Locale::DEFAULT`] and a language with none listed.
     ///
     /// **The lists can change from one release to another**, their order and the
-    /// primary flag included. They are a judgement maintained by hand, not from a
-    /// standard, and not every country that speaks a language is listed for it:
-    /// see [Stability of the data](crate#stability-of-the-data).
+    /// primary flag included. They are derived from where a language is spoken, with
+    /// exceptions by hand, and not from a standard. Not every country that speaks a
+    /// language is listed for it: see [Stability of the data](crate#stability-of-the-data).
     ///
     /// koine ships no flags to draw. [`koine::locale::flags`](flags) are those
     /// there can be here without a country.
@@ -1558,16 +1558,12 @@ mod tests {
         }
     }
 
-    /// Every language with an ISO 639-1 code has a flag, which is what keeps
-    /// `data/locale-flags.csv` complete when SIL adds one.
+    /// Every language with an ISO 639-1 code has a flag.
     #[test]
     fn every_part1_language_has_a_flag() {
         for entry in crate::language::iter().filter(|e| e.part1().is_some()) {
             let locale = Locale::new(entry.to_language(), Country::DEFAULT);
-            assert!(
-                locale.flag().is_some(),
-                "{locale} is missing from data/locale-flags.csv"
-            );
+            assert!(locale.flag().is_some(), "{locale}");
         }
     }
 

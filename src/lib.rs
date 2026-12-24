@@ -143,10 +143,10 @@
 //! to get newer data. Its versions name the date of the data, such as
 //! `1.0.0+20261224`.
 //!
-//! Languages are from the ISO 639-3 code tables of [SIL International], tag aliases
-//! from the [language subtag registry] of IANA, and flags are chosen by hand.
-//! Everything else is from [Unicode CLDR], under the [Unicode License v3]. See
-//! [koine-data] for what is taken from each, and on which terms.
+//! Languages are from the ISO 639-3 code tables of [SIL International], and tag
+//! aliases from the [language subtag registry] of IANA. Everything else is from
+//! [Unicode CLDR], under the [Unicode License v3], with some flags chosen by hand.
+//! See [koine-data] for what is taken from each, and on which terms.
 //!
 //! [koine-data]: https://docs.rs/koine-data
 //! [SIL International]: https://iso639-3.sil.org
