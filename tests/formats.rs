@@ -1,10 +1,7 @@
 //! The value types encode as their string forms, and are stored in sqll as
 //! integers.
 
-#![cfg(all(
-    feature = "locale",
-    any(feature = "serde", feature = "musli02", feature = "sqll")
-))]
+#![cfg(all(feature = "locale", any(feature = "serde", feature = "sqll")))]
 
 use koine::{Country, Language, Locale, Region, Script};
 
@@ -81,121 +78,145 @@ fn serde_keeps_codes_missing_from_the_tables() {
     assert!(serde_json::from_str::<Region>(r#""9999""#).is_err());
 }
 
-/// The musli tests, against the musli named `$musli` under `$feature`.
-macro_rules! musli_tests {
-    ($feature:literal, $musli:ident, $module:ident) => {
-        #[cfg(feature = $feature)]
-        mod $module {
-            use super::*;
+/// The types have no musli impls of their own, and are encoded through serde.
+#[cfg(feature = "serde")]
+mod musli_serde {
+    use musli::{Decode, Encode};
 
-            #[test]
-            fn musli_uses_the_string_form() {
-                let value = (Language::ENG, Country::US, Locale::EN_US, Locale::DEFAULT);
-                let json = ::$musli::json::to_string(&value).unwrap();
-                assert_eq!(json, r#"["eng","US","en-US","default"]"#);
-                assert_eq!(
-                    ::$musli::json::from_str::<(Language, Country, Locale, Locale)>(&json).unwrap(),
-                    value
-                );
-            }
+    use super::*;
 
-            #[test]
-            fn musli_regions() {
-                // The longest a locale gets: 3 letters, 4 letters and 3 digits.
-                let locale = Locale::new(Language::new(b"yue"), Country::DEFAULT)
-                    .with_script(Script::HANT)
-                    .with_region(Region::LATIN_AMERICA);
-                let value = (Region::LATIN_AMERICA, Region::new(b"XK"), locale);
-                let bytes = ::$musli::storage::to_vec(&value).unwrap();
-                assert_eq!(
-                    ::$musli::storage::from_slice::<(Region, Region, Locale)>(&bytes).unwrap(),
-                    value
-                );
-                let json = ::$musli::json::to_string(&value).unwrap();
-                assert_eq!(json, r#"["419","XK","yue-Hant-419"]"#);
-            }
+    #[derive(Debug, PartialEq, Encode, Decode)]
+    #[musli(
+        transparent,
+        bound = {T: serde::Serialize},
+        decode_bound = {T: serde::de::DeserializeOwned}
+    )]
+    struct Serde<T> {
+        #[musli(with = musli::serde)]
+        value: T,
+    }
 
-            #[test]
-            fn musli_scripts() {
-                let locale = Locale::new(Language::new(b"yue"), Country::new(b"HK"))
-                    .with_script(Script::HANT);
-                let value = (Script::HANT, locale);
-                let bytes = ::$musli::storage::to_vec(&value).unwrap();
-                assert_eq!(
-                    ::$musli::storage::from_slice::<(Script, Locale)>(&bytes).unwrap(),
-                    value
-                );
-                let json = ::$musli::json::to_string(&value).unwrap();
-                assert_eq!(json, r#"["Hant","yue-Hant-HK"]"#);
-            }
+    #[test]
+    fn musli_uses_the_string_form() {
+        let value = (Language::ENG, Country::US, Locale::EN_US, Locale::DEFAULT);
+        let json = musli::json::to_string(&Serde { value: &value }).unwrap();
+        assert_eq!(json, r#"["eng","US","en-US","default"]"#);
+        assert_eq!(
+            musli::json::from_str::<Serde<(Language, Country, Locale, Locale)>>(&json)
+                .unwrap()
+                .value,
+            value
+        );
+    }
 
-            /// `["eng","US","en-US","default"]` in the storage format.
-            const STORAGE: &[u8] = &[
-                4, 3, 101, 110, 103, 2, 85, 83, 5, 101, 110, 45, 85, 83, 7, 100, 101, 102, 97, 117,
-                108, 116,
-            ];
+    #[test]
+    fn musli_regions() {
+        // The longest a locale gets: 3 letters, 4 letters and 3 digits.
+        let locale = Locale::new(Language::new(b"yue"), Country::DEFAULT)
+            .with_script(Script::HANT)
+            .with_region(Region::LATIN_AMERICA);
+        let value = (Region::LATIN_AMERICA, Region::new(b"XK"), locale);
+        let bytes = musli::storage::to_vec(&Serde { value: &value }).unwrap();
+        assert_eq!(
+            musli::storage::from_slice::<Serde<(Region, Region, Locale)>>(&bytes)
+                .unwrap()
+                .value,
+            value
+        );
+        let json = musli::json::to_string(&Serde { value: &value }).unwrap();
+        assert_eq!(json, r#"["419","XK","yue-Hant-419"]"#);
+    }
 
-            /// The same in the wire format.
-            const WIRE: &[u8] = &[
-                132, 67, 101, 110, 103, 66, 85, 83, 69, 101, 110, 45, 85, 83, 71, 100, 101, 102,
-                97, 117, 108, 116,
-            ];
+    #[test]
+    fn musli_scripts() {
+        let locale =
+            Locale::new(Language::new(b"yue"), Country::new(b"HK")).with_script(Script::HANT);
+        let value = (Script::HANT, locale);
+        let bytes = musli::storage::to_vec(&Serde { value: &value }).unwrap();
+        assert_eq!(
+            musli::storage::from_slice::<Serde<(Script, Locale)>>(&bytes)
+                .unwrap()
+                .value,
+            value
+        );
+        let json = musli::json::to_string(&Serde { value: &value }).unwrap();
+        assert_eq!(json, r#"["Hant","yue-Hant-HK"]"#);
+    }
 
-            /// The encoded bytes are pinned, so a change to how the impls
-            /// encode cannot change the wire format unnoticed.
-            #[test]
-            fn musli_encoding_is_pinned() {
-                let value = (Language::ENG, Country::US, Locale::EN_US, Locale::DEFAULT);
-                let storage = ::$musli::storage::to_vec(&value).unwrap();
-                let wire = ::$musli::wire::to_vec(&value).unwrap();
-                assert_eq!(storage, STORAGE);
-                assert_eq!(wire, WIRE);
-                assert_eq!(
-                    ::$musli::storage::from_slice::<(Language, Country, Locale, Locale)>(&storage)
-                        .unwrap(),
-                    value
-                );
-                assert_eq!(
-                    ::$musli::wire::from_slice::<(Language, Country, Locale, Locale)>(&wire)
-                        .unwrap(),
-                    value
-                );
-            }
+    /// `["eng","US","en-US","default"]` in the storage format.
+    const STORAGE: &[u8] = &[
+        4, 3, 101, 110, 103, 2, 85, 83, 5, 101, 110, 45, 85, 83, 7, 100, 101, 102, 97, 117, 108,
+        116,
+    ];
 
-            #[test]
-            fn musli_decode_parses_and_reports_errors() {
-                assert_eq!(
-                    ::$musli::json::from_str::<Language>(r#""en""#).unwrap(),
-                    Language::ENG
-                );
-                assert_eq!(
-                    ::$musli::json::from_str::<Country>(r#""us""#).unwrap(),
-                    Country::US
-                );
-                let err = ::$musli::json::from_str::<Locale>(r#""en-USA""#).unwrap_err();
-                assert!(err.to_string().contains("malformed locale code"), "{err}");
-                assert!(::$musli::json::from_str::<Language>(r#""zz""#).is_err());
-                assert!(::$musli::json::from_str::<Country>(r#""USA""#).is_err());
-            }
+    /// The same in the wire format.
+    const WIRE: &[u8] = &[
+        132, 67, 101, 110, 103, 66, 85, 83, 69, 101, 110, 45, 85, 83, 71, 100, 101, 102, 97, 117,
+        108, 116,
+    ];
 
-            #[test]
-            fn musli_keeps_codes_missing_from_the_tables() {
-                type Values = (Language, Script, Country, Region, Region, Locale);
+    /// The encoded bytes are pinned, so a change to how the impls
+    /// encode cannot change the wire format unnoticed.
+    #[test]
+    fn musli_encoding_is_pinned() {
+        let value = (Language::ENG, Country::US, Locale::EN_US, Locale::DEFAULT);
+        let storage = musli::storage::to_vec(&Serde { value: &value }).unwrap();
+        let wire = musli::wire::to_vec(&Serde { value: &value }).unwrap();
+        assert_eq!(storage, STORAGE);
+        assert_eq!(wire, WIRE);
+        assert_eq!(
+            musli::storage::from_slice::<Serde<(Language, Country, Locale, Locale)>>(&storage)
+                .unwrap()
+                .value,
+            value
+        );
+        assert_eq!(
+            musli::wire::from_slice::<Serde<(Language, Country, Locale, Locale)>>(&wire)
+                .unwrap()
+                .value,
+            value
+        );
+    }
 
-                let json = r#"["qqq","Qqqq","QQ","QQ","999","qqq-Qqqq-QQ"]"#;
-                let values = ::$musli::json::from_str::<Values>(json).unwrap();
-                assert_eq!(::$musli::json::to_string(&values).unwrap(), json);
-                let bytes = ::$musli::storage::to_vec(&values).unwrap();
-                assert_eq!(
-                    ::$musli::storage::from_slice::<Values>(&bytes).unwrap(),
-                    values
-                );
-            }
-        }
-    };
+    #[test]
+    fn musli_decode_parses_and_reports_errors() {
+        assert_eq!(
+            musli::json::from_str::<Serde<Language>>(r#""en""#)
+                .unwrap()
+                .value,
+            Language::ENG
+        );
+        assert_eq!(
+            musli::json::from_str::<Serde<Country>>(r#""us""#)
+                .unwrap()
+                .value,
+            Country::US
+        );
+        let err = musli::json::from_str::<Serde<Locale>>(r#""en-USA""#).unwrap_err();
+        assert!(err.to_string().contains("malformed locale code"), "{err}");
+        assert!(musli::json::from_str::<Serde<Language>>(r#""zz""#).is_err());
+        assert!(musli::json::from_str::<Serde<Country>>(r#""USA""#).is_err());
+    }
+
+    #[test]
+    fn musli_keeps_codes_missing_from_the_tables() {
+        type Values = (Language, Script, Country, Region, Region, Locale);
+
+        let json = r#"["qqq","Qqqq","QQ","QQ","999","qqq-Qqqq-QQ"]"#;
+        let values = musli::json::from_str::<Serde<Values>>(json).unwrap().value;
+        assert_eq!(
+            musli::json::to_string(&Serde { value: &values }).unwrap(),
+            json
+        );
+        let bytes = musli::storage::to_vec(&Serde { value: &values }).unwrap();
+        assert_eq!(
+            musli::storage::from_slice::<Serde<Values>>(&bytes)
+                .unwrap()
+                .value,
+            values
+        );
+    }
 }
-
-musli_tests!("musli02", musli, musli02_tests);
 
 #[cfg(feature = "sqll")]
 #[allow(clippy::arithmetic_side_effects)]

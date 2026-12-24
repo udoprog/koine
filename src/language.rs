@@ -523,48 +523,6 @@ impl<'de> serde::Deserialize<'de> for Language {
     }
 }
 
-#[cfg(feature = "musli02")]
-#[cfg_attr(koine_docsrs, doc(cfg(feature = "musli02")))]
-impl<M> musli_core02::Encode<M> for Language {
-    type Encode = Self;
-
-    #[inline]
-    fn encode<E>(&self, encoder: E) -> Result<(), E::Error>
-    where
-        E: musli_core02::Encoder<Mode = M>,
-    {
-        // Not `musli::display::encode`, which formats into a buffer
-        // allocated through `Encoder::collect_string`: the code is
-        // already a `&str`.
-        encoder.encode_string(self.as_str())
-    }
-
-    #[inline]
-    fn as_encode(&self) -> &Self::Encode {
-        self
-    }
-}
-
-/// From the string form, keeping a well-formed code that is missing from the
-/// tables; see [Serialization](crate#serialization).
-#[cfg(feature = "musli02")]
-#[cfg_attr(koine_docsrs, doc(cfg(feature = "musli02")))]
-impl<'de, M, A> musli_core02::Decode<'de, M, A> for Language
-where
-    A: musli_core02::Allocator,
-{
-    #[inline]
-    fn decode<D>(decoder: D) -> Result<Self, D::Error>
-    where
-        D: musli_core02::Decoder<'de, Mode = M, Allocator = A>,
-    {
-        let cx = decoder.cx();
-        decoder.decode_unsized(|code: &str| {
-            Language::decode(code).map_err(|error| musli_core02::Context::message(cx, error))
-        })
-    }
-}
-
 /// Stored as an integer; see [Storage in SQLite](crate#storage-in-sqlite).
 #[cfg(feature = "sqll")]
 #[cfg_attr(koine_docsrs, doc(cfg(feature = "sqll")))]

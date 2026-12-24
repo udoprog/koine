@@ -65,7 +65,6 @@ koine = "1.0.0"
 | `defaults` | no | The conventions of a region or locale, such as the first day of the week and the hour cycle. See [`defaults`]. |
 | `dates` | no | The date and time patterns of a locale and the names in them. See [`dates`]. |
 | `serde` | no | Serialize with serde. |
-| `musli02` | no | Encode with musli 0.2. |
 | `sqll` | no | Store in SQLite with sqll. |
 | `jiff` | no | Format jiff dates and times in a locale. See [`dates::Pattern`]. |
 | `yew023` | no | Use as text in yew 0.23, and a [`Locale`] as an attribute. |
@@ -91,9 +90,9 @@ koine = { version = "1.0.0", default-features = false, features = ["std", "count
 
 ## Serialization
 
-With the `serde` and `musli02` features, types are serialized as the strings they
-display as: `"eng"`, `"Latn"`, `"SE"`, `"419"`, `"es-419"`, and `"default"` for a
-`DEFAULT` value. This format is stable.
+With the `serde` feature, types are serialized as the strings they display as:
+`"eng"`, `"Latn"`, `"SE"`, `"419"`, `"es-419"`, and `"default"` for a `DEFAULT`
+value. This format is stable.
 
 They are read back in any case, and a well-formed code that is not in the tables
 is kept, so that what you have serialized still reads after an update of the data
@@ -101,6 +100,9 @@ drops a code. A misspelt code such as `"ZZ"` is therefore not an error: for inpu
 that has to name a known code, deserialize a string and parse it, which also
 rejects `"default"`. A language code of 2 letters that is not in the table is an
 error, as only the table can tell which language it is.
+
+To encode the types with [musli], turn on its `serde` feature as well, and mark each
+field with `#[musli(with = musli::serde)]`.
 
 <br>
 
@@ -152,6 +154,7 @@ terms.
 [koine-data]: https://docs.rs/koine-data
 [SIL International]: https://iso639-3.sil.org
 [language subtag registry]: https://www.iana.org/assignments/language-subtag-registry
+[musli]: https://docs.rs/musli
 [Unicode CLDR]: https://cldr.unicode.org
 [Unicode License v3]: https://www.unicode.org/license.txt
 

@@ -872,7 +872,7 @@ impl Locale {
 
     /// As [`Locale::parse`], but keeping well-formed codes that are missing from
     /// the current tables, for reading back what was serialized with others.
-    #[cfg(any(feature = "serde", feature = "musli02", test))]
+    #[cfg(any(feature = "serde", test))]
     fn decode(code: &str) -> Result<Self, ParseLocaleErr> {
         Self::parse_with(code, Language::decode, Script::decode, Region::decode)
     }
@@ -1181,59 +1181,6 @@ impl<'de> serde::Deserialize<'de> for Locale {
         deserializer.deserialize_str(Visitor)
     }
 }
-
-/// musli `Encode` and `Decode` as the string form, against the musli-core
-/// named `$musli` under `$feature`.
-macro_rules! locale_musli {
-    ($feature:literal, $musli:ident) => {
-        #[cfg(feature = $feature)]
-        #[cfg_attr(koine_docsrs, doc(cfg(feature = $feature)))]
-        impl<M> $musli::Encode<M> for Locale {
-            type Encode = Self;
-
-            #[inline]
-            fn encode<E>(&self, encoder: E) -> Result<(), E::Error>
-            where
-                E: $musli::Encoder<Mode = M>,
-            {
-                // Not `musli::display::encode`: it formats through
-                // `Encoder::collect_string`, which allocates a buffer from the
-                // context's allocator.
-                let buf = self.to_buf().map_err(|_| {
-                    $musli::Context::message(encoder.cx(), "locale longer than expected")
-                })?;
-                encoder.encode_string(buf.as_str())
-            }
-
-            #[inline]
-            fn as_encode(&self) -> &Self::Encode {
-                self
-            }
-        }
-
-        /// From the string form, keeping well-formed codes that are missing from
-        /// the tables; see [Serialization](crate#serialization).
-        #[cfg(feature = $feature)]
-        #[cfg_attr(koine_docsrs, doc(cfg(feature = $feature)))]
-        impl<'de, M, A> $musli::Decode<'de, M, A> for Locale
-        where
-            A: $musli::Allocator,
-        {
-            #[inline]
-            fn decode<D>(decoder: D) -> Result<Self, D::Error>
-            where
-                D: $musli::Decoder<'de, Mode = M, Allocator = A>,
-            {
-                let cx = decoder.cx();
-                decoder.decode_unsized(|code: &str| {
-                    Locale::decode(code).map_err(|error| $musli::Context::message(cx, error))
-                })
-            }
-        }
-    };
-}
-
-locale_musli!("musli02", musli_core02);
 
 /// A fixed buffer to format into without allocating.
 #[derive(Default)]
