@@ -3,8 +3,8 @@
 //! Updating koine's data is: `cargo run -p tools -- download`, then
 //! `cargo run -p tools`, then review the diff. When a table changes, that
 //! also raises the patch version of koine-data and dates it today.
-//! `data/locale-flags.csv` has the locales whose flags are not those from CLDR.
-//! It is maintained by hand; no command here ever writes it.
+//! `data/locale-flags.csv` is maintained by hand. Only `seed-flags` writes it, to
+//! add the flags from CLDR it lacks after those it has, which it never changes.
 
 use std::fs;
 use std::io::{self, Write as _};
@@ -33,7 +33,7 @@ const LANGUAGES_TAB: &str = "data/language/iso-639-3.tab";
 const REGISTRY: &str = "data/language/language-subtag-registry";
 const CLDR_DIR: &str = "data/cldr";
 
-// Hand-maintained source data. Read by the regenerate step, never written.
+// Hand-maintained source data. Only `seed-flags` writes it, to add what it lacks.
 const LOCALE_FLAGS: &str = "data/locale-flags.csv";
 
 /// Its version is raised when a table changes.
@@ -83,6 +83,10 @@ enum Command {
     Locale,
     /// Regenerate `koine-data/src/flag/generated.rs`.
     Flag,
+    /// Add the flags from CLDR which `data/locale-flags.csv` lacks, after those it
+    /// has for a language. With `--check`, list them and fail instead. Regenerate
+    /// afterwards and review the diff.
+    SeedFlags,
     /// Regenerate `koine-data/src/tag/generated.rs`.
     Tag,
     /// Regenerate `koine-data/src/defaults/generated.rs`.
@@ -142,6 +146,7 @@ fn run() -> Result<()> {
         Some(Command::Script) => generate_script(&mut out)?,
         Some(Command::Locale) => generate_locale(&mut out)?,
         Some(Command::Flag) => generate_flag(&mut out)?,
+        Some(Command::SeedFlags) => seed_flags(&mut out)?,
         Some(Command::Tag) => generate_tag(&mut out)?,
         Some(Command::Defaults) => generate_defaults(&mut out)?,
         Some(Command::Dates) => generate_dates(&mut out)?,
@@ -187,22 +192,39 @@ fn generate_language(out: &mut Output<'_>) -> Result<()> {
 }
 
 fn generate_flag(out: &mut Output<'_>) -> Result<()> {
-    let languages = generate::language_codes(&out.read(LANGUAGES_TAB)?)?;
-    let scripts = cldr::scripts(&out.read_cldr(cldr::ENGLISH)?)?;
-    let countries = countries(out)?.into_iter().map(|c| c.alpha2).collect();
+    let module = generate::flag_module(&out.read(LOCALE_FLAGS)?, &flag_codes(out)?)?;
+    out.write(FLAG_GENERATED, &module)
+}
 
-    out.write(
-        FLAG_GENERATED,
-        &generate::flag_module(
-            &out.read(LOCALE_FLAGS)?,
-            &out.read_cldr(cldr::SUPPLEMENTAL_DATA)?,
-            &out.read_cldr(cldr::LIKELY_SUBTAGS)?,
-            &languages,
-            &scripts.into_iter().map(|s| s.code).collect(),
-            &regions(out)?,
-            &countries,
-        )?,
-    )
+fn seed_flags(out: &mut Output<'_>) -> Result<()> {
+    let (csv, added) = generate::seed_flags(
+        &out.read(LOCALE_FLAGS)?,
+        &out.read_cldr(cldr::SUPPLEMENTAL_DATA)?,
+        &out.read_cldr(cldr::LIKELY_SUBTAGS)?,
+        &flag_codes(out)?,
+    )?;
+
+    for (locale, flags) in &added {
+        let verb = if out.check { "lacks" } else { "gains" };
+        _ = writeln!(io::stdout(), "{locale} {verb} {}", flags.join(" "));
+    }
+
+    if out.check && !added.is_empty() {
+        return Err(Message::FlagsNotSeeded.into());
+    }
+
+    out.write(LOCALE_FLAGS, &csv)
+}
+
+fn flag_codes(out: &Output<'_>) -> Result<generate::FlagCodes> {
+    let scripts = cldr::scripts(&out.read_cldr(cldr::ENGLISH)?)?;
+
+    Ok(generate::FlagCodes {
+        languages: generate::language_codes(&out.read(LANGUAGES_TAB)?)?,
+        scripts: scripts.into_iter().map(|s| s.code).collect(),
+        regions: regions(out)?,
+        countries: countries(out)?.into_iter().map(|c| c.alpha2).collect(),
+    })
 }
 
 fn generate_country(out: &mut Output<'_>) -> Result<()> {
@@ -401,11 +423,6 @@ impl Output<'_> {
     /// Write `body` to `relative`, leaving the file alone (and its mtime
     /// untouched) when it already holds exactly that.
     fn write(&mut self, relative: &str, body: &str) -> Result<()> {
-        // The hand-maintained mapping has no upstream to restore it from.
-        if relative == LOCALE_FLAGS {
-            return Err(Message::ReadOnly(relative.to_owned()).into());
-        }
-
         let path = self.root.join(relative);
 
         if fs::read(&path).is_ok_and(|existing| existing == body.as_bytes()) {

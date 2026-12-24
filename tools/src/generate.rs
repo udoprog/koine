@@ -139,8 +139,7 @@ struct RawLanguageRow {
 }
 
 /// A row of the hand-maintained flags: a locale, and the countries whose flags
-/// can stand for it, separated by spaces with the primary one first. They
-/// replace those from CLDR.
+/// can stand for it, separated by spaces with the primary one first.
 #[derive(Debug, Deserialize)]
 struct FlagRow {
     locale: String,
@@ -167,28 +166,32 @@ pub fn language_module(tab: &str) -> Result<String> {
     Ok(o)
 }
 
-/// Generate `koine-data/src/flag/generated.rs`: the `ENTRIES` table ordered by
-/// language, script and region, with `BY_LOCALE` to find them, and the distinct
-/// `COUNTRIES`.
-///
-/// Every language with an ISO 639-1 code has the flag of the country CLDR finds
-/// it most likely to be from, followed by those of the countries it is official
-/// in. The rows of `csv` replace the flags of a language, or add another locale.
-/// One with the flags from CLDR is an error, so that only exceptions are kept.
+/// The language, script and region of a locale, the last two empty if it has none.
+type FlagKey = (String, String, String);
+
+/// The name of a locale, and flags of it.
+type LocaleFlags = (String, Vec<String>);
+
+/// What the rows of `data/locale-flags.csv` are checked against.
+pub struct FlagCodes {
+    pub languages: LanguageCodes,
+    pub scripts: BTreeSet<String>,
+    pub regions: Regions,
+    pub countries: BTreeSet<String>,
+}
+
+/// Parse the rows of `data/locale-flags.csv`: the name of each locale as it is
+/// written there, and its flags.
 ///
 /// A locale of a country is an error, as it always has the flag of that.
-pub fn flag_module(
-    csv: &str,
-    supplemental_xml: &str,
-    likely_xml: &str,
-    languages: &LanguageCodes,
-    scripts: &BTreeSet<String>,
-    regions: &Regions,
-    countries: &BTreeSet<String>,
-) -> Result<String> {
-    let mut from_cldr = cldr_flags(supplemental_xml, likely_xml, languages, countries)?;
+fn parse_flags(csv: &str, codes: &FlagCodes) -> Result<BTreeMap<FlagKey, LocaleFlags>> {
+    let FlagCodes {
+        languages,
+        scripts,
+        regions,
+        countries,
+    } = codes;
     let mut entries = BTreeMap::new();
-    let mut distinct = BTreeSet::new();
     let mut reader = csv::Reader::from_reader(csv.as_bytes());
 
     for (index, row) in reader.deserialize::<FlagRow>().enumerate() {
@@ -232,43 +235,102 @@ pub fn flag_module(
             return Err(Message::NoFlags(locale).into());
         }
 
-        if script.is_none()
-            && region.is_none()
-            && from_cldr.remove(language).as_ref() == Some(&flags)
-        {
-            return Err(Message::FlagsRedundant(locale).into());
-        }
-
         let key = (
             language.to_owned(),
             script.unwrap_or_default().to_owned(),
             region.unwrap_or_default().to_owned(),
         );
 
-        if entries.insert(key, flags).is_some() {
+        if entries.insert(key, (locale.clone(), flags)).is_some() {
             return Err(Message::SameLocale(locale).into());
         }
     }
 
-    for (language, flags) in from_cldr {
-        if flags.is_empty() {
-            return Err(Message::FlagsMissing(language).into());
+    Ok(entries)
+}
+
+/// Add the flags from CLDR which `data/locale-flags.csv` lacks for each language
+/// with an ISO 639-1 code: the country it is most likely to be from, followed by
+/// those it is official in, by speakers.
+///
+/// They are added to the end of the row of the language, or as a new row. The
+/// flags already there are kept, in their order.
+///
+/// Returns the new file, and each language added to with what it was given.
+pub fn seed_flags(
+    csv: &str,
+    supplemental_xml: &str,
+    likely_xml: &str,
+    codes: &FlagCodes,
+) -> Result<(String, Vec<LocaleFlags>)> {
+    let likely = cldr::likely_regions(likely_xml)?;
+    let official = cldr::official_territories(supplemental_xml)?;
+    let mut entries = parse_flags(csv, codes)?;
+    let mut added = Vec::new();
+
+    for (code, id) in &codes.languages.by_part1 {
+        let (locale, flags) = entries
+            .entry((id.clone(), String::new(), String::new()))
+            .or_insert_with(|| (code.clone(), Vec::new()));
+        let mut missing = Vec::new();
+
+        for country in likely
+            .get(code)
+            .into_iter()
+            .chain(official.get(code).into_iter().flatten())
+        {
+            if codes.countries.contains(country)
+                && !flags.contains(country)
+                && !missing.contains(country)
+            {
+                missing.push(country.clone());
+            }
         }
 
-        entries.insert((language, String::new(), String::new()), flags);
+        flags.extend(missing.iter().cloned());
+
+        if flags.is_empty() {
+            return Err(Message::NoFlagsToSeed(code.clone()).into());
+        }
+
+        if !missing.is_empty() {
+            added.push((locale.clone(), missing));
+        }
     }
 
-    for flags in entries.values() {
-        distinct.extend(flags.iter().cloned());
+    let rows = entries.into_values().collect::<BTreeMap<_, _>>();
+    let mut o = String::from("locale,flags\n");
+
+    for (locale, flags) in &rows {
+        writeln!(o, "{locale},{}", flags.join(" "))?;
     }
+
+    Ok((o, added))
+}
+
+/// Generate `koine-data/src/flag/generated.rs`: the `ENTRIES` table ordered by
+/// language, script and region, with `BY_LOCALE` to find them, and the distinct
+/// `COUNTRIES`.
+///
+/// Every language with an ISO 639-1 code must have a row in `csv`.
+pub fn flag_module(csv: &str, codes: &FlagCodes) -> Result<String> {
+    let entries = parse_flags(csv, codes)?;
+
+    for (code, id) in &codes.languages.by_part1 {
+        if !entries.contains_key(&(id.clone(), String::new(), String::new())) {
+            return Err(Message::FlagsMissing(code.clone()).into());
+        }
+    }
+
+    let distinct = entries
+        .values()
+        .flat_map(|(_, flags)| flags)
+        .collect::<BTreeSet<_>>();
 
     let mut o = String::new();
     write_header(
         &mut o,
-        &[
-            "data/cldr/common/supplemental/likelySubtags.xml and supplementalData.xml",
-            "data/locale-flags.csv, the exceptions maintained by hand in this repository",
-        ],
+        &["data/locale-flags.csv, maintained by hand in this repository"],
     )?;
     writeln!(o, "use super::Row;")?;
     writeln!(o)?;
@@ -276,7 +338,7 @@ pub fn flag_module(
 
     let mut by_locale = Vec::new();
 
-    for (i, ((language, script, region), flags)) in entries.iter().enumerate() {
+    for (i, ((language, script, region), (_, flags))) in entries.iter().enumerate() {
         writeln!(
             o,
             "    Row {{ language: {language:?}, script: {script:?}, region: {region:?}, flags: &{flags:?} }},"
@@ -473,37 +535,6 @@ pub fn script_module(scripts: &[cldr::Script]) -> Result<String> {
     writeln!(o)?;
     index::write(&mut o, "BY_CODE", &by_code)?;
     Ok(o)
-}
-
-/// The flags CLDR gives each language with an ISO 639-1 code, by its ISO 639-3
-/// id. Empty if it has no country for one.
-fn cldr_flags(
-    supplemental_xml: &str,
-    likely_xml: &str,
-    languages: &LanguageCodes,
-    countries: &BTreeSet<String>,
-) -> Result<BTreeMap<String, Vec<String>>> {
-    let likely = cldr::likely_regions(likely_xml)?;
-    let official = cldr::official_territories(supplemental_xml)?;
-    let mut out = BTreeMap::new();
-
-    for (code, id) in &languages.by_part1 {
-        let mut flags = Vec::new();
-
-        for country in likely
-            .get(code)
-            .into_iter()
-            .chain(official.get(code).into_iter().flatten())
-        {
-            if countries.contains(country) && !flags.contains(country) {
-                flags.push(country.clone());
-            }
-        }
-
-        out.insert(id.clone(), flags);
-    }
-
-    Ok(out)
 }
 
 /// The ISO 639-3 ids of the language table, and the ISO 639-1 code -> id map.
@@ -1765,19 +1796,49 @@ mod tests {
             </territory>
         </territoryInfo></supplementalData>"#;
 
-        let module = |rows: &str| {
-            super::flag_module(
+        let codes = super::FlagCodes {
+            languages,
+            scripts,
+            regions,
+            countries,
+        };
+        let module = |rows: &str| super::flag_module(&format!("locale,flags\n{rows}"), &codes);
+        let seed = |rows: &str| {
+            super::seed_flags(
                 &format!("locale,flags\n{rows}"),
                 supplemental,
                 likely,
-                &languages,
-                &scripts,
-                &regions,
-                &countries,
+                &codes,
             )
         };
 
-        let found = module("eo,SE GB\nsv,GB SE\nzh-Hant-419,MX\nes-419,MX\n").unwrap();
+        // What is missing is added last, so `en` and `sv` keep their order.
+        let (seeded, added) =
+            seed("en,GB\neo,SE GB\nsv,GB SE\nzh-Hant-419,MX\nes-419,MX\n").unwrap();
+        assert_eq!(
+            seeded,
+            "locale,flags\nen,GB US\neo,SE GB\nes,MX US\nes-419,MX\nsv,GB SE\nzh,GB\nzh-Hant-419,MX\n"
+        );
+        let rows = seeded.strip_prefix("locale,flags\n").unwrap();
+        assert_eq!(
+            added,
+            [
+                ("en", vec!["US"]),
+                ("es", vec!["MX", "US"]),
+                ("zh", vec!["GB"])
+            ]
+            .map(|(locale, flags)| (
+                locale.to_owned(),
+                flags.into_iter().map(str::to_owned).collect::<Vec<_>>()
+            ))
+        );
+        assert_eq!(seed(rows).unwrap(), (seeded.clone(), Vec::new()));
+        assert_eq!(
+            seed("").unwrap_err().to_string(),
+            "CLDR has no country for eo, so add it to locale-flags.csv by hand"
+        );
+
+        let found = module(rows).unwrap();
 
         let entries = found
             .lines()
@@ -1788,7 +1849,7 @@ mod tests {
         assert_eq!(
             entries,
             [
-                r#"Row { language: "eng", script: "", region: "", flags: &["US", "GB"] },"#,
+                r#"Row { language: "eng", script: "", region: "", flags: &["GB", "US"] },"#,
                 r#"Row { language: "epo", script: "", region: "", flags: &["SE", "GB"] },"#,
                 r#"Row { language: "spa", script: "", region: "", flags: &["MX", "US"] },"#,
                 r#"Row { language: "spa", script: "", region: "419", flags: &["MX"] },"#,
@@ -1812,12 +1873,8 @@ mod tests {
             ),
             ("en,US\neng,GB", "eng names the same locale as another"),
             (
-                "en,US GB",
-                "locale-flags.csv gives en the flags it already has from CLDR; remove it",
-            ),
-            (
                 "en,US",
-                "CLDR has no country for epo, so it needs flags in locale-flags.csv",
+                "locale-flags.csv has no flags for eo; add them with `cargo run -p tools -- seed-flags`",
             ),
         ] {
             assert_eq!(module(rows).unwrap_err().to_string(), error);

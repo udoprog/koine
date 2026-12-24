@@ -97,10 +97,16 @@ pub enum Message {
     FlagTwice { locale: String, country: String },
     #[message("locale-flags.csv gives {0} no flags")]
     NoFlags(String),
-    #[message("CLDR has no country for {0}, so it needs flags in locale-flags.csv")]
+    #[message("CLDR has no country for {0}, so add it to locale-flags.csv by hand")]
+    NoFlagsToSeed(String),
+    #[message(
+        "locale-flags.csv has no flags for {0}; add them with `cargo run -p tools -- seed-flags`"
+    )]
     FlagsMissing(String),
-    #[message("locale-flags.csv gives {0} the flags it already has from CLDR; remove it")]
-    FlagsRedundant(String),
+    #[message(
+        "locale-flags.csv lacks flags from CLDR; add them with `cargo run -p tools -- seed-flags`"
+    )]
+    FlagsNotSeeded,
     #[message("A territory or languagePopulation lacks an attribute")]
     LanguagePopulationIncomplete,
     #[message("supplementalData.xml has no official languages")]
@@ -217,8 +223,6 @@ pub enum Message {
     ReadingFlags(usize),
     #[message("Reading {0}")]
     ReadingNamed(String),
-    #[message("{0} is maintained by hand and is never written by the tools")]
-    ReadOnly(String),
     #[message("The language subtag registry gives {0} two preferred tags")]
     RegistryConflict(String),
     #[message("The downloaded language subtag registry")]

@@ -1,7 +1,7 @@
 //! The countries whose flags can stand for locales.
 //!
-//! They are derived from which countries speak a language, with exceptions by
-//! hand, and not from a standard. Which flags a locale has, their order and the
+//! They are maintained by hand, seeded from which countries speak a language, and
+//! not from a standard. Which flags a locale has, their order and the
 //! primary one can change from one release to another; see
 //! [Stability of the data](crate#stability-of-the-data).
 

@@ -144,9 +144,10 @@
 //! `1.0.0+20261224`.
 //!
 //! Languages are from the ISO 639-3 code tables of [SIL International], and tag
-//! aliases from the [language subtag registry] of IANA. Everything else is from
-//! [Unicode CLDR], under the [Unicode License v3], with some flags chosen by hand.
-//! See [koine-data] for what is taken from each, and on which terms.
+//! aliases from the [language subtag registry] of IANA. Flags are maintained by
+//! hand, seeded from [Unicode CLDR]. Everything else is from CLDR, under the
+//! [Unicode License v3]. See [koine-data] for what is taken from each, and on which
+//! terms.
 //!
 //! [koine-data]: https://docs.rs/koine-data
 //! [SIL International]: https://iso639-3.sil.org

@@ -650,8 +650,8 @@ impl Locale {
     /// There are none for [`Locale::DEFAULT`] and a language with none listed.
     ///
     /// **The lists can change from one release to another**, their order and the
-    /// primary flag included. They are derived from where a language is spoken, with
-    /// exceptions by hand, and not from a standard. Not every country that speaks a
+    /// primary flag included. They are maintained by hand, seeded from where a language is
+    /// spoken, and not from a standard. Not every country that speaks a
     /// language is listed for it: see [Stability of the data](crate#stability-of-the-data).
     ///
     /// koine ships no flags to draw. [`koine::locale::flags`](flags) are those
