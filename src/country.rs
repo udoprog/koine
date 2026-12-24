@@ -175,10 +175,10 @@ pub fn iter() -> impl ExactSizeIterator<Item = Entry> {
 /// assert!("".parse::<Country>().is_err());
 /// assert!("ZZ".parse::<Country>().is_err());
 ///
-/// // `DEFAULT` does not parse back, but `from_iso` reads it.
+/// // `DEFAULT` does not parse back, but `from_stored` reads it.
 /// assert_eq!(Country::DEFAULT.to_string(), "default");
 /// assert!("default".parse::<Country>().is_err());
-/// assert_eq!(Country::from_iso("default"), Some(Country::DEFAULT));
+/// assert_eq!(Country::from_stored("default"), Some(Country::DEFAULT));
 /// # Ok::<_, koine::country::ParseCountryErr>(())
 /// ```
 ///
@@ -265,7 +265,7 @@ impl core::error::Error for ParseCountryErr {}
 impl Country {
     /// The sentinel for "no value": never a real code. It displays as
     /// `"default"`, which does not parse back: read that with
-    /// [`Country::from_iso`].
+    /// [`Country::from_stored`].
     pub const DEFAULT: Country = Country { code: [0; 4] };
 
     /// Build a country from its raw representation, in any case.
@@ -406,7 +406,7 @@ impl fmt::Display for Country {
 /// As [`Country::from_code`], but saying why on failure.
 ///
 /// An empty string and `"default"` are errors, so [`Country::DEFAULT`] does not
-/// parse back from what it displays as. [`Country::from_iso`] takes both.
+/// parse back from what it displays as. [`Country::from_stored`] takes both.
 impl FromStr for Country {
     type Err = ParseCountryErr;
 
@@ -570,25 +570,25 @@ impl Country {
     /// empty string or `"default"` maps to [`Country::DEFAULT`]. Returns
     /// `None` for anything else.
     ///
-    /// Use this to read back a stored or serialized value, where
-    /// `"default"` has to round-trip. For input that must name a real
-    /// country, such as user or browser input, use [`Country::from_code`].
+    /// Use this only to read back a stored or serialized value, where `"default"`
+    /// has to round-trip. For anything else, such as user or browser input, use
+    /// [`Country::from_code`].
     ///
     /// # Examples
     ///
     /// ```
     /// use koine::Country;
     ///
-    /// assert_eq!(Country::from_iso("us"), Some(Country::US));
-    /// assert_eq!(Country::from_iso(""), Some(Country::DEFAULT));
-    /// assert_eq!(Country::from_iso("USA"), None);
+    /// assert_eq!(Country::from_stored("us"), Some(Country::US));
+    /// assert_eq!(Country::from_stored(""), Some(Country::DEFAULT));
+    /// assert_eq!(Country::from_stored("USA"), None);
     /// ```
     #[inline]
-    pub fn from_iso(code: &str) -> Option<Self> {
+    pub fn from_stored(code: &str) -> Option<Self> {
         Self::parse(code).ok()
     }
 
-    /// As [`Country::from_iso`], saying why on failure.
+    /// As [`Country::from_stored`], saying why on failure.
     pub(crate) fn parse(code: &str) -> Result<Self, ParseCountryErr> {
         let code = code.trim();
 
@@ -610,7 +610,7 @@ impl Country {
     }
 
     /// Build from a 2-letter ISO 3166-1 alpha-2 code (case-insensitive),
-    /// like [`Country::from_iso`], but never returns [`Country::DEFAULT`]:
+    /// like [`Country::from_stored`], but never returns [`Country::DEFAULT`]:
     /// an empty string or `"default"` gives `None`.
     ///
     /// Use this for input that must name a real country, such as user or
@@ -627,7 +627,7 @@ impl Country {
     /// assert_eq!(Country::from_code("USA"), None);
     /// ```
     pub fn from_code(code: &str) -> Option<Self> {
-        Self::from_iso(code).filter(|country| !country.is_default())
+        Self::from_stored(code).filter(|country| !country.is_default())
     }
 
     /// The table [`Entry`] for this country, or `None` for

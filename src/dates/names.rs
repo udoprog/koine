@@ -150,7 +150,7 @@ mod tests {
     use Width::*;
 
     fn l(code: &str) -> Locale {
-        Locale::from_iso(code).unwrap()
+        Locale::from_code(code).unwrap()
     }
 
     #[test]

@@ -138,10 +138,10 @@ pub fn iter() -> impl ExactSizeIterator<Item = Entry> {
 /// assert!("".parse::<Region>().is_err());
 /// assert!("840".parse::<Region>().is_err(), "is US");
 ///
-/// // `DEFAULT` does not parse back, but `from_iso` reads it.
+/// // `DEFAULT` does not parse back, but `from_stored` reads it.
 /// assert_eq!(Region::DEFAULT.to_string(), "default");
 /// assert!("default".parse::<Region>().is_err());
-/// assert_eq!(Region::from_iso("default"), Some(Region::DEFAULT));
+/// assert_eq!(Region::from_stored("default"), Some(Region::DEFAULT));
 /// # Ok::<_, koine::region::ParseRegionErr>(())
 /// ```
 ///
@@ -228,7 +228,7 @@ impl core::error::Error for ParseRegionErr {}
 impl Region {
     /// The sentinel for "no value": never a real code. It displays as
     /// `"default"`, which does not parse back: read that with
-    /// [`Region::from_iso`].
+    /// [`Region::from_stored`].
     pub const DEFAULT: Region = Region { code: [0; 4] };
 
     /// Build a region from its raw representation, in any case.
@@ -367,7 +367,7 @@ impl fmt::Display for Region {
 /// As [`Region::from_code`], but saying why on failure.
 ///
 /// An empty string and `"default"` are errors, so [`Region::DEFAULT`] does not
-/// parse back from what it displays as. [`Region::from_iso`] takes both.
+/// parse back from what it displays as. [`Region::from_stored`] takes both.
 impl FromStr for Region {
     type Err = ParseRegionErr;
 
@@ -542,25 +542,25 @@ impl Region {
     /// string or `"default"` maps to [`Region::DEFAULT`]. Returns `None` for
     /// anything else.
     ///
-    /// Use this to read back a stored or serialized value, where `"default"` has
-    /// to round-trip. For input that must name a real region, such as user or
-    /// browser input, use [`Region::from_code`].
+    /// Use this only to read back a stored or serialized value, where `"default"`
+    /// has to round-trip. For anything else, such as user or browser input, use
+    /// [`Region::from_code`].
     ///
     /// # Examples
     ///
     /// ```
     /// use koine::Region;
     ///
-    /// assert_eq!(Region::from_iso("419"), Some(Region::LATIN_AMERICA));
-    /// assert_eq!(Region::from_iso(""), Some(Region::DEFAULT));
-    /// assert_eq!(Region::from_iso("USA"), None);
+    /// assert_eq!(Region::from_stored("419"), Some(Region::LATIN_AMERICA));
+    /// assert_eq!(Region::from_stored(""), Some(Region::DEFAULT));
+    /// assert_eq!(Region::from_stored("USA"), None);
     /// ```
     #[inline]
-    pub fn from_iso(code: &str) -> Option<Self> {
+    pub fn from_stored(code: &str) -> Option<Self> {
         Self::parse(code).ok()
     }
 
-    /// As [`Region::from_iso`], saying why on failure.
+    /// As [`Region::from_stored`], saying why on failure.
     pub(crate) fn parse(code: &str) -> Result<Self, ParseRegionErr> {
         let code = code.trim();
 
@@ -587,7 +587,7 @@ impl Region {
     }
 
     /// Build from a code of 2 letters (case-insensitive) or 3 digits, like
-    /// [`Region::from_iso`], but never returns [`Region::DEFAULT`]: an empty
+    /// [`Region::from_stored`], but never returns [`Region::DEFAULT`]: an empty
     /// string or `"default"` gives `None`.
     ///
     /// Use this for input that must name a real region, such as user or browser
@@ -603,7 +603,7 @@ impl Region {
     /// assert_eq!(Region::from_code("default"), None);
     /// ```
     pub fn from_code(code: &str) -> Option<Self> {
-        Self::from_iso(code).filter(|region| !region.is_default())
+        Self::from_stored(code).filter(|region| !region.is_default())
     }
 
     /// The table [`Entry`] for this region, or `None` for [`Region::DEFAULT`].

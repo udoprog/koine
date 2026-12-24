@@ -426,7 +426,7 @@ impl Locale {
     /// The sentinel for "no locale": [`Language::DEFAULT`],
     /// [`Script::DEFAULT`] and [`Region::DEFAULT`]. It displays as
     /// `"default"`, which does not parse back: read that with
-    /// [`Locale::from_iso`].
+    /// [`Locale::from_stored`].
     pub const DEFAULT: Locale = Locale::from_packed(0);
 
     /// English (United States).
@@ -844,29 +844,28 @@ impl Locale {
     /// the whole code is ignored. Returns `None` for anything else, including
     /// a part of `"default"` and whitespace around a `-`.
     ///
-    /// Use this to read back a stored or serialized value, where
-    /// `"default"` has to round-trip. For input that must name a real
-    /// locale, use [`Locale::from_code`], or [`Locale::from_tag`] for a language
-    /// tag from elsewhere, such as a browser.
+    /// Use this only to read back a stored or serialized value, where `"default"`
+    /// has to round-trip. For anything else use [`Locale::from_code`], or
+    /// [`Locale::from_tag`] for a language tag from elsewhere, such as a browser.
     ///
     /// # Examples
     ///
     /// ```
     /// use koine::Locale;
     ///
-    /// assert_eq!(Locale::from_iso("en-us"), Some(Locale::EN_US));
-    /// assert_eq!(Locale::from_iso("eng-US"), Some(Locale::EN_US));
-    /// assert_eq!(Locale::from_iso("default"), Some(Locale::DEFAULT));
-    /// assert_eq!(Locale::from_iso("en-default"), None);
-    /// assert_eq!(Locale::from_iso("en-ZZ"), None);
-    /// assert_eq!(Locale::from_iso("en - US"), None);
+    /// assert_eq!(Locale::from_stored("en-us"), Some(Locale::EN_US));
+    /// assert_eq!(Locale::from_stored("eng-US"), Some(Locale::EN_US));
+    /// assert_eq!(Locale::from_stored("default"), Some(Locale::DEFAULT));
+    /// assert_eq!(Locale::from_stored("en-default"), None);
+    /// assert_eq!(Locale::from_stored("en-ZZ"), None);
+    /// assert_eq!(Locale::from_stored("en - US"), None);
     /// ```
     #[inline]
-    pub fn from_iso(code: &str) -> Option<Self> {
+    pub fn from_stored(code: &str) -> Option<Self> {
         Self::parse(code).ok()
     }
 
-    /// As [`Locale::from_iso`], saying which part was wrong on failure.
+    /// As [`Locale::from_stored`], saying which part was wrong on failure.
     fn parse(code: &str) -> Result<Self, ParseLocaleErr> {
         Self::parse_with(code, Language::parse, Script::parse, Region::parse)
     }
@@ -945,7 +944,7 @@ impl Locale {
     }
 
     /// Build from a `language[-script][-region]` code (case-insensitive),
-    /// like [`Locale::from_iso`], but never returns [`Locale::DEFAULT`]: an
+    /// like [`Locale::from_stored`], but never returns [`Locale::DEFAULT`]: an
     /// empty string, `"default"` and a part of `"default"` all give `None`.
     ///
     /// Use this for input that must name a real locale in this form. For a
@@ -966,7 +965,7 @@ impl Locale {
     /// assert_eq!(Locale::from_code("en-ZZ"), None);
     /// ```
     pub fn from_code(code: &str) -> Option<Self> {
-        Self::from_iso(code).filter(|locale| !locale.is_default())
+        Self::from_stored(code).filter(|locale| !locale.is_default())
     }
 
     /// Build from any well-formed BCP 47 language tag (case-insensitive), such as
@@ -1122,7 +1121,7 @@ impl fmt::Debug for Locale {
 /// As [`Locale::from_code`], but saying why on failure.
 ///
 /// An empty string and `"default"` are errors, so [`Locale::DEFAULT`] does not
-/// parse back from what it displays as. [`Locale::from_iso`] takes both.
+/// parse back from what it displays as. [`Locale::from_stored`] takes both.
 impl FromStr for Locale {
     type Err = ParseLocaleErr;
 
@@ -1446,7 +1445,7 @@ mod tests {
         for (input, kind) in cases {
             let err = input.parse::<Locale>().unwrap_err();
             assert_eq!(err.kind(), kind, "{input}");
-            assert_eq!(Locale::from_iso(input), None, "{input}");
+            assert_eq!(Locale::from_stored(input), None, "{input}");
         }
     }
 
@@ -1683,7 +1682,7 @@ mod tests {
             "zh-Hant",
             "zh-Hant-HK",
         ]
-        .map(|code| Locale::from_iso(code).unwrap());
+        .map(|code| Locale::from_stored(code).unwrap());
 
         assert!(sorted.is_sorted());
     }
@@ -1727,7 +1726,7 @@ mod tests {
     #[test]
     fn whitespace_around_the_whole_code_is_ignored() {
         assert_eq!(" en-US\n".parse(), Ok(Locale::EN_US));
-        assert_eq!(Locale::from_iso(" default "), Some(Locale::DEFAULT));
+        assert_eq!(Locale::from_stored(" default "), Some(Locale::DEFAULT));
     }
 
     /// Neither nothing nor the sentinel is a value to enter, but both are still read
@@ -1759,15 +1758,15 @@ mod tests {
                 Err(ParseScriptErrKind::Malformed)
             );
 
-            assert_eq!(Locale::from_iso(code), Some(Locale::DEFAULT));
+            assert_eq!(Locale::from_stored(code), Some(Locale::DEFAULT));
             assert_eq!(Locale::decode(code), Ok(Locale::DEFAULT));
-            assert_eq!(Language::from_iso(code), Some(Language::DEFAULT));
+            assert_eq!(Language::from_stored(code), Some(Language::DEFAULT));
             assert_eq!(Language::decode(code), Ok(Language::DEFAULT));
-            assert_eq!(Country::from_iso(code), Some(Country::DEFAULT));
+            assert_eq!(Country::from_stored(code), Some(Country::DEFAULT));
             assert_eq!(Country::decode(code), Ok(Country::DEFAULT));
-            assert_eq!(Region::from_iso(code), Some(Region::DEFAULT));
+            assert_eq!(Region::from_stored(code), Some(Region::DEFAULT));
             assert_eq!(Region::decode(code), Ok(Region::DEFAULT));
-            assert_eq!(Script::from_iso(code), Some(Script::DEFAULT));
+            assert_eq!(Script::from_stored(code), Some(Script::DEFAULT));
             assert_eq!(Script::decode(code), Ok(Script::DEFAULT));
         }
     }
@@ -1800,7 +1799,7 @@ mod tests {
             assert_eq!(locale.country(), Country::DEFAULT);
             assert_eq!(locale.flag(), None);
             assert_eq!(locale.to_u64(), 0);
-            assert_eq!(Locale::from_iso(&locale.to_string()), Some(locale));
+            assert_eq!(Locale::from_stored(&locale.to_string()), Some(locale));
         }
 
         // Malformed components are still rejected without a language.

@@ -226,10 +226,10 @@ pub fn iter() -> impl ExactSizeIterator<Item = Entry> {
 /// assert!("".parse::<Language>().is_err());
 /// assert!("zz".parse::<Language>().is_err());
 ///
-/// // `DEFAULT` does not parse back, but `from_iso` reads it.
+/// // `DEFAULT` does not parse back, but `from_stored` reads it.
 /// assert_eq!(Language::DEFAULT.to_string(), "default");
 /// assert!("default".parse::<Language>().is_err());
-/// assert_eq!(Language::from_iso("default"), Some(Language::DEFAULT));
+/// assert_eq!(Language::from_stored("default"), Some(Language::DEFAULT));
 /// # Ok::<_, koine::language::ParseLanguageErr>(())
 /// ```
 ///
@@ -316,13 +316,13 @@ impl core::error::Error for ParseLanguageErr {}
 impl Language {
     /// The sentinel for "no value": never a real code. It displays as
     /// `"default"`, which does not parse back: read that with
-    /// [`Language::from_iso`].
+    /// [`Language::from_stored`].
     pub const DEFAULT: Language = Language { code: [0; 4] };
 
     /// Build a language from its raw representation, in any case.
     ///
     /// If the input is not an ISO 639-3 code in the table, returns
-    /// [`Language::DEFAULT`]. Unlike [`Language::from_iso`] it takes no
+    /// [`Language::DEFAULT`]. Unlike [`Language::from_code`] it takes no
     /// ISO 639-1 codes, so it can be `const`.
     ///
     /// # Examples
@@ -462,7 +462,7 @@ impl fmt::Display for Language {
 /// As [`Language::from_code`], but saying why on failure.
 ///
 /// An empty string and `"default"` are errors, so [`Language::DEFAULT`] does not
-/// parse back from what it displays as. [`Language::from_iso`] takes both.
+/// parse back from what it displays as. [`Language::from_stored`] takes both.
 impl FromStr for Language {
     type Err = ParseLanguageErr;
 
@@ -626,26 +626,26 @@ impl Language {
     /// string or `"default"` maps to [`Language::DEFAULT`]. Returns `None` for
     /// anything else.
     ///
-    /// Use this to read back a stored or serialized value, where
-    /// `"default"` has to round-trip. For input that must name a real
-    /// language, such as user or browser input, use [`Language::from_code`].
+    /// Use this only to read back a stored or serialized value, where `"default"`
+    /// has to round-trip. For anything else, such as user or browser input, use
+    /// [`Language::from_code`].
     ///
     /// # Examples
     ///
     /// ```
     /// use koine::Language;
     ///
-    /// assert_eq!(Language::from_iso("en"), Some(Language::ENG));
-    /// assert_eq!(Language::from_iso(" Eng "), Some(Language::ENG));
-    /// assert_eq!(Language::from_iso(""), Some(Language::DEFAULT));
-    /// assert_eq!(Language::from_iso("english"), None);
+    /// assert_eq!(Language::from_stored("en"), Some(Language::ENG));
+    /// assert_eq!(Language::from_stored(" Eng "), Some(Language::ENG));
+    /// assert_eq!(Language::from_stored(""), Some(Language::DEFAULT));
+    /// assert_eq!(Language::from_stored("english"), None);
     /// ```
     #[inline]
-    pub fn from_iso(code: &str) -> Option<Self> {
+    pub fn from_stored(code: &str) -> Option<Self> {
         Self::parse(code).ok()
     }
 
-    /// As [`Language::from_iso`], saying why on failure.
+    /// As [`Language::from_stored`], saying why on failure.
     pub(crate) fn parse(code: &str) -> Result<Self, ParseLanguageErr> {
         let code = code.trim();
 
@@ -676,7 +676,7 @@ impl Language {
     }
 
     /// Build from a 2- or 3-letter ISO 639 code (case-insensitive), like
-    /// [`Language::from_iso`], but never returns [`Language::DEFAULT`]: an
+    /// [`Language::from_stored`], but never returns [`Language::DEFAULT`]: an
     /// empty string or `"default"` gives `None`.
     ///
     /// Use this for input that must name a real language, such as user or
@@ -694,7 +694,7 @@ impl Language {
     /// assert_eq!(Language::from_code("english"), None);
     /// ```
     pub fn from_code(code: &str) -> Option<Self> {
-        Self::from_iso(code).filter(|language| !language.is_default())
+        Self::from_stored(code).filter(|language| !language.is_default())
     }
 
     /// The table [`Entry`] for this language, or `None` for
@@ -861,7 +861,7 @@ mod tests {
         }
 
         assert_eq!(
-            Language::from_iso(&Language::DEFAULT.to_string()),
+            Language::from_stored(&Language::DEFAULT.to_string()),
             Some(Language::DEFAULT)
         );
     }

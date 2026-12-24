@@ -366,7 +366,7 @@ mod sqll_tests {
         }
 
         for (code, raw) in [("419", 0x3431_3900), ("US", 0x5553_0000), ("", 0)] {
-            let region = Region::from_iso(code).unwrap();
+            let region = Region::from_stored(code).unwrap();
             let mut stmt = Integers::default();
             region.bind_value(&mut stmt, Index::BIND)?;
             assert_eq!(stmt.columns[0], raw, "{code}: {:#x}", stmt.columns[0]);

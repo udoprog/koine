@@ -124,10 +124,10 @@ pub fn iter() -> impl ExactSizeIterator<Item = Entry> {
 /// assert!("".parse::<Script>().is_err());
 /// assert!("Abcd".parse::<Script>().is_err());
 ///
-/// // `DEFAULT` does not parse back, but `from_iso` reads it.
+/// // `DEFAULT` does not parse back, but `from_stored` reads it.
 /// assert_eq!(Script::DEFAULT.to_string(), "default");
 /// assert!("default".parse::<Script>().is_err());
-/// assert_eq!(Script::from_iso("default"), Some(Script::DEFAULT));
+/// assert_eq!(Script::from_stored("default"), Some(Script::DEFAULT));
 /// # Ok::<_, koine::script::ParseScriptErr>(())
 /// ```
 ///
@@ -214,7 +214,7 @@ impl core::error::Error for ParseScriptErr {}
 impl Script {
     /// The sentinel for "no value": never a real code. It displays as
     /// `"default"`, which does not parse back: read that with
-    /// [`Script::from_iso`].
+    /// [`Script::from_stored`].
     pub const DEFAULT: Script = Script { code: [0; 4] };
 
     /// Build a script from its raw representation, in any case.
@@ -369,7 +369,7 @@ impl fmt::Display for Script {
 /// As [`Script::from_code`], but saying why on failure.
 ///
 /// An empty string and `"default"` are errors, so [`Script::DEFAULT`] does not
-/// parse back from what it displays as. [`Script::from_iso`] takes both.
+/// parse back from what it displays as. [`Script::from_stored`] takes both.
 impl FromStr for Script {
     type Err = ParseScriptErr;
 
@@ -536,25 +536,25 @@ impl Script {
     /// string or `"default"` maps to [`Script::DEFAULT`]. Returns `None` for
     /// anything else.
     ///
-    /// Use this to read back a stored or serialized value, where
-    /// `"default"` has to round-trip. For input that must name a real
-    /// script, such as user or browser input, use [`Script::from_code`].
+    /// Use this only to read back a stored or serialized value, where `"default"`
+    /// has to round-trip. For anything else, such as user or browser input, use
+    /// [`Script::from_code`].
     ///
     /// # Examples
     ///
     /// ```
     /// use koine::Script;
     ///
-    /// assert_eq!(Script::from_iso("latn"), Some(Script::LATN));
-    /// assert_eq!(Script::from_iso(""), Some(Script::DEFAULT));
-    /// assert_eq!(Script::from_iso("Latin"), None);
+    /// assert_eq!(Script::from_stored("latn"), Some(Script::LATN));
+    /// assert_eq!(Script::from_stored(""), Some(Script::DEFAULT));
+    /// assert_eq!(Script::from_stored("Latin"), None);
     /// ```
     #[inline]
-    pub fn from_iso(code: &str) -> Option<Self> {
+    pub fn from_stored(code: &str) -> Option<Self> {
         Self::parse(code).ok()
     }
 
-    /// As [`Script::from_iso`], saying why on failure.
+    /// As [`Script::from_stored`], saying why on failure.
     pub(crate) fn parse(code: &str) -> Result<Self, ParseScriptErr> {
         let code = code.trim();
 
@@ -577,7 +577,7 @@ impl Script {
     }
 
     /// Build from a 4-letter ISO 15924 code (case-insensitive), like
-    /// [`Script::from_iso`], but never returns [`Script::DEFAULT`]: an empty
+    /// [`Script::from_stored`], but never returns [`Script::DEFAULT`]: an empty
     /// string or `"default"` gives `None`.
     ///
     /// Use this for input that must name a real script, such as user or
@@ -594,7 +594,7 @@ impl Script {
     /// assert_eq!(Script::from_code("Latin"), None);
     /// ```
     pub fn from_code(code: &str) -> Option<Self> {
-        Self::from_iso(code).filter(|script| !script.is_default())
+        Self::from_stored(code).filter(|script| !script.is_default())
     }
 
     /// The table [`Entry`] for this script, or `None` for
