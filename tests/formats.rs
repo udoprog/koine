@@ -50,6 +50,14 @@ fn serde_uses_the_string_form() {
         serde_json::from_str::<Language>(r#""en""#).unwrap(),
         Language::ENG
     );
+    assert_eq!(
+        serde_json::from_str::<(Language, Country, Script, Region, Locale)>(
+            r#"["", "", "", "", ""]"#
+        )
+        .unwrap(),
+        Default::default()
+    );
+
     let err = serde_json::from_str::<Locale>(r#""en-USA""#).unwrap_err();
     assert!(err.to_string().contains("malformed locale code"), "{err}");
 }

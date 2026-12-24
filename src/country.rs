@@ -173,6 +173,7 @@ pub fn iter() -> impl ExactSizeIterator<Item = Entry> {
 /// assert_eq!("gb".parse::<Country>()?, Country::GB);
 /// assert_eq!(Country::GB.to_string(), "GB");
 /// assert_eq!("default".parse::<Country>()?, Country::DEFAULT);
+/// assert!("".parse::<Country>().is_err());
 /// assert!("ZZ".parse::<Country>().is_err());
 /// # Ok::<_, koine::country::ParseCountryErr>(())
 /// ```
@@ -259,7 +260,7 @@ impl core::error::Error for ParseCountryErr {}
 
 impl Country {
     /// The sentinel for "no value": never a real code. It displays as
-    /// `"default"`, and parses back from `"default"` or an empty string.
+    /// `"default"`, and parses back from that.
     pub const DEFAULT: Country = Country { code: [0; 4] };
 
     /// Build a country from its raw representation, in any case.
@@ -397,11 +398,16 @@ impl fmt::Display for Country {
     }
 }
 
+/// As [`Country::from_iso`], except that an empty string is an error.
 impl FromStr for Country {
     type Err = ParseCountryErr;
 
     #[inline]
     fn from_str(s: &str) -> Result<Self, Self::Err> {
+        if s.trim().is_empty() {
+            return Err(ParseCountryErr::malformed());
+        }
+
         Self::parse(s)
     }
 }

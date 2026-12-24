@@ -418,7 +418,7 @@ impl core::error::Error for ParseLocaleErr {}
 impl Locale {
     /// The sentinel for "no locale": [`Language::DEFAULT`],
     /// [`Script::DEFAULT`] and [`Region::DEFAULT`]. It displays as
-    /// `"default"`.
+    /// `"default"`, and parses back from that.
     pub const DEFAULT: Locale = Locale { bits: 0 };
 
     /// English (United States).
@@ -944,9 +944,11 @@ impl Locale {
     ///
     /// Variants (`valencia`), extensions (`u-hc-h23`) and private use parts
     /// (`x-foo`) are dropped, and so is a script or region that is not in the
-    /// tables. A deprecated tag (`i-klingon`, `sgn-US`) or an extended language
-    /// (`zh-yue`, `ar-arz`) gives what it stands for in IANA's language subtag
-    /// registry; an extended language that is not in it is dropped.
+    /// tables. A whole tag which is deprecated (`i-klingon`, `sgn-US`) or an
+    /// extended language (`zh-yue`, `ar-arz`) gives what it stands for in IANA's
+    /// language subtag registry; an extended language that is not in it is dropped.
+    /// A deprecated code of a language by itself, such as `iw` for Hebrew, is not
+    /// resolved.
     ///
     /// Returns `None` for a tag that is not well-formed or whose language is not
     /// in the table, and never [`Locale::DEFAULT`].
@@ -963,6 +965,7 @@ impl Locale {
     /// assert_eq!(from_tag("ca-ES-valencia").as_deref(), Some("ca-ES"));
     /// assert_eq!(from_tag("de-1996").as_deref(), Some("de"));
     /// assert_eq!(from_tag("zh-yue-HK").as_deref(), Some("yue-HK"));
+    /// assert_eq!(from_tag("iw"), None);
     /// assert_eq!(from_tag("en_US"), None);
     /// assert_eq!(from_tag("*"), None);
     /// ```
@@ -1085,11 +1088,16 @@ impl fmt::Debug for Locale {
     }
 }
 
+/// As [`Locale::from_iso`], except that an empty string is an error.
 impl FromStr for Locale {
     type Err = ParseLocaleErr;
 
     #[inline]
     fn from_str(s: &str) -> Result<Self, Self::Err> {
+        if s.trim().is_empty() {
+            return Err(ParseLocaleErr::new(ParseLocaleErrKind::Malformed));
+        }
+
         Self::parse(s)
     }
 }
@@ -1660,7 +1668,43 @@ mod tests {
     fn whitespace_around_the_whole_code_is_ignored() {
         assert_eq!(" en-US\n".parse(), Ok(Locale::EN_US));
         assert_eq!(" default ".parse(), Ok(Locale::DEFAULT));
-        assert_eq!("  ".parse(), Ok(Locale::DEFAULT));
+    }
+
+    /// Nothing entered is not a value, but one stored as nothing is still read.
+    #[test]
+    fn an_empty_string_does_not_parse() {
+        use crate::country::ParseCountryErrKind;
+        use crate::region::ParseRegionErrKind;
+
+        for code in ["", "  ", "\n"] {
+            assert_eq!(
+                code.parse::<Locale>().map_err(|e| e.kind()),
+                Err(ParseLocaleErrKind::Malformed)
+            );
+            assert_eq!(
+                code.parse::<Language>().map_err(|e| e.kind()),
+                Err(ParseLanguageErrKind::Malformed)
+            );
+            assert_eq!(
+                code.parse::<Country>().map_err(|e| e.kind()),
+                Err(ParseCountryErrKind::Malformed)
+            );
+            assert_eq!(
+                code.parse::<Region>().map_err(|e| e.kind()),
+                Err(ParseRegionErrKind::Malformed)
+            );
+            assert_eq!(
+                code.parse::<Script>().map_err(|e| e.kind()),
+                Err(ParseScriptErrKind::Malformed)
+            );
+
+            assert_eq!(Locale::from_iso(code), Some(Locale::DEFAULT));
+            assert_eq!(Locale::decode(code), Ok(Locale::DEFAULT));
+            assert_eq!(Language::from_iso(code), Some(Language::DEFAULT));
+            assert_eq!(Country::from_iso(code), Some(Country::DEFAULT));
+            assert_eq!(Region::from_iso(code), Some(Region::DEFAULT));
+            assert_eq!(Script::from_iso(code), Some(Script::DEFAULT));
+        }
     }
 
     #[test]

@@ -122,6 +122,7 @@ pub fn iter() -> impl ExactSizeIterator<Item = Entry> {
 /// assert_eq!("LATN".parse::<Script>()?, Script::LATN);
 /// assert_eq!(Script::LATN.to_string(), "Latn");
 /// assert_eq!("default".parse::<Script>()?, Script::DEFAULT);
+/// assert!("".parse::<Script>().is_err());
 /// assert!("Abcd".parse::<Script>().is_err());
 /// # Ok::<_, koine::script::ParseScriptErr>(())
 /// ```
@@ -208,7 +209,7 @@ impl core::error::Error for ParseScriptErr {}
 
 impl Script {
     /// The sentinel for "no value": never a real code. It displays as
-    /// `"default"`, and parses back from `"default"` or an empty string.
+    /// `"default"`, and parses back from that.
     pub const DEFAULT: Script = Script { code: [0; 4] };
 
     /// Build a script from its raw representation, in any case.
@@ -360,11 +361,16 @@ impl fmt::Display for Script {
     }
 }
 
+/// As [`Script::from_iso`], except that an empty string is an error.
 impl FromStr for Script {
     type Err = ParseScriptErr;
 
     #[inline]
     fn from_str(s: &str) -> Result<Self, Self::Err> {
+        if s.trim().is_empty() {
+            return Err(ParseScriptErr::malformed());
+        }
+
         Self::parse(s)
     }
 }

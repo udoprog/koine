@@ -136,6 +136,7 @@ pub fn iter() -> impl ExactSizeIterator<Item = Entry> {
 /// assert_eq!("419".parse::<Region>()?, Region::LATIN_AMERICA);
 /// assert_eq!("us".parse::<Region>()?.to_string(), "US");
 /// assert_eq!("default".parse::<Region>()?, Region::DEFAULT);
+/// assert!("".parse::<Region>().is_err());
 /// assert!("840".parse::<Region>().is_err(), "is US");
 /// # Ok::<_, koine::region::ParseRegionErr>(())
 /// ```
@@ -222,7 +223,7 @@ impl core::error::Error for ParseRegionErr {}
 
 impl Region {
     /// The sentinel for "no value": never a real code. It displays as
-    /// `"default"`, and parses back from `"default"` or an empty string.
+    /// `"default"`, and parses back from that.
     pub const DEFAULT: Region = Region { code: [0; 4] };
 
     /// Build a region from its raw representation, in any case.
@@ -358,11 +359,16 @@ impl fmt::Display for Region {
     }
 }
 
+/// As [`Region::from_iso`], except that an empty string is an error.
 impl FromStr for Region {
     type Err = ParseRegionErr;
 
     #[inline]
     fn from_str(s: &str) -> Result<Self, Self::Err> {
+        if s.trim().is_empty() {
+            return Err(ParseRegionErr::malformed());
+        }
+
         Self::parse(s)
     }
 }
