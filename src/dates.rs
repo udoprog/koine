@@ -61,6 +61,19 @@ pub use self::pattern::{Error, Pattern, Token, Tokens};
 mod strtime;
 
 /// How long a date or time format is.
+///
+/// # Examples
+///
+/// ```
+/// use koine::Locale;
+/// use koine::dates::FormatLength;
+///
+/// let pattern = |length| Locale::EN_US.date_pattern(length);
+/// assert_eq!(pattern(FormatLength::Full), "EEEE, MMMM d, y");
+/// assert_eq!(pattern(FormatLength::Long), "MMMM d, y");
+/// assert_eq!(pattern(FormatLength::Medium), "MMM d, y");
+/// assert_eq!(pattern(FormatLength::Short), "M/d/yy");
+/// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum FormatLength {

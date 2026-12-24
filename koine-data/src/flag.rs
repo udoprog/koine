@@ -19,6 +19,14 @@ struct Row {
 }
 
 /// The flags of a locale.
+///
+/// # Examples
+///
+/// ```
+/// let entry = koine_data::flag::by_locale("zho", "Hant", "").unwrap();
+/// assert_eq!(entry.language(), "zho");
+/// assert_eq!(entry.flags().next(), Some("TW"));
+/// ```
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Entry {
     row: &'static Row,
@@ -26,6 +34,13 @@ pub struct Entry {
 
 impl Entry {
     /// The ISO 639-3 code of the language, 3 lowercase letters.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// let entry = koine_data::flag::by_locale("zho", "Hant", "").unwrap();
+    /// assert_eq!(entry.language(), "zho");
+    /// ```
     #[inline]
     pub fn language(&self) -> &'static str {
         self.row.language
@@ -33,6 +48,16 @@ impl Entry {
 
     /// The ISO 15924 code of the script, 4 letters in title case, or empty for
     /// any.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// let entry = koine_data::flag::by_locale("zho", "Hant", "").unwrap();
+    /// assert_eq!(entry.script(), "Hant");
+    ///
+    /// let entry = koine_data::flag::by_locale("zho", "Hans", "").unwrap();
+    /// assert_eq!(entry.script(), "");
+    /// ```
     #[inline]
     pub fn script(&self) -> &'static str {
         self.row.script
@@ -40,6 +65,13 @@ impl Entry {
 
     /// The code of the region, 3 digits or 2 uppercase letters which are not
     /// those of a country, or empty for any.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// let entry = koine_data::flag::by_locale("spa", "", "419").unwrap();
+    /// assert_eq!(entry.region(), "419");
+    /// ```
     #[inline]
     pub fn region(&self) -> &'static str {
         self.row.region
@@ -47,6 +79,13 @@ impl Entry {
 
     /// The ISO 3166-1 alpha-2 codes of the countries, 2 uppercase letters, the
     /// primary one first. Never empty.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// let entry = koine_data::flag::by_locale("zho", "Hant", "").unwrap();
+    /// assert!(entry.flags().eq(["TW", "HK", "MO"]));
+    /// ```
     pub fn flags(&self) -> impl ExactSizeIterator<Item = &'static str> + use<> {
         self.row.flags.iter().copied()
     }

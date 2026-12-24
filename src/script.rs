@@ -27,6 +27,14 @@ use core::str::FromStr;
 use koine_data::script as data;
 
 /// A single ISO 15924 script in the table.
+///
+/// # Examples
+///
+/// ```
+/// let hant = koine::script::by_code("Hant").unwrap();
+/// assert_eq!(hant.name(), "Traditional Han");
+/// assert_eq!(hant.qualifier(), "Traditional");
+/// ```
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Entry {
     data: data::Entry,
@@ -34,6 +42,13 @@ pub struct Entry {
 
 impl Entry {
     /// The 4-letter ISO 15924 code, in title case.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// let hant = koine::script::by_code("Hant").unwrap();
+    /// assert_eq!(hant.code(), "Hant");
+    /// ```
     #[inline]
     pub fn code(&self) -> &str {
         self.data.code()
@@ -41,6 +56,13 @@ impl Entry {
 
     /// The English name of the script on its own, as CLDR spells it, such as
     /// `Traditional Han`.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// let hant = koine::script::by_code("Hant").unwrap();
+    /// assert_eq!(hant.name(), "Traditional Han");
+    /// ```
     #[inline]
     pub fn name(&self) -> &'static str {
         self.data.name()
@@ -49,6 +71,16 @@ impl Entry {
     /// The English name of the script beside a language, as CLDR spells it,
     /// such as the `Traditional` of `Chinese (Traditional)`. For most scripts
     /// it is the same as [`Entry::name`].
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// let hant = koine::script::by_code("Hant").unwrap();
+    /// assert_eq!(hant.qualifier(), "Traditional");
+    ///
+    /// let latin = koine::script::by_code("Latn").unwrap();
+    /// assert_eq!(latin.qualifier(), "Latin");
+    /// ```
     #[inline]
     pub fn qualifier(&self) -> &'static str {
         self.data.qualifier()
@@ -167,6 +199,17 @@ pub struct ParseScriptErr {
 
 /// How a string failed to parse as a [`Script`], from
 /// [`ParseScriptErr::kind`].
+///
+/// # Examples
+///
+/// ```
+/// use koine::Script;
+/// use koine::script::ParseScriptErrKind;
+///
+/// let kind = |code: &str| code.parse::<Script>().unwrap_err().kind();
+/// assert_eq!(kind("Abcd"), ParseScriptErrKind::Unknown);
+/// assert_eq!(kind("Latin"), ParseScriptErrKind::Malformed);
+/// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum ParseScriptErrKind {
@@ -179,6 +222,16 @@ pub enum ParseScriptErrKind {
 
 impl ParseScriptErr {
     /// Which way the input was wrong.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use koine::Script;
+    /// use koine::script::ParseScriptErrKind;
+    ///
+    /// let error = "Abcd".parse::<Script>().unwrap_err();
+    /// assert_eq!(error.kind(), ParseScriptErrKind::Unknown);
+    /// ```
     #[inline]
     pub const fn kind(&self) -> ParseScriptErrKind {
         self.kind
@@ -276,24 +329,61 @@ impl Script {
 
     /// The raw byte-wise representation: the code's ASCII characters padded with
     /// `0`, all zero for `DEFAULT`.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use koine::Script;
+    ///
+    /// assert_eq!(Script::LATN.to_raw(), *b"Latn");
+    /// assert_eq!(Script::DEFAULT.to_raw(), [0; 4]);
+    /// ```
     #[inline]
     pub const fn to_raw(&self) -> [u8; 4] {
         self.code
     }
 
     /// This code, or `other` if this is `DEFAULT`.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use koine::Script;
+    ///
+    /// assert_eq!(Script::DEFAULT.or(Script::LATN), Script::LATN);
+    /// assert_eq!(Script::CYRL.or(Script::LATN), Script::CYRL);
+    /// ```
     #[inline]
     pub fn or(self, other: Self) -> Self {
         if self.is_default() { other } else { self }
     }
 
     /// This code, or `DEFAULT` if `f` returns `false` for it.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use koine::Script;
+    ///
+    /// let known = [Script::LATN];
+    /// assert_eq!(Script::LATN.filter(|script| known.contains(&script)), Script::LATN);
+    /// assert_eq!(Script::CYRL.filter(|script| known.contains(&script)), Script::DEFAULT);
+    /// ```
     #[inline]
     pub fn filter(self, f: impl FnOnce(Self) -> bool) -> Self {
         if f(self) { self } else { Self::DEFAULT }
     }
 
     /// The code as a string, `"default"` for `DEFAULT`.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use koine::Script;
+    ///
+    /// assert_eq!(Script::LATN.as_str(), "Latn");
+    /// assert_eq!(Script::DEFAULT.as_str(), "default");
+    /// ```
     #[inline]
     pub fn as_str(&self) -> &str {
         if self.is_default() {
@@ -312,6 +402,15 @@ impl Script {
     }
 
     /// Whether this is the `DEFAULT` sentinel.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use koine::Script;
+    ///
+    /// assert!(Script::DEFAULT.is_default());
+    /// assert!(!Script::LATN.is_default());
+    /// ```
     #[inline]
     pub const fn is_default(self) -> bool {
         matches!(self.code, [0, 0, 0, 0])
@@ -548,6 +647,15 @@ impl Script {
 
     /// The table [`Entry`] for this script, or `None` for
     /// [`Script::DEFAULT`].
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use koine::Script;
+    ///
+    /// assert_eq!(Script::LATN.to_iso().unwrap().name(), "Latin");
+    /// assert_eq!(Script::DEFAULT.to_iso(), None);
+    /// ```
     #[inline]
     pub fn to_iso(&self) -> Option<Entry> {
         if self.is_default() {

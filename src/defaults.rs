@@ -45,6 +45,16 @@ pub use crate::weekday::Weekday;
 /// [`HourCycle::H12`].
 ///
 /// [UTS #35]: https://www.unicode.org/reports/tr35/tr35-dates.html#Date_Field_Symbol_Table
+///
+/// # Examples
+///
+/// ```
+/// use koine::Country;
+/// use koine::defaults::HourCycle;
+///
+/// assert_eq!(Country::US.hour_cycle(), HourCycle::H12);
+/// assert_eq!(Country::GB.hour_cycle(), HourCycle::H23);
+/// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum HourCycle {
@@ -91,6 +101,17 @@ impl HourCycle {
 ///
 /// CLDR marks its `measurementSystem` data as to be replaced by unit
 /// preferences, but it is still present in release 49.
+///
+/// # Examples
+///
+/// ```
+/// use koine::Country;
+/// use koine::defaults::MeasurementSystem;
+///
+/// assert_eq!(Country::JP.measurement_system(), MeasurementSystem::Metric);
+/// assert_eq!(Country::US.measurement_system(), MeasurementSystem::Us);
+/// assert_eq!(Country::GB.measurement_system(), MeasurementSystem::Uk);
+/// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum MeasurementSystem {
@@ -116,6 +137,16 @@ impl MeasurementSystem {
 }
 
 /// A paper size.
+///
+/// # Examples
+///
+/// ```
+/// use koine::Country;
+/// use koine::defaults::PaperSize;
+///
+/// assert_eq!(Country::GB.paper_size(), PaperSize::A4);
+/// assert_eq!(Country::US.paper_size(), PaperSize::UsLetter);
+/// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum PaperSize {
@@ -151,6 +182,16 @@ macro_rules! by_code {
 #[cfg_attr(koine_docsrs, doc(cfg(feature = "defaults")))]
 impl Region {
     /// The first day of the week.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use koine::Region;
+    /// use koine::defaults::Weekday;
+    ///
+    /// assert_eq!(Region::WORLD.first_day_of_week(), Weekday::Monday);
+    /// assert_eq!(Region::new(b"US").first_day_of_week(), Weekday::Sunday);
+    /// ```
     #[inline]
     pub fn first_day_of_week(&self) -> Weekday {
         Weekday::from_data(by_code!(self, data::first_day))
@@ -158,12 +199,30 @@ impl Region {
 
     /// The minimum days in the first week of the year, as
     /// [`Country::min_days_in_first_week`].
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use koine::Region;
+    ///
+    /// assert_eq!(Region::WORLD.min_days_in_first_week(), 1);
+    /// assert_eq!(Region::new(b"SE").min_days_in_first_week(), 4);
+    /// ```
     #[inline]
     pub fn min_days_in_first_week(&self) -> u8 {
         by_code!(self, data::min_days)
     }
 
     /// The first and last day of the weekend.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use koine::Region;
+    /// use koine::defaults::Weekday;
+    ///
+    /// assert_eq!(Region::WORLD.weekend(), (Weekday::Saturday, Weekday::Sunday));
+    /// ```
     #[inline]
     pub fn weekend(&self) -> (Weekday, Weekday) {
         (
@@ -189,18 +248,48 @@ impl Region {
     }
 
     /// The measurement system.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use koine::Region;
+    /// use koine::defaults::MeasurementSystem;
+    ///
+    /// assert_eq!(Region::WORLD.measurement_system(), MeasurementSystem::Metric);
+    /// assert_eq!(Region::new(b"US").measurement_system(), MeasurementSystem::Us);
+    /// ```
     #[inline]
     pub fn measurement_system(&self) -> MeasurementSystem {
         MeasurementSystem::from_data(by_code!(self, data::measurement_system))
     }
 
     /// The system used for temperatures, as [`Country::temperature_system`].
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use koine::Region;
+    /// use koine::defaults::MeasurementSystem;
+    ///
+    /// assert_eq!(Region::WORLD.temperature_system(), MeasurementSystem::Metric);
+    /// assert_eq!(Region::new(b"US").temperature_system(), MeasurementSystem::Us);
+    /// ```
     #[inline]
     pub fn temperature_system(&self) -> MeasurementSystem {
         MeasurementSystem::from_data(by_code!(self, data::temperature_system))
     }
 
     /// The paper size.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use koine::Region;
+    /// use koine::defaults::PaperSize;
+    ///
+    /// assert_eq!(Region::WORLD.paper_size(), PaperSize::A4);
+    /// assert_eq!(Region::new(b"US").paper_size(), PaperSize::UsLetter);
+    /// ```
     #[inline]
     pub fn paper_size(&self) -> PaperSize {
         PaperSize::from_data(by_code!(self, data::paper_size))
@@ -331,6 +420,19 @@ impl Country {
 #[cfg_attr(koine_docsrs, doc(cfg(all(feature = "defaults", feature = "locale"))))]
 impl Locale {
     /// The first day of the week of the locale's region.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use koine::Locale;
+    /// use koine::defaults::Weekday;
+    ///
+    /// assert_eq!(Locale::EN_US.first_day_of_week(), Weekday::Sunday);
+    ///
+    /// let swedish: Locale = "sv-SE".parse()?;
+    /// assert_eq!(swedish.first_day_of_week(), Weekday::Monday);
+    /// # Ok::<_, koine::locale::ParseLocaleErr>(())
+    /// ```
     #[inline]
     pub fn first_day_of_week(&self) -> Weekday {
         self.region().first_day_of_week()
@@ -338,18 +440,52 @@ impl Locale {
 
     /// The minimum days in the first week of the year of the locale's
     /// region, as [`Country::min_days_in_first_week`].
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use koine::Locale;
+    ///
+    /// assert_eq!(Locale::EN_US.min_days_in_first_week(), 1);
+    ///
+    /// let swedish: Locale = "sv-SE".parse()?;
+    /// assert_eq!(swedish.min_days_in_first_week(), 4);
+    /// # Ok::<_, koine::locale::ParseLocaleErr>(())
+    /// ```
     #[inline]
     pub fn min_days_in_first_week(&self) -> u8 {
         self.region().min_days_in_first_week()
     }
 
     /// The first and last day of the weekend of the locale's region.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use koine::Locale;
+    /// use koine::defaults::Weekday;
+    ///
+    /// assert_eq!(Locale::EN_US.weekend(), (Weekday::Saturday, Weekday::Sunday));
+    /// ```
     #[inline]
     pub fn weekend(&self) -> (Weekday, Weekday) {
         self.region().weekend()
     }
 
     /// The measurement system of the locale's region.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use koine::Locale;
+    /// use koine::defaults::MeasurementSystem;
+    ///
+    /// assert_eq!(Locale::EN_US.measurement_system(), MeasurementSystem::Us);
+    ///
+    /// let swedish: Locale = "sv-SE".parse()?;
+    /// assert_eq!(swedish.measurement_system(), MeasurementSystem::Metric);
+    /// # Ok::<_, koine::locale::ParseLocaleErr>(())
+    /// ```
     #[inline]
     pub fn measurement_system(&self) -> MeasurementSystem {
         self.region().measurement_system()
@@ -357,12 +493,38 @@ impl Locale {
 
     /// The temperature system of the locale's region, as
     /// [`Country::temperature_system`].
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use koine::Locale;
+    /// use koine::defaults::MeasurementSystem;
+    ///
+    /// assert_eq!(Locale::EN_US.temperature_system(), MeasurementSystem::Us);
+    ///
+    /// let swedish: Locale = "sv-SE".parse()?;
+    /// assert_eq!(swedish.temperature_system(), MeasurementSystem::Metric);
+    /// # Ok::<_, koine::locale::ParseLocaleErr>(())
+    /// ```
     #[inline]
     pub fn temperature_system(&self) -> MeasurementSystem {
         self.region().temperature_system()
     }
 
     /// The paper size of the locale's region.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use koine::Locale;
+    /// use koine::defaults::PaperSize;
+    ///
+    /// assert_eq!(Locale::EN_US.paper_size(), PaperSize::UsLetter);
+    ///
+    /// let swedish: Locale = "sv-SE".parse()?;
+    /// assert_eq!(swedish.paper_size(), PaperSize::A4);
+    /// # Ok::<_, koine::locale::ParseLocaleErr>(())
+    /// ```
     #[inline]
     pub fn paper_size(&self) -> PaperSize {
         self.region().paper_size()

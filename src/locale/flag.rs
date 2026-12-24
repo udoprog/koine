@@ -35,6 +35,16 @@ impl Flag {
     ///
     /// For the flag of a region it is the code of that, such as `SE`. One that is
     /// not may have a code of another form in a later release.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use koine::Locale;
+    ///
+    /// let locale: Locale = "sr-XK".parse()?;
+    /// assert_eq!(locale.flag().unwrap().as_str(), "XK");
+    /// # Ok::<_, koine::locale::ParseLocaleErr>(())
+    /// ```
     #[inline]
     pub fn as_str(&self) -> &str {
         self.region.as_str()
@@ -44,6 +54,16 @@ impl Flag {
     ///
     /// `None` for a flag that is not of a region, such as that of a part of a
     /// country. There are none yet, but a later release may add them.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use koine::{Locale, Region};
+    ///
+    /// let locale: Locale = "sr-XK".parse()?;
+    /// assert_eq!(locale.flag().unwrap().region(), Some(Region::new(b"XK")));
+    /// # Ok::<_, koine::locale::ParseLocaleErr>(())
+    /// ```
     #[inline]
     pub fn region(&self) -> Option<Region> {
         Some(self.region)

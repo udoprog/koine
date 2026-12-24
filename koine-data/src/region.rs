@@ -18,6 +18,14 @@ struct Row {
 }
 
 /// A region.
+///
+/// # Examples
+///
+/// ```
+/// let europe = koine_data::region::by_code("150").unwrap();
+/// assert_eq!(europe.code(), "150");
+/// assert_eq!(europe.name(), "Europe");
+/// ```
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Entry {
     row: &'static Row,
@@ -25,12 +33,26 @@ pub struct Entry {
 
 impl Entry {
     /// The code, 2 uppercase letters or 3 digits.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// let europe = koine_data::region::by_code("150").unwrap();
+    /// assert_eq!(europe.code(), "150");
+    /// ```
     #[inline]
     pub fn code(&self) -> &'static str {
         self.row.code
     }
 
     /// The English name.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// let europe = koine_data::region::by_code("150").unwrap();
+    /// assert_eq!(europe.name(), "Europe");
+    /// ```
     #[inline]
     pub fn name(&self) -> &'static str {
         self.row.name

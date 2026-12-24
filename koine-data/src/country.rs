@@ -21,6 +21,14 @@ struct Row {
 }
 
 /// A country.
+///
+/// # Examples
+///
+/// ```
+/// let sweden = koine_data::country::by_alpha2("SE").unwrap();
+/// assert_eq!(sweden.alpha3(), "SWE");
+/// assert_eq!(sweden.name(), "Sweden");
+/// ```
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Entry {
     row: &'static Row,
@@ -28,36 +36,79 @@ pub struct Entry {
 
 impl Entry {
     /// The alpha-2 code, 2 uppercase letters.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// let sweden = koine_data::country::by_alpha3("SWE").unwrap();
+    /// assert_eq!(sweden.alpha2(), "SE");
+    /// ```
     #[inline]
     pub fn alpha2(&self) -> &'static str {
         self.row.alpha2
     }
 
     /// The alpha-3 code, 3 uppercase letters.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// let sweden = koine_data::country::by_alpha2("SE").unwrap();
+    /// assert_eq!(sweden.alpha3(), "SWE");
+    /// ```
     #[inline]
     pub fn alpha3(&self) -> &'static str {
         self.row.alpha3
     }
 
     /// The numeric code.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// let albania = koine_data::country::by_alpha2("AL").unwrap();
+    /// assert_eq!(albania.numeric(), 8);
+    /// assert_eq!(format!("{:03}", albania.numeric()), "008");
+    /// ```
     #[inline]
     pub fn numeric(&self) -> u16 {
         self.row.numeric
     }
 
     /// The English name.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// let sweden = koine_data::country::by_alpha2("SE").unwrap();
+    /// assert_eq!(sweden.name(), "Sweden");
+    /// ```
     #[inline]
     pub fn name(&self) -> &'static str {
         self.row.name
     }
 
     /// The code of the UN M49 region, 3 digits.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// let sweden = koine_data::country::by_alpha2("SE").unwrap();
+    /// assert_eq!(sweden.region(), Some("150"));
+    /// ```
     #[inline]
     pub fn region(&self) -> Option<&'static str> {
         self.row.region
     }
 
     /// The code of the UN M49 sub-region, 3 digits.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// let sweden = koine_data::country::by_alpha2("SE").unwrap();
+    /// assert_eq!(sweden.sub_region(), Some("154"));
+    /// ```
     #[inline]
     pub fn sub_region(&self) -> Option<&'static str> {
         self.row.sub_region

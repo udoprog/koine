@@ -13,6 +13,15 @@ mod generated;
 pub use crate::weekday::Weekday;
 
 /// An hour cycle.
+///
+/// # Examples
+///
+/// ```
+/// use koine_data::defaults::{HourCycle, hour_cycle};
+///
+/// assert_eq!(hour_cycle(b"US"), HourCycle::H12);
+/// assert_eq!(hour_cycle(b"SE"), HourCycle::H23);
+/// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum HourCycle {
@@ -27,6 +36,15 @@ pub enum HourCycle {
 }
 
 /// A system of measurement.
+///
+/// # Examples
+///
+/// ```
+/// use koine_data::defaults::{MeasurementSystem, measurement_system};
+///
+/// assert_eq!(measurement_system(b"SE"), MeasurementSystem::Metric);
+/// assert_eq!(measurement_system(b"GB"), MeasurementSystem::Uk);
+/// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum MeasurementSystem {
@@ -39,6 +57,15 @@ pub enum MeasurementSystem {
 }
 
 /// A paper size.
+///
+/// # Examples
+///
+/// ```
+/// use koine_data::defaults::{PaperSize, paper_size};
+///
+/// assert_eq!(paper_size(b"SE"), PaperSize::A4);
+/// assert_eq!(paper_size(b"US"), PaperSize::UsLetter);
+/// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum PaperSize {

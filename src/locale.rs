@@ -45,6 +45,14 @@ pub use self::flag::Flag;
 mod tag;
 
 /// A single valid language and region combination in the table.
+///
+/// # Examples
+///
+/// ```
+/// let entry = koine::locale::iter().find(|e| e.language() == "swe").unwrap();
+/// assert_eq!(entry.language(), "swe");
+/// assert_eq!(entry.region(), "AX");
+/// ```
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Entry {
     data: data::Entry,
@@ -53,6 +61,13 @@ pub struct Entry {
 impl Entry {
     /// The ISO 639-3 code (3 letters, lowercase), as in
     /// [`language::Entry::id`](crate::language::Entry::id).
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// let entry = koine::locale::iter().find(|e| e.language() == "swe").unwrap();
+    /// assert_eq!(entry.language(), "swe");
+    /// ```
     #[inline]
     pub fn language(&self) -> &str {
         self.data.language()
@@ -60,6 +75,13 @@ impl Entry {
 
     /// The code of the region, as in
     /// [`region::Entry::code`](crate::region::Entry::code).
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// let entry = koine::locale::iter().find(|e| e.language() == "swe").unwrap();
+    /// assert_eq!(entry.region(), "AX");
+    /// ```
     #[inline]
     pub fn region(&self) -> &str {
         self.data.region()
@@ -266,6 +288,19 @@ pub fn contains(language: &str, region: &str) -> bool {
 /// that is not [`Locale::DEFAULT`] always names one. A locale need not be in
 /// the [table](crate::locale::contains): any language may pair with any script
 /// and region.
+///
+/// # Examples
+///
+/// ```
+/// use koine::{Language, Locale, Region, Script};
+///
+/// let locale: Locale = "zh-hant-tw".parse()?;
+/// assert_eq!(locale.language(), Language::new(b"zho"));
+/// assert_eq!(locale.script(), Script::HANT);
+/// assert_eq!(locale.region(), Region::new(b"TW"));
+/// assert_eq!(locale.to_string(), "zh-Hant-TW");
+/// # Ok::<_, koine::locale::ParseLocaleErr>(())
+/// ```
 #[derive(Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct Locale {
     /// One more than the packed value, so that `Option` can use zero. In that value,
@@ -380,6 +415,19 @@ pub struct ParseLocaleErr {
 
 /// How a string failed to parse as a [`Locale`], from
 /// [`ParseLocaleErr::kind`].
+///
+/// # Examples
+///
+/// ```
+/// use koine::Locale;
+/// use koine::locale::ParseLocaleErrKind;
+///
+/// let kind = |code: &str| code.parse::<Locale>().unwrap_err().kind();
+/// assert_eq!(kind("zz-US"), ParseLocaleErrKind::UnknownLanguage);
+/// assert_eq!(kind("en-Abcd"), ParseLocaleErrKind::UnknownScript);
+/// assert_eq!(kind("en-ZZ"), ParseLocaleErrKind::UnknownRegion);
+/// assert_eq!(kind("en_US"), ParseLocaleErrKind::Malformed);
+/// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum ParseLocaleErrKind {
@@ -399,6 +447,16 @@ pub enum ParseLocaleErrKind {
 
 impl ParseLocaleErr {
     /// Which part of the code was wrong.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use koine::Locale;
+    /// use koine::locale::ParseLocaleErrKind;
+    ///
+    /// let error = "en-ZZ".parse::<Locale>().unwrap_err();
+    /// assert_eq!(error.kind(), ParseLocaleErrKind::UnknownRegion);
+    /// ```
     #[inline]
     pub const fn kind(&self) -> ParseLocaleErrKind {
         self.kind
@@ -536,6 +594,15 @@ impl Locale {
     }
 
     /// The language component.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use koine::{Language, Locale};
+    ///
+    /// assert_eq!(Locale::EN_US.language(), Language::ENG);
+    /// assert_eq!(Locale::DEFAULT.language(), Language::DEFAULT);
+    /// ```
     #[inline]
     pub const fn language(&self) -> Language {
         Language::from_raw_unchecked((((self.packed() >> 40) as u32) << 8).to_be_bytes())
@@ -599,18 +666,48 @@ impl Locale {
 
     /// Whether this is the [`Locale::DEFAULT`] sentinel, the only locale whose
     /// language is [`Language::DEFAULT`].
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use koine::Locale;
+    ///
+    /// assert!(Locale::DEFAULT.is_default());
+    /// assert!(!Locale::EN_US.is_default());
+    /// ```
     #[inline]
     pub const fn is_default(self) -> bool {
         self.language().is_default()
     }
 
     /// This locale, or `other` if this is [`Locale::DEFAULT`].
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use koine::Locale;
+    ///
+    /// let swedish: Locale = "sv".parse()?;
+    /// assert_eq!(Locale::DEFAULT.or(Locale::EN_US), Locale::EN_US);
+    /// assert_eq!(swedish.or(Locale::EN_US), swedish);
+    /// # Ok::<_, koine::locale::ParseLocaleErr>(())
+    /// ```
     #[inline]
     pub fn or(self, other: Self) -> Self {
         if self.is_default() { other } else { self }
     }
 
     /// This locale, or [`Locale::DEFAULT`] if `f` returns `false` for it.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use koine::Locale;
+    ///
+    /// let listed = |code: &str| Some(code.parse::<Locale>().ok()?.filter(|l| l.is_listed()));
+    /// assert_eq!(listed("en-US"), Some(Locale::EN_US));
+    /// assert_eq!(listed("sv-US"), Some(Locale::DEFAULT));
+    /// ```
     #[inline]
     pub fn filter(self, f: impl FnOnce(Self) -> bool) -> Self {
         if f(self) { self } else { Self::DEFAULT }
@@ -778,6 +875,15 @@ impl Locale {
     /// of [`Locale::to_u64`]. A component that is not in the tables becomes
     /// its `DEFAULT`, and without a language the whole locale is
     /// [`Locale::DEFAULT`].
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use koine::Locale;
+    ///
+    /// assert_eq!(Locale::from_u64(0x5553_0000_656e_6700), Locale::EN_US);
+    /// assert_eq!(Locale::from_u64(0), Locale::DEFAULT);
+    /// ```
     #[inline]
     pub const fn from_u64(value: u64) -> Self {
         let (language, script, region) = Self::split_u64(value);

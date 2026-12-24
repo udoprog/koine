@@ -15,6 +15,14 @@ struct Row {
 }
 
 /// A language and region.
+///
+/// # Examples
+///
+/// ```
+/// let entry = koine_data::locale::by_language("swe").next().unwrap();
+/// assert_eq!(entry.language(), "swe");
+/// assert_eq!(entry.region(), "AX");
+/// ```
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Entry {
     row: &'static Row,
@@ -22,12 +30,26 @@ pub struct Entry {
 
 impl Entry {
     /// The ISO 639-3 code, 3 lowercase letters.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// let entry = koine_data::locale::by_language("swe").next().unwrap();
+    /// assert_eq!(entry.language(), "swe");
+    /// ```
     #[inline]
     pub fn language(&self) -> &'static str {
         self.row.language
     }
 
     /// The code of the region, 2 uppercase letters or 3 digits.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// let entry = koine_data::locale::by_language("swe").next().unwrap();
+    /// assert_eq!(entry.region(), "AX");
+    /// ```
     #[inline]
     pub fn region(&self) -> &'static str {
         self.row.region

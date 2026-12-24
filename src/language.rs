@@ -32,6 +32,16 @@ use core::str::FromStr;
 use koine_data::language as data;
 
 /// The scope of an ISO 639 [`Entry`].
+///
+/// # Examples
+///
+/// ```
+/// use koine::language::{self, Scope};
+///
+/// assert_eq!(language::by_id("deu").unwrap().scope(), Scope::Individual);
+/// assert_eq!(language::by_id("zho").unwrap().scope(), Scope::Macrolanguage);
+/// assert_eq!(language::by_id("und").unwrap().scope(), Scope::Special);
+/// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum Scope {
@@ -57,6 +67,15 @@ impl Scope {
 }
 
 /// The type of an ISO 639 [`Entry`].
+///
+/// # Examples
+///
+/// ```
+/// use koine::language::{self, Type};
+///
+/// assert_eq!(language::by_id("deu").unwrap().ty(), Type::Living);
+/// assert_eq!(language::by_id("epo").unwrap().ty(), Type::Constructed);
+/// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum Type {
@@ -88,6 +107,14 @@ impl Type {
 }
 
 /// A single ISO 639 language in the table.
+///
+/// # Examples
+///
+/// ```
+/// let german = koine::language::by_id("deu").unwrap();
+/// assert_eq!(german.name(), "German");
+/// assert_eq!(german.part1(), Some("de"));
+/// ```
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Entry {
     data: data::Entry,
@@ -95,48 +122,114 @@ pub struct Entry {
 
 impl Entry {
     /// The 3-letter ISO 639-3 code, the primary identifier for this language.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// let german = koine::language::by_part1("de").unwrap();
+    /// assert_eq!(german.id(), "deu");
+    /// ```
     #[inline]
     pub fn id(&self) -> &str {
         self.data.id()
     }
 
     /// The 3-letter ISO 639-2/B (bibliographic) code, when one exists.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// let german = koine::language::by_id("deu").unwrap();
+    /// assert_eq!(german.part2b(), Some("ger"));
+    /// ```
     #[inline]
     pub fn part2b(&self) -> Option<&str> {
         self.data.part2b()
     }
 
     /// The 3-letter ISO 639-2/T (terminological) code, when one exists.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// let german = koine::language::by_id("deu").unwrap();
+    /// assert_eq!(german.part2t(), Some("deu"));
+    /// ```
     #[inline]
     pub fn part2t(&self) -> Option<&str> {
         self.data.part2t()
     }
 
     /// The 2-letter ISO 639-1 code, when one exists.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// let german = koine::language::by_id("deu").unwrap();
+    /// assert_eq!(german.part1(), Some("de"));
+    ///
+    /// let cantonese = koine::language::by_id("yue").unwrap();
+    /// assert_eq!(cantonese.part1(), None);
+    /// ```
     #[inline]
     pub fn part1(&self) -> Option<&str> {
         self.data.part1()
     }
 
     /// The scope of this entry.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use koine::language::Scope;
+    ///
+    /// let chinese = koine::language::by_id("zho").unwrap();
+    /// assert_eq!(chinese.scope(), Scope::Macrolanguage);
+    /// ```
     #[inline]
     pub fn scope(&self) -> Scope {
         Scope::from_data(self.data.scope())
     }
 
     /// The type of this entry.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use koine::language::Type;
+    ///
+    /// let esperanto = koine::language::by_id("epo").unwrap();
+    /// assert_eq!(esperanto.ty(), Type::Constructed);
+    /// ```
     #[inline]
     pub fn ty(&self) -> Type {
         Type::from_data(self.data.ty())
     }
 
     /// The English reference name of the language.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// let german = koine::language::by_id("deu").unwrap();
+    /// assert_eq!(german.name(), "German");
+    /// ```
     #[inline]
     pub fn name(&self) -> &'static str {
         self.data.name()
     }
 
     /// A free-form comment about the entry, when present.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// let serbo_croatian = koine::language::by_id("hbs").unwrap();
+    /// assert!(serbo_croatian.comment().is_some());
+    ///
+    /// let german = koine::language::by_id("deu").unwrap();
+    /// assert_eq!(german.comment(), None);
+    /// ```
     #[inline]
     pub fn comment(&self) -> Option<&'static str> {
         self.data.comment()
@@ -269,6 +362,17 @@ pub struct ParseLanguageErr {
 
 /// How a string failed to parse as a [`Language`], from
 /// [`ParseLanguageErr::kind`].
+///
+/// # Examples
+///
+/// ```
+/// use koine::Language;
+/// use koine::language::ParseLanguageErrKind;
+///
+/// let kind = |code: &str| code.parse::<Language>().unwrap_err().kind();
+/// assert_eq!(kind("zz"), ParseLanguageErrKind::Unknown);
+/// assert_eq!(kind("english"), ParseLanguageErrKind::Malformed);
+/// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum ParseLanguageErrKind {
@@ -281,6 +385,16 @@ pub enum ParseLanguageErrKind {
 
 impl ParseLanguageErr {
     /// Which way the input was wrong.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use koine::Language;
+    /// use koine::language::ParseLanguageErrKind;
+    ///
+    /// let error = "zz".parse::<Language>().unwrap_err();
+    /// assert_eq!(error.kind(), ParseLanguageErrKind::Unknown);
+    /// ```
     #[inline]
     pub const fn kind(&self) -> ParseLanguageErrKind {
         self.kind
@@ -375,24 +489,61 @@ impl Language {
 
     /// The raw byte-wise representation: the code's ASCII characters padded with
     /// `0`, all zero for `DEFAULT`.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use koine::Language;
+    ///
+    /// assert_eq!(Language::ENG.to_raw(), *b"eng\0");
+    /// assert_eq!(Language::DEFAULT.to_raw(), [0; 4]);
+    /// ```
     #[inline]
     pub const fn to_raw(&self) -> [u8; 4] {
         self.code
     }
 
     /// This code, or `other` if this is `DEFAULT`.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use koine::Language;
+    ///
+    /// assert_eq!(Language::DEFAULT.or(Language::ENG), Language::ENG);
+    /// assert_eq!(Language::new(b"swe").or(Language::ENG), Language::new(b"swe"));
+    /// ```
     #[inline]
     pub fn or(self, other: Self) -> Self {
         if self.is_default() { other } else { self }
     }
 
     /// This code, or `DEFAULT` if `f` returns `false` for it.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use koine::Language;
+    ///
+    /// let known = [Language::ENG];
+    /// assert_eq!(Language::ENG.filter(|language| known.contains(&language)), Language::ENG);
+    /// assert_eq!(Language::new(b"swe").filter(|language| known.contains(&language)), Language::DEFAULT);
+    /// ```
     #[inline]
     pub fn filter(self, f: impl FnOnce(Self) -> bool) -> Self {
         if f(self) { self } else { Self::DEFAULT }
     }
 
     /// The code as a string, `"default"` for `DEFAULT`.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use koine::Language;
+    ///
+    /// assert_eq!(Language::ENG.as_str(), "eng");
+    /// assert_eq!(Language::DEFAULT.as_str(), "default");
+    /// ```
     #[inline]
     pub fn as_str(&self) -> &str {
         if self.is_default() {
@@ -411,6 +562,15 @@ impl Language {
     }
 
     /// Whether this is the `DEFAULT` sentinel.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use koine::Language;
+    ///
+    /// assert!(Language::DEFAULT.is_default());
+    /// assert!(!Language::ENG.is_default());
+    /// ```
     #[inline]
     pub const fn is_default(self) -> bool {
         matches!(self.code, [0, 0, 0, 0])
@@ -666,6 +826,15 @@ impl Language {
     }
 
     /// The 3-letter ISO 639-3 code, or `None` for [`Language::DEFAULT`].
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use koine::Language;
+    ///
+    /// assert_eq!(Language::ENG.to_id(), Some("eng"));
+    /// assert_eq!(Language::DEFAULT.to_id(), None);
+    /// ```
     pub fn to_id(&self) -> Option<&str> {
         self.to_iso().map(|e| e.data.id())
     }

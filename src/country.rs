@@ -35,6 +35,14 @@ use koine_data::country as data;
 use crate::Region;
 
 /// A single ISO 3166-1 country in the table.
+///
+/// # Examples
+///
+/// ```
+/// let sweden = koine::country::by_alpha2("SE").unwrap();
+/// assert_eq!(sweden.alpha3(), "SWE");
+/// assert_eq!(sweden.name(), "Sweden");
+/// ```
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Entry {
     data: data::Entry,
@@ -42,12 +50,26 @@ pub struct Entry {
 
 impl Entry {
     /// The ISO 3166-1 alpha-2 code, uppercase.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// let sweden = koine::country::by_alpha3("SWE").unwrap();
+    /// assert_eq!(sweden.alpha2(), "SE");
+    /// ```
     #[inline]
     pub fn alpha2(&self) -> &str {
         self.data.alpha2()
     }
 
     /// The ISO 3166-1 alpha-3 code, uppercase.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// let sweden = koine::country::by_alpha2("SE").unwrap();
+    /// assert_eq!(sweden.alpha3(), "SWE");
+    /// ```
     #[inline]
     pub fn alpha3(&self) -> &str {
         self.data.alpha3()
@@ -55,12 +77,27 @@ impl Entry {
 
     /// The ISO 3166-1 numeric code, the same as its UN M49 code. Written with
     /// three digits, as in `format!("{:03}", entry.numeric())`.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// let albania = koine::country::by_alpha2("AL").unwrap();
+    /// assert_eq!(albania.numeric(), 8);
+    /// assert_eq!(format!("{:03}", albania.numeric()), "008");
+    /// ```
     #[inline]
     pub fn numeric(&self) -> u16 {
         self.data.numeric()
     }
 
     /// The English name, as CLDR spells it.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// let sweden = koine::country::by_alpha2("SE").unwrap();
+    /// assert_eq!(sweden.name(), "Sweden");
+    /// ```
     #[inline]
     pub fn name(&self) -> &'static str {
         self.data.name()
@@ -68,6 +105,13 @@ impl Entry {
 
     /// The UN M49 region (Africa, Americas, Asia, Europe or Oceania), where
     /// CLDR places the country in one.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// let sweden = koine::country::by_alpha2("SE").unwrap();
+    /// assert_eq!(sweden.region().unwrap().name(), Some("Europe"));
+    /// ```
     #[inline]
     pub fn region(&self) -> Option<Region> {
         self.data.region().map(Region::from_table)
@@ -75,6 +119,13 @@ impl Entry {
 
     /// The UN M49 sub-region (for example Northern Europe or Western Africa),
     /// where CLDR places the country in one.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// let sweden = koine::country::by_alpha2("SE").unwrap();
+    /// assert_eq!(sweden.sub_region().unwrap().name(), Some("Northern Europe"));
+    /// ```
     #[inline]
     pub fn sub_region(&self) -> Option<Region> {
         self.data.sub_region().map(Region::from_table)
@@ -218,6 +269,17 @@ pub struct ParseCountryErr {
 
 /// How a string failed to parse as a [`Country`], from
 /// [`ParseCountryErr::kind`].
+///
+/// # Examples
+///
+/// ```
+/// use koine::Country;
+/// use koine::country::ParseCountryErrKind;
+///
+/// let kind = |code: &str| code.parse::<Country>().unwrap_err().kind();
+/// assert_eq!(kind("ZZ"), ParseCountryErrKind::Unknown);
+/// assert_eq!(kind("USA"), ParseCountryErrKind::Malformed);
+/// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum ParseCountryErrKind {
@@ -230,6 +292,16 @@ pub enum ParseCountryErrKind {
 
 impl ParseCountryErr {
     /// Which way the input was wrong.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use koine::Country;
+    /// use koine::country::ParseCountryErrKind;
+    ///
+    /// let error = "ZZ".parse::<Country>().unwrap_err();
+    /// assert_eq!(error.kind(), ParseCountryErrKind::Unknown);
+    /// ```
     #[inline]
     pub const fn kind(&self) -> ParseCountryErrKind {
         self.kind
@@ -319,24 +391,61 @@ impl Country {
 
     /// The raw byte-wise representation: the code's ASCII characters padded with
     /// `0`, all zero for `DEFAULT`.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use koine::Country;
+    ///
+    /// assert_eq!(Country::US.to_raw(), *b"US\0\0");
+    /// assert_eq!(Country::DEFAULT.to_raw(), [0; 4]);
+    /// ```
     #[inline]
     pub const fn to_raw(&self) -> [u8; 4] {
         self.code
     }
 
     /// This code, or `other` if this is `DEFAULT`.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use koine::Country;
+    ///
+    /// assert_eq!(Country::DEFAULT.or(Country::US), Country::US);
+    /// assert_eq!(Country::GB.or(Country::US), Country::GB);
+    /// ```
     #[inline]
     pub fn or(self, other: Self) -> Self {
         if self.is_default() { other } else { self }
     }
 
     /// This code, or `DEFAULT` if `f` returns `false` for it.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use koine::Country;
+    ///
+    /// let known = [Country::US];
+    /// assert_eq!(Country::US.filter(|country| known.contains(&country)), Country::US);
+    /// assert_eq!(Country::GB.filter(|country| known.contains(&country)), Country::DEFAULT);
+    /// ```
     #[inline]
     pub fn filter(self, f: impl FnOnce(Self) -> bool) -> Self {
         if f(self) { self } else { Self::DEFAULT }
     }
 
     /// The code as a string, `"default"` for `DEFAULT`.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use koine::Country;
+    ///
+    /// assert_eq!(Country::US.as_str(), "US");
+    /// assert_eq!(Country::DEFAULT.as_str(), "default");
+    /// ```
     #[inline]
     pub fn as_str(&self) -> &str {
         if self.is_default() {
@@ -355,6 +464,15 @@ impl Country {
     }
 
     /// Whether this is the `DEFAULT` sentinel.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use koine::Country;
+    ///
+    /// assert!(Country::DEFAULT.is_default());
+    /// assert!(!Country::US.is_default());
+    /// ```
     #[inline]
     pub const fn is_default(self) -> bool {
         matches!(self.code, [0, 0, 0, 0])
@@ -581,6 +699,15 @@ impl Country {
 
     /// The table [`Entry`] for this country, or `None` for
     /// [`Country::DEFAULT`].
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use koine::Country;
+    ///
+    /// assert_eq!(Country::JP.to_iso().unwrap().alpha3(), "JPN");
+    /// assert_eq!(Country::DEFAULT.to_iso(), None);
+    /// ```
     #[inline]
     pub fn to_iso(&self) -> Option<Entry> {
         if self.is_default() {

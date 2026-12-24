@@ -17,6 +17,15 @@ pub use crate::weekday::Weekday;
 
 /// The language, script and region of a locale, as their codes' ASCII bytes,
 /// all zeros where not given.
+///
+/// # Examples
+///
+/// ```
+/// use koine_data::dates::{Length, Tag, date_pattern};
+///
+/// let tag = Tag::new(*b"zho", *b"Hant", *b"TW\0");
+/// assert_eq!(date_pattern(tag, Length::Short), "y/M/d");
+/// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct Tag {
     language: [u8; 3],
@@ -47,22 +56,59 @@ impl Tag {
     }
 
     /// The ISO 639-3 code, lowercase.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use koine_data::dates::Tag;
+    ///
+    /// let tag = Tag::new(*b"zho", *b"Hant", *b"TW\0");
+    /// assert_eq!(tag.language(), *b"zho");
+    /// ```
     pub const fn language(&self) -> [u8; 3] {
         self.language
     }
 
     /// The ISO 15924 code, in title case.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use koine_data::dates::Tag;
+    ///
+    /// let tag = Tag::new(*b"zho", *b"Hant", *b"TW\0");
+    /// assert_eq!(tag.script(), *b"Hant");
+    /// ```
     pub const fn script(&self) -> [u8; 4] {
         self.script
     }
 
     /// The code of the region: 2 uppercase letters and a zero, or 3 digits.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use koine_data::dates::Tag;
+    ///
+    /// let tag = Tag::new(*b"zho", *b"Hant", *b"TW\0");
+    /// assert_eq!(tag.region(), *b"TW\0");
+    /// ```
     pub const fn region(&self) -> [u8; 3] {
         self.region
     }
 }
 
 /// How long a date or time pattern is.
+///
+/// # Examples
+///
+/// ```
+/// use koine_data::dates::{Length, Tag, date_pattern};
+///
+/// let en = Tag::new(*b"eng", [0; 4], [0; 3]);
+/// assert_eq!(date_pattern(en, Length::Long), "MMMM d, y");
+/// assert_eq!(date_pattern(en, Length::Short), "M/d/yy");
+/// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum Length {
@@ -77,6 +123,17 @@ pub enum Length {
 }
 
 /// Whether a name is used inside a date or on its own.
+///
+/// # Examples
+///
+/// ```
+/// use koine_data::dates::{Context, Tag, Width, month};
+///
+/// // In "5 listopada", and as a heading.
+/// let pl = Tag::new(*b"pol", [0; 4], [0; 3]);
+/// assert_eq!(month(pl, 11, Context::Format, Width::Wide), Some("listopada"));
+/// assert_eq!(month(pl, 11, Context::StandAlone, Width::Wide), Some("listopad"));
+/// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum Context {
@@ -87,6 +144,17 @@ pub enum Context {
 }
 
 /// How long a name is.
+///
+/// # Examples
+///
+/// ```
+/// use koine_data::dates::{Context, Tag, Width, month};
+///
+/// let en = Tag::new(*b"eng", [0; 4], [0; 3]);
+/// assert_eq!(month(en, 11, Context::Format, Width::Wide), Some("November"));
+/// assert_eq!(month(en, 11, Context::Format, Width::Abbreviated), Some("Nov"));
+/// assert_eq!(month(en, 11, Context::Format, Width::Narrow), Some("N"));
+/// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum Width {
@@ -99,6 +167,17 @@ pub enum Width {
 }
 
 /// One half of a 12-hour clock's day.
+///
+/// # Examples
+///
+/// ```
+/// use koine_data::dates::{Context, DayPeriod, Tag, Width, day_period};
+///
+/// let en = Tag::new(*b"eng", [0; 4], [0; 3]);
+/// let name = |period| day_period(en, period, Context::Format, Width::Wide);
+/// assert_eq!(name(DayPeriod::Am), "AM");
+/// assert_eq!(name(DayPeriod::Pm), "PM");
+/// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum DayPeriod {
@@ -109,6 +188,16 @@ pub enum DayPeriod {
 }
 
 /// An era of the gregorian calendar.
+///
+/// # Examples
+///
+/// ```
+/// use koine_data::dates::{Era, Tag, era};
+///
+/// let en = Tag::new(*b"eng", [0; 4], [0; 3]);
+/// assert_eq!(era(en, Era::Bce), "BC");
+/// assert_eq!(era(en, Era::Ce), "AD");
+/// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum Era {

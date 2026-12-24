@@ -15,6 +15,14 @@ struct Row {
 }
 
 /// A language tag which stands for another.
+///
+/// # Examples
+///
+/// ```
+/// let klingon = koine_data::tag::by_tag("i-klingon").unwrap();
+/// assert_eq!(klingon.tag(), "i-klingon");
+/// assert_eq!(klingon.preferred(), "tlh");
+/// ```
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Entry {
     row: &'static Row,
@@ -23,12 +31,26 @@ pub struct Entry {
 impl Entry {
     /// The tag, in lowercase: a whole one registered before RFC 4646, such as
     /// `i-klingon`, or an extended language after its prefix, such as `zh-yue`.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// let cantonese = koine_data::tag::by_tag("zh-YUE").unwrap();
+    /// assert_eq!(cantonese.tag(), "zh-yue");
+    /// ```
     #[inline]
     pub fn tag(&self) -> &'static str {
         self.row.tag
     }
 
     /// The tag it stands for, in the case of the registry.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// let klingon = koine_data::tag::by_tag("i-klingon").unwrap();
+    /// assert_eq!(klingon.preferred(), "tlh");
+    /// ```
     #[inline]
     pub fn preferred(&self) -> &'static str {
         self.row.preferred

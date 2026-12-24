@@ -11,6 +11,16 @@ use crate::phf;
 mod generated;
 
 /// The scope of a language.
+///
+/// # Examples
+///
+/// ```
+/// use koine_data::language::{self, Scope};
+///
+/// assert_eq!(language::by_id("deu").unwrap().scope(), Scope::Individual);
+/// assert_eq!(language::by_id("zho").unwrap().scope(), Scope::Macrolanguage);
+/// assert_eq!(language::by_id("und").unwrap().scope(), Scope::Special);
+/// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum Scope {
@@ -23,6 +33,15 @@ pub enum Scope {
 }
 
 /// The type of a language.
+///
+/// # Examples
+///
+/// ```
+/// use koine_data::language::{self, Type};
+///
+/// assert_eq!(language::by_id("deu").unwrap().ty(), Type::Living);
+/// assert_eq!(language::by_id("epo").unwrap().ty(), Type::Constructed);
+/// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum Type {
@@ -51,6 +70,14 @@ struct Row {
 }
 
 /// A language.
+///
+/// # Examples
+///
+/// ```
+/// let german = koine_data::language::by_id("deu").unwrap();
+/// assert_eq!(german.name(), "German");
+/// assert_eq!(german.part1(), Some("de"));
+/// ```
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Entry {
     row: &'static Row,
@@ -58,48 +85,114 @@ pub struct Entry {
 
 impl Entry {
     /// The ISO 639-3 code, 3 lowercase letters.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// let german = koine_data::language::by_part1("de").unwrap();
+    /// assert_eq!(german.id(), "deu");
+    /// ```
     #[inline]
     pub fn id(&self) -> &'static str {
         self.row.id
     }
 
     /// The ISO 639-2/B code.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// let german = koine_data::language::by_id("deu").unwrap();
+    /// assert_eq!(german.part2b(), Some("ger"));
+    /// ```
     #[inline]
     pub fn part2b(&self) -> Option<&'static str> {
         self.row.part2b
     }
 
     /// The ISO 639-2/T code.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// let german = koine_data::language::by_id("deu").unwrap();
+    /// assert_eq!(german.part2t(), Some("deu"));
+    /// ```
     #[inline]
     pub fn part2t(&self) -> Option<&'static str> {
         self.row.part2t
     }
 
     /// The ISO 639-1 code, 2 lowercase letters.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// let german = koine_data::language::by_id("deu").unwrap();
+    /// assert_eq!(german.part1(), Some("de"));
+    ///
+    /// let cantonese = koine_data::language::by_id("yue").unwrap();
+    /// assert_eq!(cantonese.part1(), None);
+    /// ```
     #[inline]
     pub fn part1(&self) -> Option<&'static str> {
         self.row.part1
     }
 
     /// The scope.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use koine_data::language::Scope;
+    ///
+    /// let chinese = koine_data::language::by_id("zho").unwrap();
+    /// assert_eq!(chinese.scope(), Scope::Macrolanguage);
+    /// ```
     #[inline]
     pub fn scope(&self) -> Scope {
         self.row.scope
     }
 
     /// The type.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use koine_data::language::Type;
+    ///
+    /// let esperanto = koine_data::language::by_id("epo").unwrap();
+    /// assert_eq!(esperanto.ty(), Type::Constructed);
+    /// ```
     #[inline]
     pub fn ty(&self) -> Type {
         self.row.ty
     }
 
     /// The English reference name.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// let german = koine_data::language::by_id("deu").unwrap();
+    /// assert_eq!(german.name(), "German");
+    /// ```
     #[inline]
     pub fn name(&self) -> &'static str {
         self.row.name
     }
 
     /// A comment.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// let serbo_croatian = koine_data::language::by_id("hbs").unwrap();
+    /// assert!(serbo_croatian.comment().is_some());
+    ///
+    /// let german = koine_data::language::by_id("deu").unwrap();
+    /// assert_eq!(german.comment(), None);
+    /// ```
     #[inline]
     pub fn comment(&self) -> Option<&'static str> {
         self.row.comment

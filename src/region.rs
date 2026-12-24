@@ -33,6 +33,14 @@ use koine_data::region as data;
 use crate::Country;
 
 /// A single region in the table.
+///
+/// # Examples
+///
+/// ```
+/// let europe = koine::region::by_code("150").unwrap();
+/// assert_eq!(europe.code(), "150");
+/// assert_eq!(europe.name(), "Europe");
+/// ```
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Entry {
     data: data::Entry,
@@ -41,12 +49,26 @@ pub struct Entry {
 impl Entry {
     /// The code: an uppercase ISO 3166-1 alpha-2 code, or another of that form,
     /// or a UN M49 code of 3 digits.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// let europe = koine::region::by_code("150").unwrap();
+    /// assert_eq!(europe.code(), "150");
+    /// ```
     #[inline]
     pub fn code(&self) -> &str {
         self.data.code()
     }
 
     /// The English name, as CLDR spells it.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// let europe = koine::region::by_code("150").unwrap();
+    /// assert_eq!(europe.name(), "Europe");
+    /// ```
     #[inline]
     pub fn name(&self) -> &'static str {
         self.data.name()
@@ -181,6 +203,17 @@ pub struct ParseRegionErr {
 
 /// How a string failed to parse as a [`Region`], from
 /// [`ParseRegionErr::kind`].
+///
+/// # Examples
+///
+/// ```
+/// use koine::Region;
+/// use koine::region::ParseRegionErrKind;
+///
+/// let kind = |code: &str| code.parse::<Region>().unwrap_err().kind();
+/// assert_eq!(kind("ZZ"), ParseRegionErrKind::Unknown);
+/// assert_eq!(kind("USA"), ParseRegionErrKind::Malformed);
+/// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum ParseRegionErrKind {
@@ -193,6 +226,16 @@ pub enum ParseRegionErrKind {
 
 impl ParseRegionErr {
     /// Which way the input was wrong.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use koine::Region;
+    /// use koine::region::ParseRegionErrKind;
+    ///
+    /// let error = "ZZ".parse::<Region>().unwrap_err();
+    /// assert_eq!(error.kind(), ParseRegionErrKind::Unknown);
+    /// ```
     #[inline]
     pub const fn kind(&self) -> ParseRegionErrKind {
         self.kind
@@ -295,24 +338,61 @@ impl Region {
 
     /// The raw byte-wise representation: the code's ASCII characters padded with
     /// `0`, all zero for `DEFAULT`.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use koine::Region;
+    ///
+    /// assert_eq!(Region::LATIN_AMERICA.to_raw(), *b"419\0");
+    /// assert_eq!(Region::DEFAULT.to_raw(), [0; 4]);
+    /// ```
     #[inline]
     pub const fn to_raw(&self) -> [u8; 4] {
         self.code
     }
 
     /// This code, or `other` if this is `DEFAULT`.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use koine::Region;
+    ///
+    /// assert_eq!(Region::DEFAULT.or(Region::LATIN_AMERICA), Region::LATIN_AMERICA);
+    /// assert_eq!(Region::WORLD.or(Region::LATIN_AMERICA), Region::WORLD);
+    /// ```
     #[inline]
     pub fn or(self, other: Self) -> Self {
         if self.is_default() { other } else { self }
     }
 
     /// This code, or `DEFAULT` if `f` returns `false` for it.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use koine::Region;
+    ///
+    /// let known = [Region::LATIN_AMERICA];
+    /// assert_eq!(Region::LATIN_AMERICA.filter(|region| known.contains(&region)), Region::LATIN_AMERICA);
+    /// assert_eq!(Region::WORLD.filter(|region| known.contains(&region)), Region::DEFAULT);
+    /// ```
     #[inline]
     pub fn filter(self, f: impl FnOnce(Self) -> bool) -> Self {
         if f(self) { self } else { Self::DEFAULT }
     }
 
     /// The code as a string, `"default"` for `DEFAULT`.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use koine::Region;
+    ///
+    /// assert_eq!(Region::LATIN_AMERICA.as_str(), "419");
+    /// assert_eq!(Region::DEFAULT.as_str(), "default");
+    /// ```
     #[inline]
     pub fn as_str(&self) -> &str {
         if self.is_default() {
@@ -331,6 +411,15 @@ impl Region {
     }
 
     /// Whether this is the `DEFAULT` sentinel.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use koine::Region;
+    ///
+    /// assert!(Region::DEFAULT.is_default());
+    /// assert!(!Region::LATIN_AMERICA.is_default());
+    /// ```
     #[inline]
     pub const fn is_default(self) -> bool {
         matches!(self.code, [0, 0, 0, 0])
@@ -556,6 +645,15 @@ impl Region {
     }
 
     /// The table [`Entry`] for this region, or `None` for [`Region::DEFAULT`].
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use koine::Region;
+    ///
+    /// assert_eq!(Region::WORLD.to_iso().unwrap().name(), "world");
+    /// assert_eq!(Region::DEFAULT.to_iso(), None);
+    /// ```
     #[inline]
     pub fn to_iso(&self) -> Option<Entry> {
         if self.is_default() {

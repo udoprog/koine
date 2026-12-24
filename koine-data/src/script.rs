@@ -18,6 +18,14 @@ struct Row {
 }
 
 /// A script.
+///
+/// # Examples
+///
+/// ```
+/// let hant = koine_data::script::by_code("Hant").unwrap();
+/// assert_eq!(hant.name(), "Traditional Han");
+/// assert_eq!(hant.qualifier(), "Traditional");
+/// ```
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Entry {
     row: &'static Row,
@@ -25,18 +33,42 @@ pub struct Entry {
 
 impl Entry {
     /// The code, 4 letters in title case.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// let hant = koine_data::script::by_code("Hant").unwrap();
+    /// assert_eq!(hant.code(), "Hant");
+    /// ```
     #[inline]
     pub fn code(&self) -> &'static str {
         self.row.code
     }
 
     /// The English name on its own.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// let hant = koine_data::script::by_code("Hant").unwrap();
+    /// assert_eq!(hant.name(), "Traditional Han");
+    /// ```
     #[inline]
     pub fn name(&self) -> &'static str {
         self.row.name
     }
 
     /// The English name beside a language.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// let hant = koine_data::script::by_code("Hant").unwrap();
+    /// assert_eq!(hant.qualifier(), "Traditional");
+    ///
+    /// let latin = koine_data::script::by_code("Latn").unwrap();
+    /// assert_eq!(latin.qualifier(), "Latin");
+    /// ```
     #[inline]
     pub fn qualifier(&self) -> &'static str {
         self.row.qualifier
