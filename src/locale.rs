@@ -29,6 +29,7 @@
 //! ```
 
 use core::fmt::{self, Write};
+use core::num::NonZeroU64;
 use core::str::FromStr;
 
 use koine_data::locale as data;
@@ -258,21 +259,30 @@ pub fn contains(language: &str, region: &str) -> bool {
 /// locales, although the script is implied in the second.
 ///
 /// All three fit in eight bytes, also as a stable 64-bit integer
-/// ([`Locale::to_u64`]). Locales are ordered by language, then script, then
-/// region, an unset one first.
+/// ([`Locale::to_u64`]), and an `Option<Locale>` takes no more space. Locales are
+/// ordered by language, then script, then region, an unset one first.
 ///
 /// [`Locale::DEFAULT`] (every component default) is a sentinel for "no
 /// locale". A script or region is never kept without a language, so a locale
 /// that is not [`Locale::DEFAULT`] always names one. A locale need not be in
 /// the [table](crate::locale::contains): any language may pair with any script
 /// and region.
-#[derive(Default, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct Locale {
-    /// The language's 3 letters in the high 24 bits, then 4 zero bits and the
+    /// One more than the packed value, so that `Option` can use zero. In that value,
+    /// the language's 3 letters are in the high 24 bits, then 4 zero bits and the
     /// script in 20 (see [`pack_script`]), then the region in the low 16
     /// (see [`pack_region`]). Unset parts are zero. The derived ordering relies on this
     /// layout, which is not the one of [`Locale::to_u64`].
-    bits: u64,
+    bits: NonZeroU64,
+}
+
+impl Default for Locale {
+    /// [`Locale::DEFAULT`].
+    #[inline]
+    fn default() -> Self {
+        Self::DEFAULT
+    }
 }
 
 /// Pack a script in 20 bits: 5 for each letter, counted from 1, the first
@@ -420,7 +430,7 @@ impl Locale {
     /// [`Script::DEFAULT`] and [`Region::DEFAULT`]. It displays as
     /// `"default"`, which does not parse back: read that with
     /// [`Locale::from_iso`].
-    pub const DEFAULT: Locale = Locale { bits: 0 };
+    pub const DEFAULT: Locale = Locale::from_packed(0);
 
     /// English (United States).
     ///
@@ -468,9 +478,21 @@ impl Locale {
         // A language is 3 letters, so this shifts out only padding.
         let language = (u32::from_be_bytes(language.to_raw()) >> 8) as u64;
         let region = pack_region(region) as u64;
+        Self::from_packed((language << 40) | ((pack_script(script) as u64) << 16) | region)
+    }
+
+    /// The top bit of the packed value is that of an ASCII letter, so adding one
+    /// never saturates, and keeps the order.
+    #[inline]
+    const fn from_packed(packed: u64) -> Self {
         Self {
-            bits: (language << 40) | ((pack_script(script) as u64) << 16) | region,
+            bits: NonZeroU64::MIN.saturating_add(packed),
         }
+    }
+
+    #[inline]
+    const fn packed(&self) -> u64 {
+        self.bits.get().wrapping_sub(1)
     }
 
     /// This locale with its script replaced, or removed by
@@ -517,7 +539,7 @@ impl Locale {
     /// The language component.
     #[inline]
     pub const fn language(&self) -> Language {
-        Language::from_raw_unchecked((((self.bits >> 40) as u32) << 8).to_be_bytes())
+        Language::from_raw_unchecked((((self.packed() >> 40) as u32) << 8).to_be_bytes())
     }
 
     /// The script component, [`Script::DEFAULT`] when none is given.
@@ -533,7 +555,7 @@ impl Locale {
     /// ```
     #[inline]
     pub const fn script(&self) -> Script {
-        match unpack_script((self.bits >> 16) as u32 & 0xff_ffff) {
+        match unpack_script((self.packed() >> 16) as u32 & 0xff_ffff) {
             Some(script) => script,
             None => Script::DEFAULT,
         }
@@ -553,7 +575,7 @@ impl Locale {
     /// ```
     #[inline]
     pub const fn region(&self) -> Region {
-        match unpack_region(self.bits as u16) {
+        match unpack_region(self.packed() as u16) {
             Some(region) => region,
             None => Region::DEFAULT,
         }
@@ -1619,9 +1641,16 @@ mod tests {
         }
     }
 
+    const _: () = assert!(size_of::<Locale>() == 8);
+    const _: () = assert!(size_of::<Option<Locale>>() == 8);
+
     #[test]
-    fn is_eight_bytes() {
-        assert_eq!(size_of::<Locale>(), 8);
+    fn the_default_is_not_none() {
+        assert_ne!(Some(Locale::DEFAULT), None);
+        assert_eq!(Locale::default(), Locale::DEFAULT);
+        assert_eq!(Locale::DEFAULT.to_u64(), 0);
+        assert_eq!(Locale::from_u64(0), Locale::DEFAULT);
+        assert_eq!(Locale::from_u64_lossless(0), Some(Locale::DEFAULT));
     }
 
     #[test]
