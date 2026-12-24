@@ -275,11 +275,12 @@ mod tests {
 
         // Languages without rules, and root, use AM and PM.
         for (hour, period) in [(0, DayPeriod::Am), (12, DayPeriod::Pm)] {
-            for code in ["eo", "default"] {
-                let locale = l(code);
+            for (code, locale) in [("eo", l("eo")), ("default", Locale::DEFAULT)] {
                 let expected = locale.day_period(period, Format, Abbreviated);
-                assert_eq!(name(code, hour, true, Abbreviated), expected, "{code}");
-                assert_eq!(name(code, hour, false, Abbreviated), expected, "{code}");
+                for exact in [true, false] {
+                    let found = flexible_day_period(&locale, hour, exact, Abbreviated);
+                    assert_eq!(found, expected, "{code}");
+                }
             }
         }
     }
