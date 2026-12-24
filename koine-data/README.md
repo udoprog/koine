@@ -29,6 +29,8 @@ and patterns.
   neither modified nor extended.
 * **Language flags**: maintained by hand in the repository, best-effort and
   not part of ISO 639-3.
+* **Tags which stand for others**: the [language subtag registry] of IANA,
+  whose registries are in the public domain (CC0).
 * **Everything else**: [Unicode CLDR], under the Unicode License v3
   (`Unicode-3.0`), whose text ships as `LICENSE-UNICODE`. CLDR data is
   Copyright © Unicode, Inc.
@@ -38,4 +40,5 @@ The documentation of [koine] describes what is taken from each.
 [koine]: https://docs.rs/koine
 [SIL International]: https://www.sil.org
 [iso639-3.sil.org]: https://iso639-3.sil.org
+[language subtag registry]: https://www.iana.org/assignments/language-subtag-registry
 [Unicode CLDR]: https://cldr.unicode.org

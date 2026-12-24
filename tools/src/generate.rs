@@ -13,6 +13,7 @@ use serde::{Deserialize, Serialize};
 use crate::cldr::{self, Country, DayPeriodRules};
 use crate::error::{Message, Result};
 use crate::index;
+use crate::registry::{self, Registry};
 
 /// Where `data/language/iso-639-3.tab` is downloaded from (SIL International,
 /// the ISO 639-3 registration authority).
@@ -21,6 +22,31 @@ pub const LANGUAGES_URL: &str =
 
 /// The regions a locale can have, from [`cldr::regions`].
 pub type Regions = BTreeMap<String, String>;
+
+/// Generate `koine-data/src/tag/generated.rs`: the `ENTRIES` table ordered by
+/// tag.
+pub fn tag_module(registry: &Registry) -> Result<String> {
+    let mut o = String::new();
+    write_header(
+        &mut o,
+        &[&format!(
+            "data/language/language-subtag-registry, the IANA language subtag registry of {} ({})",
+            registry.date,
+            registry::URL
+        )],
+    )?;
+
+    writeln!(o, "use super::Entry;")?;
+    writeln!(o)?;
+    writeln!(o, "pub(super) static ENTRIES: &[Entry] = &[")?;
+
+    for (tag, preferred) in &registry.aliases {
+        writeln!(o, "    Entry {{ tag: {tag:?}, preferred: {preferred:?} }},")?;
+    }
+
+    writeln!(o, "];")?;
+    Ok(o)
+}
 
 /// One row of the optional `--mapping-path` CSV: the flag each language ended
 /// up with.

@@ -1,40 +1,8 @@
 //! Parsing BCP 47 language tags, as described on [`Locale::from_tag`].
 
+use koine_data::tag as data;
+
 use crate::{Language, Locale, Region, Script};
-
-/// The tags registered before RFC 4646 that the grammar does not cover, or that
-/// it would take for something else, and the tag each stands for. The registry
-/// does not add to them.
-const GRANDFATHERED: &[(&str, &str)] = &[
-    ("art-lojban", "jbo"),
-    ("en-GB-oed", "en-GB"),
-    ("i-ami", "ami"),
-    ("i-bnn", "bnn"),
-    ("i-hak", "hak"),
-    ("i-klingon", "tlh"),
-    ("i-lux", "lb"),
-    ("i-navajo", "nv"),
-    ("i-pwn", "pwn"),
-    ("i-tao", "tao"),
-    ("i-tay", "tay"),
-    ("i-tsu", "tsu"),
-    ("no-bok", "nb"),
-    ("no-nyn", "nn"),
-    ("sgn-BE-FR", "sfb"),
-    ("sgn-BE-NL", "vgt"),
-    ("sgn-CH-DE", "sgg"),
-    ("zh-guoyu", "cmn"),
-    ("zh-hakka", "hak"),
-    ("zh-min-nan", "nan"),
-    ("zh-xiang", "hsn"),
-];
-
-/// The extended languages of `zh`. A code of 3 letters is not enough to tell:
-/// the `chn` of a mistaken `zh-CHN` is a language too.
-const CHINESE: &[&str] = &[
-    "cdo", "cjy", "cmn", "cnp", "cpx", "csp", "czh", "czo", "gan", "hak", "hsn", "lzh", "mnp",
-    "nan", "wuu", "yue",
-];
 
 fn is_alpha(part: &str, len: usize) -> bool {
     part.len() == len && part.bytes().all(|b| b.is_ascii_alphabetic())
@@ -57,13 +25,11 @@ fn is_variant(part: &str) -> bool {
 }
 
 pub(super) fn parse(tag: &str) -> Option<Locale> {
-    if let Some((_, tag)) = GRANDFATHERED
-        .iter()
-        .find(|(old, _)| old.eq_ignore_ascii_case(tag))
-    {
-        return Locale::from_code(tag);
-    }
+    // A whole tag that stands for another need not have the form of one.
+    parse_parts(data::by_tag(tag).map_or(tag, |entry| entry.preferred))
+}
 
+fn parse_parts(tag: &str) -> Option<Locale> {
     // The parts come in a fixed order, and the length and characters of each
     // tell which it is.
     let mut parts = tag.split('-').peekable();
@@ -76,11 +42,14 @@ pub(super) fn parse(tag: &str) -> Option<Locale> {
             break;
         };
 
+        // One that is not registered is dropped, such as the `CHN` of a mistaken
+        // `zh-CHN`.
         if n == 0
-            && primary.eq_ignore_ascii_case("zh")
-            && CHINESE.iter().any(|c| c.eq_ignore_ascii_case(extended))
+            && let Some(entry) = tag
+                .get(..primary.len() + 1 + extended.len())
+                .and_then(data::by_tag)
         {
-            language = Language::from_code(extended).unwrap_or(language);
+            language = Language::from_code(entry.preferred).unwrap_or(language);
         }
     }
 
@@ -161,6 +130,9 @@ mod tests {
             ("zh-min", "zh"),
             ("i-klingon", "tlh"),
             ("en-gb-oed", "en-GB"),
+            ("sgn-us", "ase"),
+            ("zh-hnm-CN", "hnm-CN"),
+            ("ar-arz-EG", "arz-EG"),
         ] {
             let found = Locale::from_tag(tag).map(|l| l.to_string());
             assert_eq!(found.as_deref(), Some(expected), "{tag}");
@@ -205,16 +177,31 @@ mod tests {
         }
     }
 
+    /// Every tag that stands for another gives that one, whole or followed by a
+    /// region.
     #[test]
-    fn grandfathered_tags_resolve() {
-        for (old, new) in GRANDFATHERED {
-            let found = Locale::from_tag(old).map(|l| l.to_string());
-            assert_eq!(found.as_deref(), Some(*new), "{old}");
+    fn preferred_tags_resolve() {
+        let mut found = 0;
+
+        for entry in data::entries() {
+            let preferred = parse_parts(entry.preferred);
+            assert_eq!(Locale::from_tag(entry.tag), preferred, "{entry:?}");
+            found += usize::from(preferred.is_some());
+
+            // One of `sgn` is only read whole, as that is not a language. One
+            // retired from ISO 639-3 (`ar-ajp`) leaves what it was one of.
+            if let Some((primary @ ("zh" | "ar" | "ms"), extended)) = entry.tag.split_once('-')
+                && is_alpha(extended, 3)
+            {
+                let language = Language::from_code(extended).or(Language::from_code(primary));
+                let locale = Locale::from_tag(&alloc::format!("{}-US", entry.tag)).unwrap();
+                assert_eq!(Some(locale.language()), language, "{entry:?}");
+                assert_eq!(locale.country(), crate::Country::US, "{entry:?}");
+            }
         }
 
-        for code in CHINESE {
-            assert!(Language::from_code(code).is_some(), "{code}");
-        }
+        // But for the few retired ones.
+        assert!(found > 280, "{found} of {}", data::entries().len());
     }
 
     #[test]

@@ -66,7 +66,7 @@
 //! | Feature | Default | What it lets you do |
 //! |---|---|---|
 //! | `language` | yes | Use [`Language`] and look up any ISO 639-3 language: its ISO 639-1 and 639-2 codes, English name, scope and type, and a country whose flag can stand for it. See the [`language` module](crate::language). |
-//! | `country` | yes | Use [`Country`] and look up any ISO 3166-1 country: its alpha-2, alpha-3 and numeric codes, English name, and UN M49 region and sub-region. Also use [`Region`], a country or another region a locale can be for, such as `419` (Latin America). See the [`country`] and [`region`] modules. |
+//! | `country` | yes | Use [`Country`] and look up any ISO 3166-1 country: its alpha-2, alpha-3 and numeric codes, English name, and UN M49 region and sub-region. Also use [`Region`], a country or another region a locale can be for, such as `419` (Latin America). See the [`country` module](crate::country) and the [`region` module](crate::region). |
 //! | `script` | yes | Use [`Script`] and look up any ISO 15924 script: its code and English name. See the [`script` module](crate::script). |
 //! | `locale` | yes | Use [`Locale`], a language with an optional script and region such as `pt-BR`, `es-419` or `zh-Hant-TW`, and check whether a language and region form a known locale. Turns on `language`, `script` and `country`. See the [`locale` module](crate::locale). |
 //! | `defaults` | no | Look up a country's, region's or locale's conventions from CLDR: first day of the week, weekend, minimum days in the first week, preferred hour cycle, measurement system and paper size. Turns on `country`. See [`defaults`]. |
@@ -220,6 +220,10 @@
 //!   root's aliases. The hours of the flexible day periods are those of
 //!   `dayPeriods.xml`. Where a region writes a language in several
 //!   scripts, a locale without one uses that of CLDR's `likelySubtags`.
+//! * **Language tags** (`locale`): the deprecated tags and extended languages
+//!   which [`Locale::from_tag`] reads as others are those of the
+//!   [language subtag registry] of IANA, `data/language/language-subtag-registry`,
+//!   which is dedicated to the public domain under CC0 1.0.
 //! * **Language flags** ([`language::Entry::flag`]):
 //!   `data/language/to-3166.csv`, a mapping from each language to the
 //!   country whose flag can stand for it. It is written and maintained by
@@ -233,6 +237,7 @@
 //! [koine-data]: https://docs.rs/koine-data
 //! [SIL International]: https://www.sil.org
 //! [iso639-3.sil.org]: https://iso639-3.sil.org
+//! [language subtag registry]: https://www.iana.org/assignments/language-subtag-registry
 //! [Unicode CLDR]: https://cldr.unicode.org
 //! [unicode.org]: https://unicode.org/Public/cldr/
 //! [Unicode License v3]: https://www.unicode.org/license.txt
@@ -242,7 +247,8 @@
 //! ## Updating the data
 //!
 //! In a checkout of the repository, `cargo run -p tools -- download` fetches
-//! the ISO 639-3 table and the pinned CLDR release, and `cargo run -p tools`
+//! the ISO 639-3 table, the language subtag registry and the pinned CLDR release,
+//! and `cargo run -p tools`
 //! regenerates every table from the vendored files; then review the diff. When
 //! a table changes, that also raises the patch version of koine-data and dates
 //! it today.
@@ -250,7 +256,6 @@
 //! CLDR release is pinned in `tools/src/cldr.rs`. The hand-maintained
 //! `to-3166.csv` is never written by the tools.
 //!
-//! [`country`]: mod@country
 //! [`Country`]: country::Country
 //! [`defaults`]: defaults
 //! [`dates`]: dates
@@ -258,7 +263,6 @@
 //! [`Language`]: language::Language
 //! [`language::Entry::flag`]: language::Entry::flag
 //! [`Locale`]: locale::Locale
-//! [`region`]: mod@region
 //! [`Region`]: region::Region
 //! [`Script`]: script::Script
 //! [`Locale::from_tag`]: locale::Locale::from_tag

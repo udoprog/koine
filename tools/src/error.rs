@@ -202,6 +202,18 @@ pub enum Message {
     ReadingNamed(String),
     #[message("{0} is maintained by hand and is never written by the tools")]
     ReadOnly(String),
+    #[message("The language subtag registry gives {0} two preferred tags")]
+    RegistryConflict(String),
+    #[message("The downloaded language subtag registry")]
+    DownloadedRegistry,
+    #[message("The downloaded language subtag registry is not UTF-8")]
+    DownloadedRegistryNotUtf8,
+    #[message("A record of the language subtag registry lacks a field")]
+    RegistryRecord,
+    #[message("The language subtag registry gives no preferred tags")]
+    RegistryWithoutAliases,
+    #[message("The language subtag registry has no File-Date")]
+    RegistryWithoutDate,
     #[message("{0} names the same locale as another")]
     SameLocale(String),
     #[message("en.xml names a script {0:?}, which is not an ISO 15924 code")]

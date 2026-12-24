@@ -23,11 +23,13 @@ mod index;
 #[allow(dead_code)]
 #[path = "../../koine-data/src/phf.rs"]
 mod phf;
+mod registry;
 mod version;
 
 // Vendored source data, downloaded by the `download*` commands.
 const LANGUAGES_TAB: &str = "data/language/iso-639-3.tab";
 /// The files taken from the pinned Unicode CLDR release; see `cldr.rs`.
+const REGISTRY: &str = "data/language/language-subtag-registry";
 const CLDR_DIR: &str = "data/cldr";
 
 // Hand-maintained source data. Read by the regenerate step, never written.
@@ -43,6 +45,7 @@ const COUNTRY_GENERATED: &str = "koine-data/src/country/generated.rs";
 const REGION_GENERATED: &str = "koine-data/src/region/generated.rs";
 const SCRIPT_GENERATED: &str = "koine-data/src/script/generated.rs";
 const LOCALE_GENERATED: &str = "koine-data/src/locale/generated.rs";
+const TAG_GENERATED: &str = "koine-data/src/tag/generated.rs";
 const DEFAULTS_GENERATED: &str = "koine-data/src/defaults/generated.rs";
 const DATES_GENERATED: &str = "koine-data/src/dates/generated.rs";
 const DATE_NAMES_GENERATED: &str = "koine-data/src/dates/names/generated.rs";
@@ -79,12 +82,17 @@ enum Command {
     Script,
     /// Regenerate `koine-data/src/locale/generated.rs`.
     Locale,
+    /// Regenerate `koine-data/src/tag/generated.rs`.
+    Tag,
     /// Regenerate `koine-data/src/defaults/generated.rs`.
     Defaults,
     /// Regenerate `koine-data/src/dates/generated.rs` and `koine-data/src/dates/names/generated.rs`.
     Dates,
     /// Download the ISO 639-3 table into `data/language/iso-639-3.tab`.
     DownloadLanguages,
+    /// Download the IANA language subtag registry into
+    /// `data/language/language-subtag-registry`.
+    DownloadRegistry,
     /// Download the pinned Unicode CLDR release and vendor the files the
     /// country, script, locale, defaults and dates tables need into `data/cldr/`.
     DownloadCldr,
@@ -122,6 +130,7 @@ fn run() -> Result<()> {
             generate_region(&mut out)?;
             generate_script(&mut out)?;
             generate_locale(&mut out)?;
+            generate_tag(&mut out)?;
             generate_defaults(&mut out)?;
             generate_dates(&mut out)?;
         }
@@ -130,12 +139,15 @@ fn run() -> Result<()> {
         Some(Command::Region) => generate_region(&mut out)?,
         Some(Command::Script) => generate_script(&mut out)?,
         Some(Command::Locale) => generate_locale(&mut out)?,
+        Some(Command::Tag) => generate_tag(&mut out)?,
         Some(Command::Defaults) => generate_defaults(&mut out)?,
         Some(Command::Dates) => generate_dates(&mut out)?,
         Some(Command::DownloadLanguages) => download_languages(&mut out)?,
+        Some(Command::DownloadRegistry) => download_registry(&mut out)?,
         Some(Command::DownloadCldr) => download_cldr(&mut out)?,
         Some(Command::Download) => {
             download_languages(&mut out)?;
+            download_registry(&mut out)?;
             download_cldr(&mut out)?;
         }
     }
@@ -217,6 +229,11 @@ fn generate_locale(out: &mut Output<'_>) -> Result<()> {
     )
 }
 
+fn generate_tag(out: &mut Output<'_>) -> Result<()> {
+    let registry = registry::parse(&out.read(REGISTRY)?)?;
+    out.write(TAG_GENERATED, &generate::tag_module(&registry)?)
+}
+
 fn generate_defaults(out: &mut Output<'_>) -> Result<()> {
     let languages = generate::language_codes(&out.read(LANGUAGES_TAB)?)?;
     let regions = regions(out)?;
@@ -285,6 +302,13 @@ fn download_languages(out: &mut Output<'_>) -> Result<()> {
     let body = String::from_utf8(body).context(Message::DownloadedLanguagesNotUtf8)?;
     generate::validate_languages(&body).context(Message::DownloadedLanguages)?;
     out.write(LANGUAGES_TAB, &body)
+}
+
+fn download_registry(out: &mut Output<'_>) -> Result<()> {
+    let body = download(registry::URL, "the IANA language subtag registry")?;
+    let body = String::from_utf8(body).context(Message::DownloadedRegistryNotUtf8)?;
+    registry::parse(&body).context(Message::DownloadedRegistry)?;
+    out.write(REGISTRY, &body)
 }
 
 fn download_cldr(out: &mut Output<'_>) -> Result<()> {

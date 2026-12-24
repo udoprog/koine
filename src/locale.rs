@@ -863,9 +863,9 @@ impl Locale {
     ///
     /// Variants (`valencia`), extensions (`u-hc-h23`) and private use parts
     /// (`x-foo`) are dropped, and so is a script or region that is not in the
-    /// tables. The deprecated tags without this form (`i-klingon`, `zh-min-nan`)
-    /// and the extended languages of Chinese (`zh-yue`) give the language they
-    /// stand for; any other extended language is dropped.
+    /// tables. A deprecated tag (`i-klingon`, `sgn-US`) or an extended language
+    /// (`zh-yue`, `ar-arz`) gives what it stands for in IANA's language subtag
+    /// registry; an extended language that is not in it is dropped.
     ///
     /// Returns `None` for a tag that is not well-formed or whose language is not
     /// in the table, and never [`Locale::DEFAULT`].
