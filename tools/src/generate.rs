@@ -140,7 +140,8 @@ struct RawLanguageRow {
 
 /// A row of the hand-maintained flags: a locale, and the regions whose flags can
 /// stand for it, separated by spaces with the primary one first. One of `und` and
-/// a region, such as `und-XK`, is for any language in it.
+/// a region, such as `und-XK`, is for any language in it. A line which starts with
+/// `#` is a comment.
 #[derive(Debug, Deserialize)]
 struct FlagRow {
     locale: String,
@@ -193,7 +194,11 @@ fn parse_flags(csv: &str, codes: &FlagCodes) -> Result<BTreeMap<FlagKey, LocaleF
         countries,
     } = codes;
     let mut entries = BTreeMap::new();
-    let mut reader = csv::Reader::from_reader(csv.as_bytes());
+    // A comment which ends the file without a newline is read as a row.
+    let csv = format!("{csv}\n");
+    let mut reader = csv::ReaderBuilder::new()
+        .comment(Some(b'#'))
+        .from_reader(csv.as_bytes());
 
     for (index, row) in reader.deserialize::<FlagRow>().enumerate() {
         let FlagRow { locale, flags } = row.context(Message::ReadingFlags(index))?;
@@ -255,8 +260,9 @@ fn parse_flags(csv: &str, codes: &FlagCodes) -> Result<BTreeMap<FlagKey, LocaleF
 /// with an ISO 639-1 code: the country it is most likely to be from, followed by
 /// those it is official in, by speakers.
 ///
-/// They are added to the end of the row of the language, or as a new row. The
-/// flags already there are kept, in their order.
+/// They are added to the end of the row of the language, or as a new row after the
+/// last which sorts before it. Everything already there is kept as it is, comments
+/// and the order of rows and flags included.
 ///
 /// Returns the new file, and each language added to with what it was given.
 pub fn seed_flags(
@@ -268,6 +274,7 @@ pub fn seed_flags(
     let likely = cldr::likely_regions(likely_xml)?;
     let official = cldr::official_territories(supplemental_xml)?;
     let mut entries = parse_flags(csv, codes)?;
+    let mut lines = csv.lines().map(str::to_owned).collect::<Vec<_>>();
     let mut added = Vec::new();
 
     for (code, id) in &codes.languages.by_part1 {
@@ -295,19 +302,41 @@ pub fn seed_flags(
             return Err(Message::NoFlagsToSeed(code.clone()).into());
         }
 
-        if !missing.is_empty() {
-            added.push((locale.clone(), missing));
+        if missing.is_empty() {
+            continue;
         }
+
+        let row = lines.iter_mut().find(|l| flag_locale(l) == Some(locale));
+
+        if let Some(row) = row {
+            row.truncate(row.trim_end().len());
+            write!(row, " {}", missing.join(" "))?;
+        } else {
+            let before = |l: &String| flag_locale(l).is_some_and(|l| l < locale.as_str());
+
+            // The header is the first line which is not a comment.
+            let after = lines
+                .iter()
+                .rposition(before)
+                .or_else(|| lines.iter().position(|l| !l.starts_with('#')));
+
+            let at = after.map_or(lines.len(), |i| i.saturating_add(1));
+            lines.insert(at, format!("{locale},{}", missing.join(" ")));
+        }
+
+        added.push((locale.clone(), missing));
     }
 
-    let rows = entries.into_values().collect::<BTreeMap<_, _>>();
-    let mut o = String::from("locale,flags\n");
-
-    for (locale, flags) in &rows {
-        writeln!(o, "{locale},{}", flags.join(" "))?;
-    }
-
+    let mut o = lines.join("\n");
+    o.push('\n');
     Ok((o, added))
+}
+
+/// The locale of a line of `data/locale-flags.csv`, `None` for the header, a comment
+/// and an empty line.
+fn flag_locale(line: &str) -> Option<&str> {
+    let (locale, _) = line.split_once(',')?;
+    (!line.starts_with('#') && locale != "locale").then_some(locale)
 }
 
 /// Generate `koine-data/src/flag/generated.rs`: the `ENTRIES` table ordered by
@@ -1817,7 +1846,7 @@ mod tests {
 
         // What is missing is added last, so `en` and `sv` keep their order.
         let (seeded, added) =
-            seed("en,GB\neo,SE GB\nsv,GB SE\nund-XK,XK\nzh-Hant-419,MX\nes-419,MX\n").unwrap();
+            seed("en,GB\neo,SE GB\nes-419,MX\nsv,GB SE\nund-XK,XK\nzh-Hant-419,MX\n").unwrap();
         assert_eq!(
             seeded,
             "locale,flags\nen,GB US\neo,SE GB\nes,MX US\nes-419,MX\nsv,GB SE\nund-XK,XK\nzh,GB\nzh-Hant-419,MX\n"
@@ -1839,6 +1868,32 @@ mod tests {
         assert_eq!(
             seed("").unwrap_err().to_string(),
             "CLDR has no country for eo, so add it to locale-flags.csv by hand"
+        );
+
+        // Comments, empty lines and the order of rows are kept.
+        let (seeded, _) = super::seed_flags(
+            "# First, a comment\nlocale,flags\n# Swedish, first\nsv,GB\n\n# en,SE\nen,GB  \neo,SE\n# Last",
+            supplemental,
+            likely,
+            &codes,
+        )
+        .unwrap();
+        assert_eq!(
+            seeded,
+            "# First, a comment\nlocale,flags\n# Swedish, first\nsv,GB SE\n\n# en,SE\nen,GB US\neo,SE\nes,MX US\nzh,GB\n# Last\n"
+        );
+
+        // A new first row goes after the header.
+        let (seeded, _) = seed("# Esperanto\neo,SE\n").unwrap();
+        assert!(seeded.starts_with("locale,flags\nen,US GB\n# Esperanto\neo,SE\n"));
+
+        assert_eq!(
+            super::flag_module(
+                &format!("# A comment\nlocale,flags\n# Another, with a comma\n{rows}"),
+                &codes
+            )
+            .unwrap(),
+            module(rows).unwrap()
         );
 
         let found = module(rows).unwrap();

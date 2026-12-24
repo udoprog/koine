@@ -1,4 +1,14 @@
+# The flags which can stand for a locale, the primary one first. This is maintained
+# by hand: the order is ours, and does not follow CLDR.
+#
+# `cargo run -p tools -- seed-flags` adds the countries CLDR has for a language, the
+# one it is most likely from and those it is official in, which its row lacks. They
+# go last, and the rest of the file is kept as it is.
+#
+# A locale of a country has no row, as it always has the flag of that. `und` and a
+# region is for any language in that region.
 locale,flags
+# CLDR has Ethiopia first.
 aa,DJ ET
 ab,GE
 ae,IR
@@ -6,6 +16,7 @@ af,ZA
 ak,GH
 am,ET
 an,ES
+# CLDR has Egypt first, which has the most speakers.
 ar,SA EG DZ SD IQ YE MA SY JO TN AE LY PS LB MR OM KW QA BH SO TD IL EH KM ER DJ
 as,IN
 av,RU
@@ -26,6 +37,7 @@ ch,GU
 co,FR
 cr,CA
 cs,CZ
+# The language of the medieval Bulgarian church. CLDR has Russia first.
 cu,BG RU
 cv,RU
 cy,GB
@@ -36,9 +48,12 @@ dz,BT
 ee,GH
 el,GR CY
 en,US GB CA AU IE NZ ZA SG JM IN PK NG PH TZ SD MW CM KE GH ZW MG PG LR ER HK SS ZM SL RW BW UG PR TT GM MU SZ FJ GY SB LS MT BS BZ BB VU NA GU LC KI GD JE VC IM AG VI MH DM GG BM KY TC FM KN MP AS VG SC SX TO GI AI NR CK BI SH WS IO MS FK PW NF CX NU TV TK UM CC PN GS
+# English in Europe.
 en-150,GB IE MT
+# Of no country. Its author was from Białystok, now in Poland.
 eo,PL
 es,ES MX AR CO VE PE CL EC GT CU HN DO BO SV NI PY CR PA UY PR GQ
+# Spanish in Latin America.
 es-419,MX AR CO VE PE CL EC GT CU HN DO BO SV NI PY CR PA UY PR
 et,EE
 eu,ES
@@ -64,12 +79,15 @@ ht,HT
 hu,HU
 hy,AM
 hz,NA
+# Of no country, and not from CLDR.
 ia,FR
 id,ID
+# Of no country. CLDR has Estonia, where its author lived.
 ie,DE EE
 ig,NG
 ii,CN
 ik,US
+# Of no country, and not from CLDR.
 io,FR
 is,IS
 it,IT CH SM VA
@@ -79,6 +97,7 @@ jv,ID
 ka,GE
 kg,CD
 ki,KE
+# CLDR has Namibia first.
 kj,AO NA
 kk,KZ
 kl,GL
@@ -126,10 +145,14 @@ oj,CA
 om,ET
 or,IN
 os,GE
+# CLDR has India first.
 pa,PK IN
+# The language of Theravada Buddhism, spoken in no country. CLDR has the United
+# Kingdom.
 pi,LK GB
 pl,PL
 ps,AF
+# CLDR has Brazil first, which has the most speakers.
 pt,PT BR AO MZ CV GW ST TL MO GQ
 qu,PE BO EC
 rm,CH
@@ -142,6 +165,7 @@ sc,IT
 sd,PK
 se,NO
 sg,CF
+# Deprecated. CLDR has no country for it.
 sh,RS
 si,LK
 sk,SK
@@ -151,7 +175,9 @@ sn,ZW
 so,SO
 sq,AL
 sr,RS BA ME
+# CLDR has South Africa first.
 ss,SZ ZA
+# CLDR has South Africa first.
 st,LS ZA
 su,ID
 sv,SE FI AX
@@ -160,30 +186,37 @@ ta,IN LK SG
 te,IN
 tg,TJ
 th,TH
+# CLDR has Ethiopia first.
 ti,ER ET
 tk,TM
 tl,PH
+# CLDR has South Africa first.
 tn,BW ZA
 to,TO
 tr,TR CY
 ts,ZA
 tt,RU
+# Not in CLDR, which has it as Akan (ak).
 tw,GH
 ty,PF
 ug,CN
 uk,UA
+# Any language in Kosovo, which is not an ISO 3166-1 country.
 und-XK,XK
 ur,PK
 uz,UZ
 ve,ZA
 vi,VN
+# Of no country. Its author was German.
 vo,DE
 wa,BE
 wo,SN
 xh,ZA
+# CLDR has Ukraine.
 yi,IL UA
 yo,NG
 za,CN
 zh,CN SG
+# Traditional Chinese.
 zh-Hant,TW HK MO
 zu,ZA
