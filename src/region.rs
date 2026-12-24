@@ -524,6 +524,10 @@ impl Region {
     /// Latin America (`419`), as in `es-419`.
     pub const LATIN_AMERICA: Region = Region::from_raw_unchecked(*b"419\0");
 
+    /// Kosovo (`XK`), which has a flag but is not an ISO 3166-1 country.
+    #[allow(dead_code)]
+    pub(crate) const KOSOVO: Region = Region::from_raw_unchecked(*b"XK\0\0");
+
     /// The region of a code in a table, `DEFAULT` for one that is not of 2 or 3
     /// characters, which none is.
     pub(crate) const fn from_table(code: &str) -> Self {
@@ -730,7 +734,7 @@ mod tests {
 
     #[test]
     fn constants_are_in_the_table() {
-        for code in [Region::WORLD, Region::LATIN_AMERICA] {
+        for code in [Region::WORLD, Region::LATIN_AMERICA, Region::KOSOVO] {
             assert_eq!(Region::new(&code.to_raw()), code);
             assert!(!code.is_default());
         }

@@ -205,28 +205,25 @@ pub fn by_region(region: Region) -> impl Iterator<Item = Entry> {
     iter().filter(move |e| e.to_region() == region)
 }
 
-/// Iterate over each country in the [`Locale::flags`] of a locale without a
-/// country of its own once, in alphabetical order of their codes.
+/// Iterate over each region in the [`Locale::flags`] of a locale whose own region
+/// has no flag once, in alphabetical order of their codes.
 ///
-/// These, and those of the countries an app has locales for, are the flags it
-/// needs to draw any locale. They can change from one release to another; see
-/// [Stability of the data](crate#stability-of-the-data).
+/// These, and those of the regions an app has locales for, are the flags it
+/// needs to draw any locale. Each is that of a country or of Kosovo (`XK`), and
+/// later releases may add other regions. They can change from one release to
+/// another; see [Stability of the data](crate#stability-of-the-data).
 ///
 /// # Examples
 ///
 /// ```
-/// use koine::Country;
+/// use koine::Region;
 ///
 /// let flags: Vec<_> = koine::locale::flags().collect();
-/// assert!(flags.contains(&Country::US));
+/// assert!(flags.contains(&Region::new(b"US")));
 /// assert!(flags.is_sorted());
 /// ```
-pub fn flags() -> impl ExactSizeIterator<Item = Country> {
-    koine_data::flag::countries().map(flag_country)
-}
-
-fn flag_country(code: &str) -> Country {
-    Region::from_table(code).to_country()
+pub fn flags() -> impl ExactSizeIterator<Item = Region> {
+    koine_data::flag::countries().map(Region::from_table)
 }
 
 /// Whether the given ISO 639-3 code and uppercase region code are a valid
@@ -617,36 +614,40 @@ impl Locale {
         if f(self) { self } else { Self::DEFAULT }
     }
 
-    /// The country with the primary of the [`flags`](Self::flags) that can stand
+    /// The region with the primary of the [`flags`](Self::flags) that can stand
     /// for this locale: the one to show for it. `None` if it has none.
     ///
-    /// It can change from one release to another, as described there.
+    /// It is a country or Kosovo, and can change from one release to another, as
+    /// described there.
     ///
     /// # Examples
     ///
     /// ```
-    /// use koine::{Country, Locale};
+    /// use koine::{Locale, Region};
     ///
     /// let flag = |code: &str| code.parse::<Locale>().ok()?.flag();
     ///
-    /// assert_eq!(flag("en-US"), Some(Country::new(b"US")));
-    /// assert_eq!(flag("en-GB"), Some(Country::new(b"GB")));
-    /// assert_eq!(flag("sv"), Some(Country::new(b"SE")));
-    /// assert_eq!(flag("zh-Hant"), Some(Country::new(b"TW")));
-    /// assert_eq!(flag("es-419"), Some(Country::new(b"MX")));
+    /// assert_eq!(flag("en-US"), Some(Region::new(b"US")));
+    /// assert_eq!(flag("en-GB"), Some(Region::new(b"GB")));
+    /// assert_eq!(flag("sv"), Some(Region::new(b"SE")));
+    /// assert_eq!(flag("zh-Hant"), Some(Region::new(b"TW")));
+    /// assert_eq!(flag("es-419"), Some(Region::new(b"MX")));
+    /// assert_eq!(flag("sq-XK"), Some(Region::new(b"XK")));
     /// assert_eq!(Locale::DEFAULT.flag(), None);
     /// ```
-    pub fn flag(&self) -> Option<Country> {
+    pub fn flag(&self) -> Option<Region> {
         self.flags().next()
     }
 
-    /// The countries whose flags can stand for this locale, the primary one
+    /// The regions whose flags can stand for this locale, the primary one
     /// first: the one that comes to mind when thinking of it.
     ///
-    /// A locale with a [country](Self::country) has only the flag of that. Any
-    /// other has those listed for its language, script and region, or else for
-    /// fewer of them, down to the language alone. There are none for
-    /// [`Locale::DEFAULT`] and a language with none listed.
+    /// Each is a country or Kosovo (`XK`). Later releases may add other regions.
+    ///
+    /// A locale whose own [region](Self::region) is one of those has only the flag
+    /// of that. Any other, such as one of `419`, has those listed for its language,
+    /// script and region, or else for fewer of them, down to the language alone.
+    /// There are none for [`Locale::DEFAULT`] and a language with none listed.
     ///
     /// **The lists can change from one release to another**, their order and the
     /// primary flag included. They are derived from where a language is spoken, with
@@ -654,27 +655,27 @@ impl Locale {
     /// language is listed for it: see [Stability of the data](crate#stability-of-the-data).
     ///
     /// koine ships no flags to draw. [`koine::locale::flags`](flags) are those
-    /// there can be here without a country.
+    /// there can be here for a locale whose own region has none.
     ///
     /// # Examples
     ///
     /// ```
-    /// use koine::{Country, Locale};
+    /// use koine::{Locale, Region};
     ///
     /// let german: Locale = "de".parse()?;
     /// let flags: Vec<_> = german.flags().collect();
-    /// assert_eq!(flags.first(), Some(&Country::new(b"DE")));
-    /// assert!(flags.contains(&Country::new(b"AT")));
+    /// assert_eq!(flags.first(), Some(&Region::new(b"DE")));
+    /// assert!(flags.contains(&Region::new(b"AT")));
     ///
     /// let swiss_german: Locale = "de-CH".parse()?;
-    /// assert!(swiss_german.flags().eq([Country::new(b"CH")]));
+    /// assert!(swiss_german.flags().eq([Region::new(b"CH")]));
     /// # Ok::<_, koine::locale::ParseLocaleErr>(())
     /// ```
-    pub fn flags(&self) -> impl Iterator<Item = Country> + use<> {
+    pub fn flags(&self) -> impl Iterator<Item = Region> + use<> {
         let (language, script, region) = (self.language(), self.script(), self.region());
-        let country = self.country();
+        let has_flag = !region.to_country().is_default() || region == Region::KOSOVO;
 
-        let listed = if country.is_default() {
+        let listed = if !has_flag {
             // The code of one that is not given, `default`, is in no table.
             koine_data::flag::by_locale(
                 language.as_str(),
@@ -693,9 +694,10 @@ impl Locale {
             None
         };
 
-        let own = country.to_iso().map(|_| country);
+        // One that is missing from the current tables has none.
+        let own = (has_flag && region.to_iso().is_some()).then_some(region);
         let listed = listed.into_iter().flat_map(|e| e.flags());
-        own.into_iter().chain(listed.map(flag_country))
+        own.into_iter().chain(listed.map(Region::from_table))
     }
 
     /// Whether this language and region are a valid combination in the
@@ -1514,7 +1516,7 @@ mod tests {
         assert_eq!(locale.region(), Region::LATIN_AMERICA);
         assert_eq!(locale.country(), Country::DEFAULT);
         assert_eq!(locale.to_u64(), 0x01a3_0000_7370_6100);
-        assert_eq!(locale.flag(), Some(Country::new(b"MX")));
+        assert_eq!(locale.flag(), Some(Region::new(b"MX")));
         assert!(locale.is_listed());
         assert_eq!(locale.display_name().to_string(), "Spanish (Latin America)");
 
@@ -1572,22 +1574,26 @@ mod tests {
             ("zh-Hans", "CN"),
             ("zh-Hant", "TW"),
             ("zh-Hant-HK", "HK"),
-            ("sq-XK", "AL"),
+            ("sq", "AL"),
+            ("sq-XK", "XK"),
+            ("sr", "RS"),
+            ("sr-XK", "XK"),
+            ("sr-Latn-XK", "XK"),
         ] {
-            assert_eq!(first(code), Country::from_code(flag), "{code}");
+            assert_eq!(first(code), Region::from_code(flag), "{code}");
         }
 
         // One of its own is the only one.
-        assert!(
-            "en-GB"
-                .parse::<Locale>()
-                .unwrap()
-                .flags()
-                .eq([Country::new(b"GB")])
-        );
+        for (code, flag) in [("en-GB", b"GB"), ("sq-XK", b"XK")] {
+            let locale: Locale = code.parse().unwrap();
+            assert!(locale.flags().eq([Region::new(flag)]), "{code}");
+        }
+
         assert!("en".parse::<Locale>().unwrap().flags().count() > 1);
         assert_eq!(Locale::DEFAULT.flags().count(), 0);
         assert_eq!(Locale::UNKNOWN.flags().count(), 0);
+        // A region missing from the tables does not go by the lists.
+        assert_eq!(Locale::decode("en-QQ").unwrap().flags().count(), 0);
 
         for flag in flags() {
             assert!(flag.to_iso().is_some(), "{flag}");

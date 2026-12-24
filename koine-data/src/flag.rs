@@ -97,7 +97,8 @@ pub fn countries() -> impl ExactSizeIterator<Item = &'static str> {
 /// One without an entry of its own has that of the locale without its script,
 /// without its region, or of its language alone. `None` if there is none.
 ///
-/// The flag of a region which is a country is its own, and is not looked up here.
+/// The flag of a region which is a country or Kosovo (`XK`) is its own, and is not
+/// looked up here.
 ///
 /// # Examples
 ///
