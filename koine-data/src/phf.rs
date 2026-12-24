@@ -83,7 +83,6 @@ pub(crate) const fn hash(key: u64, seed: u64) -> u64 {
     hash ^ (hash >> 31)
 }
 
-/// The bucket of a hash, out of `len`.
 pub(crate) const fn bucket(hash: u64, len: usize) -> usize {
     reduce(hash, len)
 }

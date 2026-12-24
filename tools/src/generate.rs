@@ -1542,7 +1542,6 @@ fn is_likely_script(likely: &BTreeMap<String, String>, id: &str) -> bool {
         .is_some_and(|likely| likely == script)
 }
 
-/// The locale `id` inherits from.
 fn cldr_parent<'a>(parents: &'a BTreeMap<String, String>, id: &'a str) -> &'a str {
     match parents.get(id) {
         Some(parent) => parent,
@@ -1595,13 +1594,11 @@ fn locale_entries(
     Ok(entries)
 }
 
-/// A code as a lookup spells it, with zeros up to `len`.
 fn padded(code: &str, len: usize) -> String {
     let zeros = len.saturating_sub(code.len());
     format!("{code}{}", "\0".repeat(zeros))
 }
 
-/// A Rust expression for the bytes of a code, padded.
 fn code_bytes(code: &str, len: usize) -> String {
     if code.is_empty() {
         format!("[0; {len}]")
@@ -1658,7 +1655,6 @@ fn write_header(out: &mut String, sources: &[&str]) -> Result<()> {
     Ok(())
 }
 
-/// A Rust expression for an optional string literal.
 fn optional(value: Option<&str>) -> String {
     match value {
         Some(value) => format!("Some({value:?})"),
@@ -1733,25 +1729,41 @@ mod tests {
         }
     }
 
-    const FIXTURE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/fixtures/cldr");
-
-    fn fixture(path: &str) -> String {
-        std::fs::read_to_string(format!("{FIXTURE}/{path}")).unwrap()
+    fn fixture(path: &str) -> &'static str {
+        match path {
+            crate::cldr::REGION_VALIDITY => {
+                include_str!("../fixtures/cldr/common/validity/region.xml")
+            }
+            crate::cldr::SUPPLEMENTAL_DATA => {
+                include_str!("../fixtures/cldr/common/supplemental/supplementalData.xml")
+            }
+            crate::cldr::LIKELY_SUBTAGS => {
+                include_str!("../fixtures/cldr/common/supplemental/likelySubtags.xml")
+            }
+            crate::cldr::DAY_PERIODS => {
+                include_str!("../fixtures/cldr/common/supplemental/dayPeriods.xml")
+            }
+            crate::cldr::ENGLISH => include_str!("../fixtures/cldr/common/main/en.xml"),
+            crate::cldr::MAIN_LOCALES => include_str!("../fixtures/cldr/main-locales.txt"),
+            crate::cldr::DATE_PATTERNS => include_str!("../fixtures/cldr/date-patterns.tsv"),
+            crate::cldr::DATE_NAMES => include_str!("../fixtures/cldr/date-names.tsv"),
+            path => panic!("no fixture for {path}"),
+        }
     }
 
     fn fixture_countries() -> Vec<crate::cldr::Country> {
         crate::cldr::countries(
-            &fixture(crate::cldr::REGION_VALIDITY),
-            &fixture(crate::cldr::SUPPLEMENTAL_DATA),
-            &fixture(crate::cldr::ENGLISH),
+            fixture(crate::cldr::REGION_VALIDITY),
+            fixture(crate::cldr::SUPPLEMENTAL_DATA),
+            fixture(crate::cldr::ENGLISH),
         )
         .unwrap()
     }
 
     fn fixture_regions() -> super::Regions {
         crate::cldr::regions(
-            &fixture(crate::cldr::REGION_VALIDITY),
-            &fixture(crate::cldr::ENGLISH),
+            fixture(crate::cldr::REGION_VALIDITY),
+            fixture(crate::cldr::ENGLISH),
         )
         .unwrap()
     }
@@ -1818,7 +1830,7 @@ mod tests {
     /// left out.
     #[test]
     fn scripts_from_cldr() {
-        let scripts = crate::cldr::scripts(&fixture(crate::cldr::ENGLISH)).unwrap();
+        let scripts = crate::cldr::scripts(fixture(crate::cldr::ENGLISH)).unwrap();
 
         let scripts = scripts
             .iter()
@@ -1836,13 +1848,7 @@ mod tests {
     }
 
     fn languages() -> super::LanguageCodes {
-        let tab = std::fs::read_to_string(concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/../data/language/iso-639-3.tab"
-        ))
-        .unwrap();
-
-        super::language_codes(&tab).unwrap()
+        super::language_codes(include_str!("../../data/language/iso-639-3.tab")).unwrap()
     }
 
     /// The text of `const fn {name}` in a generated module.
@@ -1858,9 +1864,9 @@ mod tests {
     #[test]
     fn defaults_from_cldr() {
         let module = super::defaults_module(
-            &fixture(crate::cldr::SUPPLEMENTAL_DATA),
-            &fixture(crate::cldr::LIKELY_SUBTAGS),
-            &fixture("main-locales.txt"),
+            fixture(crate::cldr::SUPPLEMENTAL_DATA),
+            fixture(crate::cldr::LIKELY_SUBTAGS),
+            fixture(crate::cldr::MAIN_LOCALES),
             &languages(),
             &fixture_regions(),
         )
@@ -1916,9 +1922,12 @@ mod tests {
     #[test]
     fn locales_from_cldr() {
         let languages = languages();
-        let module =
-            super::locale_module(&fixture("main-locales.txt"), &languages, &fixture_regions())
-                .unwrap();
+        let module = super::locale_module(
+            fixture(crate::cldr::MAIN_LOCALES),
+            &languages,
+            &fixture_regions(),
+        )
+        .unwrap();
 
         let entries = module
             .lines()
@@ -1953,10 +1962,10 @@ mod tests {
     #[test]
     fn dates_from_cldr() {
         let module = super::dates_module(
-            &fixture(crate::cldr::DATE_PATTERNS),
-            &fixture("main-locales.txt"),
-            &fixture(crate::cldr::SUPPLEMENTAL_DATA),
-            &fixture(crate::cldr::LIKELY_SUBTAGS),
+            fixture(crate::cldr::DATE_PATTERNS),
+            fixture(crate::cldr::MAIN_LOCALES),
+            fixture(crate::cldr::SUPPLEMENTAL_DATA),
+            fixture(crate::cldr::LIKELY_SUBTAGS),
             &languages(),
             &fixture_regions(),
         )
@@ -2006,9 +2015,9 @@ mod tests {
     #[test]
     fn unsettled_scripts_are_an_error() {
         let result = super::dates_module(
-            &fixture(crate::cldr::DATE_PATTERNS),
-            &fixture("main-locales.txt"),
-            &fixture(crate::cldr::SUPPLEMENTAL_DATA),
+            fixture(crate::cldr::DATE_PATTERNS),
+            fixture(crate::cldr::MAIN_LOCALES),
+            fixture(crate::cldr::SUPPLEMENTAL_DATA),
             r#"<likelySubtags><likelySubtag from="sr" to="sr_Cyrl_RS"/></likelySubtags>"#,
             &languages(),
             &fixture_regions(),
@@ -2023,11 +2032,11 @@ mod tests {
     #[test]
     fn date_names_from_cldr() {
         let module = super::date_names_module(
-            &fixture(crate::cldr::DATE_NAMES),
-            &fixture(crate::cldr::DAY_PERIODS),
-            &fixture("main-locales.txt"),
-            &fixture(crate::cldr::SUPPLEMENTAL_DATA),
-            &fixture(crate::cldr::LIKELY_SUBTAGS),
+            fixture(crate::cldr::DATE_NAMES),
+            fixture(crate::cldr::DAY_PERIODS),
+            fixture(crate::cldr::MAIN_LOCALES),
+            fixture(crate::cldr::SUPPLEMENTAL_DATA),
+            fixture(crate::cldr::LIKELY_SUBTAGS),
             &languages(),
             &fixture_regions(),
         )
@@ -2176,7 +2185,7 @@ mod tests {
 
     #[test]
     fn day_period_rules_are_those_of_the_language() {
-        let rules = crate::cldr::day_period_rules(&fixture(crate::cldr::DAY_PERIODS)).unwrap();
+        let rules = crate::cldr::day_period_rules(fixture(crate::cldr::DAY_PERIODS)).unwrap();
         let find = |id| super::day_period_rules(&rules, id).unwrap();
 
         // Not those of its parent in parentLocales, which is root.

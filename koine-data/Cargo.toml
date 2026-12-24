@@ -11,7 +11,6 @@ repository = "https://github.com/udoprog/koine"
 license = "(MIT OR Apache-2.0) AND Unicode-3.0"
 keywords = ["country", "iso3166", "iso639", "language", "locale"]
 categories = ["internationalization", "localization", "no-std", "wasm"]
-# The CLDR license must ship with the tables generated from it.
 include = ["/src/**", "/README.md", "/LICENSE-*", "/Cargo.toml"]
 
 [lints.clippy]
@@ -28,8 +27,6 @@ unwrap_used = "warn"
 [package.metadata.docs.rs]
 all-features = true
 
-# Each feature is one table. koine turns on `region` with its `country`, `flag`
-# and `tag` with its `locale`, and the others with its feature of the same name.
 [features]
 default = []
 language = []

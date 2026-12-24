@@ -701,8 +701,11 @@ impl Locale {
     ///
     /// The script takes 20 bits, 5 for each letter with `a` as 1 and the first
     /// letter highest. Its low 8 bits are bits 0 to 7 of the integer and its
-    /// high 12 bits are bits 32 to 43. They are zero without a script. This
-    /// format is stable.
+    /// high 12 bits are bits 32 to 43. They are zero without a script.
+    ///
+    /// This format is stable: what any earlier release stored reads back the same.
+    /// The other way around, koine 0.4 and earlier reject a locale with a script,
+    /// and koine 0.5 and earlier one with a region of digits.
     ///
     /// # Examples
     ///

@@ -13,11 +13,11 @@ The build metadata of the version is the date of the data, so
 resolves versions, so every update also raises the version itself:
 
 * **Patch**: new data.
-* **Minor**: a new function, type, field or variant.
+* **Minor**: a new function, type or variant.
 
 The functions and types here are not changed or removed once released, so
-there is no major version to come. The types are `non_exhaustive` where they
-can grow, and the layout of the tables behind them is private.
+there is no major version to come. Structs are opaque and enums
+`non_exhaustive`, so they can grow, and how the tables are stored is private.
 
 <br>
 
@@ -41,11 +41,22 @@ than you can afford to update.
   standard.
 * **Tags which stand for others**: the [language subtag registry] of IANA,
   whose registries are in the public domain (CC0).
-* **Everything else**: [Unicode CLDR], under the Unicode License v3
-  (`Unicode-3.0`), whose text ships as `LICENSE-UNICODE`. CLDR data is
-  Copyright © Unicode, Inc.
-
-The documentation of [koine] describes what is taken from each.
+* **Countries, regions, scripts, locales, conventions and dates**:
+  [Unicode CLDR] release 49, under the Unicode License v3 (`Unicode-3.0`), whose
+  text ships as `LICENSE-UNICODE`. CLDR data is Copyright © Unicode, Inc.
+  * The countries are the regular regions with an ISO 3166-1 alpha-3 and numeric
+    code, with their UN M49 regions from the territory containment. The regions
+    are all the regular ones and the macro-regions.
+  * The scripts are the ISO 15924 codes with an English name, without the private
+    use ones.
+  * The locales are each language and region combined by a locale in
+    `common/main`, those below the Basic coverage level included.
+  * The conventions are `weekData`, `timeData` and `measurementData`.
+  * The date and time patterns and names are the gregorian ones of each locale in
+    `common/main`, resolved through `parentLocales`, `root` and its aliases. The
+    hours of the flexible day periods are those of `dayPeriods.xml`. Where a region
+    writes a language in several scripts, a locale without one uses that of
+    `likelySubtags`.
 
 [koine]: https://docs.rs/koine
 [SIL International]: https://www.sil.org

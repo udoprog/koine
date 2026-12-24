@@ -34,8 +34,6 @@ unwrap_used = "warn"
 all-features = true
 rustdoc-args = ["--cfg", "koine_docsrs"]
 
-# Pre-1.0 public dependencies are named after their version so a later one
-# can be added beside them.
 [features]
 default = ["std", "language", "country", "script", "locale"]
 std = ["alloc", "serde?/std", "musli-core02?/std", "sqll-core?/std", "jiff?/std"]
@@ -53,9 +51,7 @@ yew023 = ["alloc", "dep:yew023"]
 sqll = ["dep:sqll-core"]
 
 [dependencies]
-# Not part of the public API, so that its data can be updated on its own.
 koine-data = { version = "1.0.0", path = "koine-data", default-features = false }
-
 serde = { version = "1.0.229", default-features = false, optional = true }
 musli-core02 = { package = "musli-core", version = "0.2.0", default-features = false, optional = true }
 jiff = { version = "1.0.0", default-features = false, optional = true }

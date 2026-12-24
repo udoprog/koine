@@ -1,7 +1,3 @@
 kick = "1.0"
 
-# The license of koine-data, whose tables are generated from Unicode CLDR, which
-# is Unicode-3.0. The koine crate has none of them and is MIT OR Apache-2.0, but
-# kick knows one license for a repo, so it reports koine's as wrong. Do not save
-# that change.
 license = "(MIT OR Apache-2.0) AND Unicode-3.0"

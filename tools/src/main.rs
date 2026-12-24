@@ -280,7 +280,6 @@ fn generate_dates(out: &mut Output<'_>) -> Result<()> {
     )
 }
 
-/// The regions of the vendored CLDR data.
 fn regions(out: &Output<'_>) -> Result<generate::Regions> {
     cldr::regions(
         &out.read_cldr(cldr::REGION_VALIDITY)?,
@@ -288,7 +287,6 @@ fn regions(out: &Output<'_>) -> Result<generate::Regions> {
     )
 }
 
-/// The ISO 3166-1 countries of the vendored CLDR data.
 fn countries(out: &Output<'_>) -> Result<Vec<cldr::Country>> {
     cldr::countries(
         &out.read_cldr(cldr::REGION_VALIDITY)?,

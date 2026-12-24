@@ -1147,7 +1147,6 @@ fn write_date_names(out: &mut String, locale: &str, names: &DateNames) -> Result
     Ok(())
 }
 
-/// The names of a context and width index.
 fn name_keys(context: usize, width: usize) -> Result<(&'static str, &'static str)> {
     let context_name = CONTEXTS
         .get(context)
@@ -1353,7 +1352,6 @@ pub fn day_period_rules(xml: &str) -> Result<BTreeMap<String, DayPeriodRules>> {
     Ok(out)
 }
 
-/// The hour of a time on the hour, such as `05:00`.
 fn whole_hour(time: &str) -> Option<usize> {
     time.strip_suffix(":00")?
         .parse()

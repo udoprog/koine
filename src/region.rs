@@ -629,7 +629,6 @@ impl Region {
         }
     }
 
-    /// The number of a code of digits.
     pub(crate) const fn to_digits(self) -> Option<u16> {
         match self.to_raw() {
             [a @ b'0'..=b'9', b, c, _] => {
