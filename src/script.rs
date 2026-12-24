@@ -42,7 +42,7 @@ impl Entry {
     /// The English name of the script on its own, as CLDR spells it, such as
     /// `Traditional Han`.
     #[inline]
-    pub fn name(&self) -> &str {
+    pub fn name(&self) -> &'static str {
         self.data.name()
     }
 
@@ -50,7 +50,7 @@ impl Entry {
     /// such as the `Traditional` of `Chinese (Traditional)`. For most scripts
     /// it is the same as [`Entry::name`].
     #[inline]
-    pub fn qualifier(&self) -> &str {
+    pub fn qualifier(&self) -> &'static str {
         self.data.qualifier()
     }
 }
@@ -604,8 +604,8 @@ impl Script {
     /// assert_eq!(Script::HANT.name(), Some("Traditional Han"));
     /// assert_eq!(Script::DEFAULT.name(), None);
     /// ```
-    pub fn name(&self) -> Option<&str> {
-        Some(self.to_iso()?.data.name())
+    pub fn name(&self) -> Option<&'static str> {
+        Some(self.to_iso()?.name())
     }
 }
 

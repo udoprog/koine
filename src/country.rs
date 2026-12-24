@@ -62,7 +62,7 @@ impl Entry {
 
     /// The English name, as CLDR spells it.
     #[inline]
-    pub fn name(&self) -> &str {
+    pub fn name(&self) -> &'static str {
         self.data.name()
     }
 
@@ -652,8 +652,8 @@ impl Country {
     /// assert_eq!(Country::US.name(), Some("United States"));
     /// assert_eq!(Country::DEFAULT.name(), None);
     /// ```
-    pub fn name(&self) -> Option<&str> {
-        Some(self.to_iso()?.data.name())
+    pub fn name(&self) -> Option<&'static str> {
+        Some(self.to_iso()?.name())
     }
 }
 
@@ -711,8 +711,7 @@ impl PartialEq<Entry> for Country {
 impl yew023::html::IntoPropValue<Option<yew023::AttrValue>> for Country {
     #[inline]
     fn into_prop_value(self) -> Option<yew023::AttrValue> {
-        self.to_iso()
-            .map(|c| yew023::AttrValue::Static(c.data.name()))
+        self.to_iso().map(|c| yew023::AttrValue::Static(c.name()))
     }
 }
 

@@ -48,7 +48,7 @@ impl Entry {
 
     /// The English name, as CLDR spells it.
     #[inline]
-    pub fn name(&self) -> &str {
+    pub fn name(&self) -> &'static str {
         self.data.name()
     }
 
@@ -606,8 +606,8 @@ impl Region {
     /// assert_eq!(Region::LATIN_AMERICA.name(), Some("Latin America"));
     /// assert_eq!(Region::DEFAULT.name(), None);
     /// ```
-    pub fn name(&self) -> Option<&str> {
-        Some(self.to_iso()?.data.name())
+    pub fn name(&self) -> Option<&'static str> {
+        Some(self.to_iso()?.name())
     }
 
     /// The UN M49 code, that of the country for one. `None` for
@@ -702,8 +702,7 @@ impl PartialEq<Entry> for Region {
 impl yew023::html::IntoPropValue<Option<yew023::AttrValue>> for Region {
     #[inline]
     fn into_prop_value(self) -> Option<yew023::AttrValue> {
-        self.to_iso()
-            .map(|r| yew023::AttrValue::Static(r.data.name()))
+        self.to_iso().map(|r| yew023::AttrValue::Static(r.name()))
     }
 }
 

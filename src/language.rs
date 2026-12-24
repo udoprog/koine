@@ -132,13 +132,13 @@ impl Entry {
 
     /// The English reference name of the language.
     #[inline]
-    pub fn name(&self) -> &str {
+    pub fn name(&self) -> &'static str {
         self.data.name()
     }
 
     /// A free-form comment about the entry, when present.
     #[inline]
-    pub fn comment(&self) -> Option<&str> {
+    pub fn comment(&self) -> Option<&'static str> {
         self.data.comment()
     }
 }
@@ -689,7 +689,7 @@ impl Language {
     /// ```
     /// use koine::Language;
     ///
-    /// assert_eq!(Language::ENG.to_iso().unwrap().name(), "English");
+    /// assert_eq!(Language::ENG.to_iso().map(|e| e.name()), Some("English"));
     /// assert!(Language::DEFAULT.to_iso().is_none());
     /// ```
     pub fn to_iso(&self) -> Option<Entry> {
@@ -749,8 +749,8 @@ impl Language {
     /// assert_eq!(Language::new(b"swe").name(), Some("Swedish"));
     /// assert_eq!(Language::DEFAULT.name(), None);
     /// ```
-    pub fn name(&self) -> Option<&str> {
-        Some(self.to_iso()?.data.name())
+    pub fn name(&self) -> Option<&'static str> {
+        Some(self.to_iso()?.name())
     }
 }
 

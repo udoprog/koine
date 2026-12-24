@@ -106,7 +106,7 @@ impl Locale {
     /// assert_eq!(en_au.date_pattern(FormatLength::Short), "d/M/yy");
     /// # Ok::<_, koine::locale::ParseLocaleErr>(())
     /// ```
-    pub fn date_pattern(&self, length: FormatLength) -> &str {
+    pub fn date_pattern(&self, length: FormatLength) -> &'static str {
         data::date_pattern(tag(self), length.to_data())
     }
 
@@ -120,7 +120,7 @@ impl Locale {
     ///
     /// assert_eq!(Locale::EN_US.time_pattern(FormatLength::Short), "h:mm\u{202f}a");
     /// ```
-    pub fn time_pattern(&self, length: FormatLength) -> &str {
+    pub fn time_pattern(&self, length: FormatLength) -> &'static str {
         data::time_pattern(tag(self), length.to_data())
     }
 }
