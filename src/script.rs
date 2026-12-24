@@ -22,6 +22,7 @@
 //! ```
 
 use core::fmt;
+use core::str::FromStr;
 
 use koine_data::script as data;
 
@@ -105,56 +106,111 @@ pub fn iter() -> impl ExactSizeIterator<Item = Entry> {
     data::entries().map(|data| Entry { data })
 }
 
-define_code! {
-    /// A script identified by its ISO 15924 code, stored as its four ASCII
-    /// letters.
-    ///
-    /// The all-zero value is [`Script::DEFAULT`], a sentinel for "no script
-    /// given". It is never a real script.
-    ///
-    /// It displays as its title case code and parses from one in any case.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// use koine::Script;
-    ///
-    /// assert_eq!("LATN".parse::<Script>()?, Script::LATN);
-    /// assert_eq!(Script::LATN.to_string(), "Latn");
-    /// assert_eq!("default".parse::<Script>()?, Script::DEFAULT);
-    /// assert!("Abcd".parse::<Script>().is_err());
-    /// # Ok::<_, koine::script::ParseScriptErr>(())
-    /// ```
-    pub struct Script;
-    /// Error produced when a string cannot be parsed as a [`Script`].
-    ///
-    /// [`kind`](ParseScriptErr::kind) says whether the code was unknown or
-    /// not a code at all.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// use koine::Script;
-    /// use koine::script::ParseScriptErrKind;
-    ///
-    /// let err = "Abcd".parse::<Script>().unwrap_err();
-    /// assert_eq!(err.kind(), ParseScriptErrKind::Unknown);
-    /// assert_eq!(err.to_string(), "unknown script code");
-    ///
-    /// let err = "Latin".parse::<Script>().unwrap_err();
-    /// assert_eq!(err.kind(), ParseScriptErrKind::Malformed);
-    /// assert_eq!(err.to_string(), "malformed script code");
-    /// ```
-    pub struct ParseScriptErr;
-    /// How a string failed to parse as a [`Script`], from
-    /// [`ParseScriptErr::kind`].
-    pub enum ParseScriptErrKind {
-        /// A 4-letter code that is not in the ISO 15924 table, such as
-        /// `"Abcd"`.
-        Unknown("unknown script code"),
-        /// Not a 4-letter code, such as `"Latin"` or `"Lat1"`.
-        Malformed("malformed script code"),
+/// A script identified by its ISO 15924 code, stored as its four ASCII
+/// letters.
+///
+/// The all-zero value is [`Script::DEFAULT`], a sentinel for "no script
+/// given". It is never a real script.
+///
+/// It displays as its title case code and parses from one in any case.
+///
+/// # Examples
+///
+/// ```
+/// use koine::Script;
+///
+/// assert_eq!("LATN".parse::<Script>()?, Script::LATN);
+/// assert_eq!(Script::LATN.to_string(), "Latn");
+/// assert_eq!("default".parse::<Script>()?, Script::DEFAULT);
+/// assert!("Abcd".parse::<Script>().is_err());
+/// # Ok::<_, koine::script::ParseScriptErr>(())
+/// ```
+///
+/// The in-memory representation is the code's bytes directly. The only place the
+/// bytes are turned into an integer is the `sqll` conversion, which pins the byte
+/// order so the stored value is the same whatever the host's endianness; see
+/// [Storage in SQLite](crate#storage-in-sqlite).
+#[derive(Default, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct Script {
+    code: [u8; 4],
+}
+
+/// Error produced when a string cannot be parsed as a [`Script`].
+///
+/// [`kind`](ParseScriptErr::kind) says whether the code was unknown or
+/// not a code at all.
+///
+/// # Examples
+///
+/// ```
+/// use koine::Script;
+/// use koine::script::ParseScriptErrKind;
+///
+/// let err = "Abcd".parse::<Script>().unwrap_err();
+/// assert_eq!(err.kind(), ParseScriptErrKind::Unknown);
+/// assert_eq!(err.to_string(), "unknown script code");
+///
+/// let err = "Latin".parse::<Script>().unwrap_err();
+/// assert_eq!(err.kind(), ParseScriptErrKind::Malformed);
+/// assert_eq!(err.to_string(), "malformed script code");
+/// ```
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct ParseScriptErr {
+    kind: ParseScriptErrKind,
+}
+
+/// How a string failed to parse as a [`Script`], from
+/// [`ParseScriptErr::kind`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum ParseScriptErrKind {
+    /// A 4-letter code that is not in the ISO 15924 table, such as
+    /// `"Abcd"`.
+    Unknown,
+    /// Not a 4-letter code, such as `"Latin"` or `"Lat1"`.
+    Malformed,
+}
+
+impl ParseScriptErr {
+    /// Which way the input was wrong.
+    #[inline]
+    pub const fn kind(&self) -> ParseScriptErrKind {
+        self.kind
     }
+
+    #[inline]
+    const fn unknown() -> Self {
+        Self {
+            kind: ParseScriptErrKind::Unknown,
+        }
+    }
+
+    #[inline]
+    const fn malformed() -> Self {
+        Self {
+            kind: ParseScriptErrKind::Malformed,
+        }
+    }
+}
+
+impl fmt::Display for ParseScriptErr {
+    #[inline]
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self.kind {
+            ParseScriptErrKind::Unknown => "unknown script code",
+            ParseScriptErrKind::Malformed => "malformed script code",
+        })
+    }
+}
+
+impl core::error::Error for ParseScriptErr {}
+
+impl Script {
+    /// The sentinel for "no value": never a real code. It displays as
+    /// `"default"`, and parses back from `"default"` or an empty string.
+    pub const DEFAULT: Script = Script { code: [0; 4] };
+
     /// Build a script from its raw representation, in any case.
     ///
     /// If the input is not an ISO 15924 code in the table, returns
@@ -169,11 +225,282 @@ define_code! {
     /// assert_eq!(Script::new(b"latn"), Script::LATN);
     /// assert_eq!(Script::new(b"Abcd"), Script::DEFAULT);
     /// ```
-    const fn new valid by is_valid_code;
-    letters 4;
-    case to_title, is_title;
-    expecting "a 4-letter ISO 15924 script code or 'default'";
-    stored error "invalid stored script code";
+    #[inline]
+    pub const fn new(bytes: &[u8]) -> Self {
+        let [a, b, c, d] = *bytes else {
+            return Self::DEFAULT;
+        };
+
+        let code = [
+            a.to_ascii_uppercase(),
+            b.to_ascii_lowercase(),
+            c.to_ascii_lowercase(),
+            d.to_ascii_lowercase(),
+        ];
+
+        if !is_valid_code(&code) {
+            return Self::DEFAULT;
+        }
+
+        Self { code }
+    }
+
+    /// Build from the raw representation checking only its shape:
+    /// 4 letters in title case, or all zero for
+    /// `DEFAULT`. A code missing from the current tables is kept.
+    #[allow(dead_code)]
+    #[inline]
+    pub(crate) const fn from_raw_shape(code: [u8; 4]) -> Option<Self> {
+        // `as_raw_code` relies on these being ASCII, and `Locale` on their number.
+        match code {
+            [0, 0, 0, 0] | [b'A'..=b'Z', b'a'..=b'z', b'a'..=b'z', b'a'..=b'z'] => {
+                Some(Self { code })
+            }
+            _ => None,
+        }
+    }
+
+    /// Build from raw bytes known to be a valid code, as the tables hold, without
+    /// checking them.
+    #[allow(dead_code)]
+    #[inline]
+    pub(crate) const fn from_raw_unchecked(code: [u8; 4]) -> Self {
+        Self { code }
+    }
+
+    /// The raw byte-wise representation: the code's ASCII characters padded with
+    /// `0`, all zero for `DEFAULT`.
+    #[inline]
+    pub const fn to_raw(&self) -> [u8; 4] {
+        self.code
+    }
+
+    /// This code, or `other` if this is `DEFAULT`.
+    #[inline]
+    pub fn or(self, other: Self) -> Self {
+        if self.is_default() { other } else { self }
+    }
+
+    /// This code, or `DEFAULT` if `f` returns `false` for it.
+    #[inline]
+    pub fn filter(self, f: impl FnOnce(Self) -> bool) -> Self {
+        if f(self) { self } else { Self::DEFAULT }
+    }
+
+    /// The code as a string, `"default"` for `DEFAULT`.
+    #[inline]
+    pub fn as_str(&self) -> &str {
+        if self.is_default() {
+            return "default";
+        }
+
+        self.as_raw_code()
+    }
+
+    #[inline]
+    fn as_raw_code(&self) -> &str {
+        let code = self.code.split(|&b| b == 0).next().unwrap_or_default();
+
+        // SAFETY: Every constructor only stores ASCII and zero padding.
+        unsafe { str::from_utf8_unchecked(code) }
+    }
+
+    /// Whether this is the `DEFAULT` sentinel.
+    #[inline]
+    pub const fn is_default(self) -> bool {
+        matches!(self.code, [0, 0, 0, 0])
+    }
+
+    /// As `parse`, but keeping a code of the stored form that is missing from the
+    /// current tables, for reading back what was serialized with others.
+    #[allow(dead_code)]
+    pub(crate) fn decode(code: &str) -> Result<Self, ParseScriptErr> {
+        let error = match Self::parse(code) {
+            Err(error) if matches!(error.kind, ParseScriptErrKind::Unknown) => error,
+            result => return result,
+        };
+
+        let mut raw = [0; 4];
+
+        for (b, o) in code.trim().bytes().zip(&mut raw) {
+            *o = b;
+        }
+
+        raw.make_ascii_lowercase();
+        let [first, ..] = &mut raw;
+        first.make_ascii_uppercase();
+
+        Self::from_raw_shape(raw).ok_or(error)
+    }
+
+    /// Copy `input` into `buf` with normalized case, or `None` if it is too long
+    /// or not alphabetic.
+    fn normalize<'a>(buf: &'a mut [u8; 4], input: &str) -> Option<&'a str> {
+        let out = buf.get_mut(..input.len())?;
+        out.copy_from_slice(input.as_bytes());
+
+        if !out.iter().all(u8::is_ascii_alphabetic) {
+            return None;
+        }
+
+        out.make_ascii_lowercase();
+
+        if let [first, ..] = out {
+            first.make_ascii_uppercase();
+        }
+
+        str::from_utf8(out).ok()
+    }
+}
+
+impl fmt::Display for Script {
+    #[inline]
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.pad(self.as_str())
+    }
+}
+
+impl FromStr for Script {
+    type Err = ParseScriptErr;
+
+    #[inline]
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        Self::parse(s)
+    }
+}
+
+#[cfg(feature = "serde")]
+#[cfg_attr(koine_docsrs, doc(cfg(feature = "serde")))]
+impl serde::Serialize for Script {
+    #[inline]
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        serializer.serialize_str(self.as_str())
+    }
+}
+
+/// From the string form, keeping a well-formed code that is missing from the
+/// tables; see [Serialization](crate#serialization).
+#[cfg(feature = "serde")]
+#[cfg_attr(koine_docsrs, doc(cfg(feature = "serde")))]
+impl<'de> serde::Deserialize<'de> for Script {
+    #[inline]
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        struct Visitor;
+
+        impl serde::de::Visitor<'_> for Visitor {
+            type Value = Script;
+
+            #[inline]
+            fn expecting(&self, formatter: &mut fmt::Formatter) -> fmt::Result {
+                formatter.write_str("a 4-letter ISO 15924 script code or 'default'")
+            }
+
+            #[inline]
+            fn visit_str<E>(self, v: &str) -> Result<Self::Value, E>
+            where
+                E: serde::de::Error,
+            {
+                Script::decode(v).map_err(serde::de::Error::custom)
+            }
+        }
+
+        deserializer.deserialize_str(Visitor)
+    }
+}
+
+#[cfg(feature = "musli02")]
+#[cfg_attr(koine_docsrs, doc(cfg(feature = "musli02")))]
+impl<M> musli_core02::Encode<M> for Script {
+    type Encode = Self;
+
+    #[inline]
+    fn encode<E>(&self, encoder: E) -> Result<(), E::Error>
+    where
+        E: musli_core02::Encoder<Mode = M>,
+    {
+        // Not `musli::display::encode`, which formats into a buffer
+        // allocated through `Encoder::collect_string`: the code is
+        // already a `&str`.
+        encoder.encode_string(self.as_str())
+    }
+
+    #[inline]
+    fn as_encode(&self) -> &Self::Encode {
+        self
+    }
+}
+
+/// From the string form, keeping a well-formed code that is missing from the
+/// tables; see [Serialization](crate#serialization).
+#[cfg(feature = "musli02")]
+#[cfg_attr(koine_docsrs, doc(cfg(feature = "musli02")))]
+impl<'de, M, A> musli_core02::Decode<'de, M, A> for Script
+where
+    A: musli_core02::Allocator,
+{
+    #[inline]
+    fn decode<D>(decoder: D) -> Result<Self, D::Error>
+    where
+        D: musli_core02::Decoder<'de, Mode = M, Allocator = A>,
+    {
+        let cx = decoder.cx();
+        decoder.decode_unsized(|code: &str| {
+            Script::decode(code).map_err(|error| musli_core02::Context::message(cx, error))
+        })
+    }
+}
+
+/// Stored as an integer; see [Storage in SQLite](crate#storage-in-sqlite).
+#[cfg(feature = "sqll")]
+#[cfg_attr(koine_docsrs, doc(cfg(feature = "sqll")))]
+impl sqll_core::FromColumn<'_> for Script {
+    type Type = sqll_core::ty::Integer;
+
+    #[inline]
+    fn from_column<S>(stmt: &S, index: sqll_core::ty::Integer) -> sqll_core::Result<Self>
+    where
+        S: ?Sized + sqll_core::Columns,
+    {
+        let value = i64::from_column(stmt, index)?;
+
+        // Only the shape is checked, so that a code missing from the
+        // current tables still reads.
+        if let Ok(value) = u32::try_from(value)
+            && let Some(code) = Script::from_raw_shape(value.to_be_bytes())
+        {
+            return Ok(code);
+        }
+
+        Err(sqll_core::Error::mismatch("invalid stored script code"))
+    }
+}
+
+/// Stored as an integer; see [Storage in SQLite](crate#storage-in-sqlite).
+#[cfg(feature = "sqll")]
+#[cfg_attr(koine_docsrs, doc(cfg(feature = "sqll")))]
+impl sqll_core::BindValue for Script {
+    #[inline]
+    fn bind_value<S>(&self, stmt: &mut S, index: sqll_core::Index) -> sqll_core::Result<()>
+    where
+        S: ?Sized + sqll_core::Parameters,
+    {
+        stmt.bind_integer(index, i64::from(u32::from_be_bytes(self.code)))
+    }
+}
+
+#[cfg(feature = "yew023")]
+#[cfg_attr(koine_docsrs, doc(cfg(feature = "yew023")))]
+impl yew023::html::IntoPropValue<yew023::virtual_dom::VNode> for Script {
+    #[inline]
+    fn into_prop_value(self) -> yew023::virtual_dom::VNode {
+        alloc::string::ToString::to_string(&self).into()
+    }
 }
 
 impl Script {

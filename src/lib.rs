@@ -292,9 +292,6 @@ extern crate alloc;
 #[cfg(feature = "std")]
 extern crate std;
 
-#[macro_use]
-mod macros;
-
 #[cfg(feature = "language")]
 #[cfg_attr(koine_docsrs, doc(cfg(feature = "language")))]
 pub mod language;
