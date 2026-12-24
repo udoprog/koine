@@ -715,15 +715,6 @@ impl PartialEq<Entry> for Region {
 
 #[cfg(feature = "yew023")]
 #[cfg_attr(koine_docsrs, doc(cfg(feature = "yew023")))]
-impl yew023::html::IntoPropValue<Option<yew023::AttrValue>> for Region {
-    #[inline]
-    fn into_prop_value(self) -> Option<yew023::AttrValue> {
-        self.to_iso().map(|r| yew023::AttrValue::Static(r.name()))
-    }
-}
-
-#[cfg(feature = "yew023")]
-#[cfg_attr(koine_docsrs, doc(cfg(feature = "yew023")))]
 impl From<Region> for yew023::virtual_dom::Key {
     #[inline]
     fn from(region: Region) -> Self {

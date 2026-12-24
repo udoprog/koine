@@ -721,16 +721,6 @@ impl PartialEq<Entry> for Country {
     }
 }
 
-/// The country's English name, or `None` for [`Country::DEFAULT`].
-#[cfg(feature = "yew023")]
-#[cfg_attr(koine_docsrs, doc(cfg(feature = "yew023")))]
-impl yew023::html::IntoPropValue<Option<yew023::AttrValue>> for Country {
-    #[inline]
-    fn into_prop_value(self) -> Option<yew023::AttrValue> {
-        self.to_iso().map(|c| yew023::AttrValue::Static(c.name()))
-    }
-}
-
 /// Keyed by the alpha-2 code.
 #[cfg(feature = "yew023")]
 #[cfg_attr(koine_docsrs, doc(cfg(feature = "yew023")))]

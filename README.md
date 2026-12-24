@@ -68,7 +68,7 @@ koine = "1.0.0"
 | `musli02` | no | Encode with musli 0.2. |
 | `sqll` | no | Store in SQLite with sqll. |
 | `jiff` | no | Format jiff dates and times in a locale. See [`dates::Pattern`]. |
-| `yew023` | no | Use as props and attributes in yew 0.23. |
+| `yew023` | no | Use as text in yew 0.23, and a [`Locale`] as an attribute. |
 | `std` | yes | Use the standard library. Turns on `alloc`. |
 | `alloc` | with `std` | Use an allocator without `std`. |
 
