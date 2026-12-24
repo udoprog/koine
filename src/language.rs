@@ -96,49 +96,49 @@ pub struct Entry {
 impl Entry {
     /// The 3-letter ISO 639-3 code, the primary identifier for this language.
     #[inline]
-    pub const fn id(&self) -> &str {
+    pub fn id(&self) -> &str {
         self.data.id()
     }
 
     /// The 3-letter ISO 639-2/B (bibliographic) code, when one exists.
     #[inline]
-    pub const fn part2b(&self) -> Option<&str> {
+    pub fn part2b(&self) -> Option<&str> {
         self.data.part2b()
     }
 
     /// The 3-letter ISO 639-2/T (terminological) code, when one exists.
     #[inline]
-    pub const fn part2t(&self) -> Option<&str> {
+    pub fn part2t(&self) -> Option<&str> {
         self.data.part2t()
     }
 
     /// The 2-letter ISO 639-1 code, when one exists.
     #[inline]
-    pub const fn part1(&self) -> Option<&str> {
+    pub fn part1(&self) -> Option<&str> {
         self.data.part1()
     }
 
     /// The scope of this entry.
     #[inline]
-    pub const fn scope(&self) -> Scope {
+    pub fn scope(&self) -> Scope {
         Scope::from_data(self.data.scope())
     }
 
     /// The type of this entry.
     #[inline]
-    pub const fn ty(&self) -> Type {
+    pub fn ty(&self) -> Type {
         Type::from_data(self.data.ty())
     }
 
     /// The English reference name of the language.
     #[inline]
-    pub const fn name(&self) -> &str {
+    pub fn name(&self) -> &str {
         self.data.name()
     }
 
     /// A free-form comment about the entry, when present.
     #[inline]
-    pub const fn comment(&self) -> Option<&str> {
+    pub fn comment(&self) -> Option<&str> {
         self.data.comment()
     }
 }
@@ -598,12 +598,12 @@ impl yew023::html::IntoPropValue<yew023::virtual_dom::VNode> for Language {
 
 impl Language {
     /// English (`eng`).
-    pub const ENG: Language = Language::new(b"eng");
+    pub const ENG: Language = Language::from_raw_unchecked(*b"eng\0");
 
     /// Undetermined (`und`): the ISO 639 code for a language that is not
     /// known, for example of a string handed over without saying which
     /// language it is in.
-    pub const UND: Language = Language::new(b"und");
+    pub const UND: Language = Language::from_raw_unchecked(*b"und\0");
 
     /// Build from a 2- or 3-letter ISO 639 code (case-insensitive). A 2-letter
     /// code is resolved to its 3-letter form through the table. An empty
@@ -779,7 +779,7 @@ impl Entry {
     /// assert_eq!(Language::from(english), Language::ENG);
     /// ```
     #[inline]
-    pub const fn to_language(&self) -> Language {
+    pub fn to_language(&self) -> Language {
         match *self.id().as_bytes() {
             [a, b, c] => Language::from_raw_unchecked([a, b, c, 0]),
             _ => Language::DEFAULT,
@@ -804,6 +804,14 @@ impl PartialEq<Entry> for Language {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn constants_are_in_the_table() {
+        for code in [Language::ENG, Language::UND] {
+            assert_eq!(Language::new(&code.to_raw()), code);
+            assert!(!code.is_default());
+        }
+    }
+
     #[test]
     fn debug_names_the_type() {
         assert_eq!(alloc::format!("{:?}", Language::ENG), "Language(eng)");

@@ -59,49 +59,49 @@ pub struct Entry {
 impl Entry {
     /// The ISO 639-3 code, 3 lowercase letters.
     #[inline]
-    pub const fn id(&self) -> &'static str {
+    pub fn id(&self) -> &'static str {
         self.row.id
     }
 
     /// The ISO 639-2/B code.
     #[inline]
-    pub const fn part2b(&self) -> Option<&'static str> {
+    pub fn part2b(&self) -> Option<&'static str> {
         self.row.part2b
     }
 
     /// The ISO 639-2/T code.
     #[inline]
-    pub const fn part2t(&self) -> Option<&'static str> {
+    pub fn part2t(&self) -> Option<&'static str> {
         self.row.part2t
     }
 
     /// The ISO 639-1 code, 2 lowercase letters.
     #[inline]
-    pub const fn part1(&self) -> Option<&'static str> {
+    pub fn part1(&self) -> Option<&'static str> {
         self.row.part1
     }
 
     /// The scope.
     #[inline]
-    pub const fn scope(&self) -> Scope {
+    pub fn scope(&self) -> Scope {
         self.row.scope
     }
 
     /// The type.
     #[inline]
-    pub const fn ty(&self) -> Type {
+    pub fn ty(&self) -> Type {
         self.row.ty
     }
 
     /// The English reference name.
     #[inline]
-    pub const fn name(&self) -> &'static str {
+    pub fn name(&self) -> &'static str {
         self.row.name
     }
 
     /// A comment.
     #[inline]
-    pub const fn comment(&self) -> Option<&'static str> {
+    pub fn comment(&self) -> Option<&'static str> {
         self.row.comment
     }
 }

@@ -10,7 +10,8 @@
 //! resolves versions, so every update also raises the version itself:
 //!
 //! * **Patch**: new data.
-//! * **Minor**: a new function, type or variant.
+//! * **Minor**: a new function, type or variant. A function released before a
+//!   variant never returns it, since those who call it cannot know of it.
 //!
 //! The functions and types here are not changed or removed once released, so
 //! there is no major version to come. Structs are opaque and enums

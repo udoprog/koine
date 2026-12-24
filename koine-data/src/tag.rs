@@ -24,13 +24,13 @@ impl Entry {
     /// The tag, in lowercase: a whole one registered before RFC 4646, such as
     /// `i-klingon`, or an extended language after its prefix, such as `zh-yue`.
     #[inline]
-    pub const fn tag(&self) -> &'static str {
+    pub fn tag(&self) -> &'static str {
         self.row.tag
     }
 
     /// The tag it stands for, in the case of the registry.
     #[inline]
-    pub const fn preferred(&self) -> &'static str {
+    pub fn preferred(&self) -> &'static str {
         self.row.preferred
     }
 }

@@ -61,7 +61,7 @@ pub use self::pattern::{Error, Pattern, Token, Tokens};
 mod strtime;
 
 /// How long a date or time format is.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum FormatLength {
     /// The most complete form, such as `EEEE, MMMM d, y`.

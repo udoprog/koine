@@ -42,13 +42,13 @@ impl Entry {
     /// The code: an uppercase ISO 3166-1 alpha-2 code, or another of that form,
     /// or a UN M49 code of 3 digits.
     #[inline]
-    pub const fn code(&self) -> &str {
+    pub fn code(&self) -> &str {
         self.data.code()
     }
 
     /// The English name, as CLDR spells it.
     #[inline]
-    pub const fn name(&self) -> &str {
+    pub fn name(&self) -> &str {
         self.data.name()
     }
 
@@ -64,7 +64,7 @@ impl Entry {
     /// assert_eq!(Region::from(entry), Region::LATIN_AMERICA);
     /// ```
     #[inline]
-    pub const fn to_region(&self) -> Region {
+    pub fn to_region(&self) -> Region {
         Region::from_table(self.data.code())
     }
 }
@@ -503,10 +503,10 @@ impl yew023::html::IntoPropValue<yew023::virtual_dom::VNode> for Region {
 
 impl Region {
     /// The world (`001`).
-    pub const WORLD: Region = Region::new(b"001");
+    pub const WORLD: Region = Region::from_raw_unchecked(*b"001\0");
 
     /// Latin America (`419`), as in `es-419`.
-    pub const LATIN_AMERICA: Region = Region::new(b"419");
+    pub const LATIN_AMERICA: Region = Region::from_raw_unchecked(*b"419\0");
 
     /// The region of a code in a table, `DEFAULT` for one that is not of 2 or 3
     /// characters, which none is.
@@ -721,6 +721,14 @@ mod tests {
     use alloc::string::ToString;
 
     use super::*;
+
+    #[test]
+    fn constants_are_in_the_table() {
+        for code in [Region::WORLD, Region::LATIN_AMERICA] {
+            assert_eq!(Region::new(&code.to_raw()), code);
+            assert!(!code.is_default());
+        }
+    }
 
     #[test]
     fn every_region_round_trips() {

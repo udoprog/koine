@@ -26,19 +26,19 @@ pub struct Entry {
 impl Entry {
     /// The code, 4 letters in title case.
     #[inline]
-    pub const fn code(&self) -> &'static str {
+    pub fn code(&self) -> &'static str {
         self.row.code
     }
 
     /// The English name on its own.
     #[inline]
-    pub const fn name(&self) -> &'static str {
+    pub fn name(&self) -> &'static str {
         self.row.name
     }
 
     /// The English name beside a language.
     #[inline]
-    pub const fn qualifier(&self) -> &'static str {
+    pub fn qualifier(&self) -> &'static str {
         self.row.qualifier
     }
 }

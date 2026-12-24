@@ -29,37 +29,37 @@ pub struct Entry {
 impl Entry {
     /// The alpha-2 code, 2 uppercase letters.
     #[inline]
-    pub const fn alpha2(&self) -> &'static str {
+    pub fn alpha2(&self) -> &'static str {
         self.row.alpha2
     }
 
     /// The alpha-3 code, 3 uppercase letters.
     #[inline]
-    pub const fn alpha3(&self) -> &'static str {
+    pub fn alpha3(&self) -> &'static str {
         self.row.alpha3
     }
 
     /// The numeric code.
     #[inline]
-    pub const fn numeric(&self) -> u16 {
+    pub fn numeric(&self) -> u16 {
         self.row.numeric
     }
 
     /// The English name.
     #[inline]
-    pub const fn name(&self) -> &'static str {
+    pub fn name(&self) -> &'static str {
         self.row.name
     }
 
     /// The code of the UN M49 region, 3 digits.
     #[inline]
-    pub const fn region(&self) -> Option<&'static str> {
+    pub fn region(&self) -> Option<&'static str> {
         self.row.region
     }
 
     /// The code of the UN M49 sub-region, 3 digits.
     #[inline]
-    pub const fn sub_region(&self) -> Option<&'static str> {
+    pub fn sub_region(&self) -> Option<&'static str> {
         self.row.sub_region
     }
 }

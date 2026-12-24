@@ -23,13 +23,13 @@ pub struct Entry {
 impl Entry {
     /// The ISO 639-3 code, 3 lowercase letters.
     #[inline]
-    pub const fn language(&self) -> &'static str {
+    pub fn language(&self) -> &'static str {
         self.row.language
     }
 
     /// The code of the region, 2 uppercase letters or 3 digits.
     #[inline]
-    pub const fn region(&self) -> &'static str {
+    pub fn region(&self) -> &'static str {
         self.row.region
     }
 }

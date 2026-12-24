@@ -26,21 +26,21 @@ pub struct Entry {
 impl Entry {
     /// The ISO 639-3 code of the language, 3 lowercase letters.
     #[inline]
-    pub const fn language(&self) -> &'static str {
+    pub fn language(&self) -> &'static str {
         self.row.language
     }
 
     /// The ISO 15924 code of the script, 4 letters in title case, or empty for
     /// any.
     #[inline]
-    pub const fn script(&self) -> &'static str {
+    pub fn script(&self) -> &'static str {
         self.row.script
     }
 
     /// The code of the region, 3 digits or 2 uppercase letters which are not
     /// those of a country, or empty for any.
     #[inline]
-    pub const fn region(&self) -> &'static str {
+    pub fn region(&self) -> &'static str {
         self.row.region
     }
 

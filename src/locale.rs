@@ -50,14 +50,14 @@ impl Entry {
     /// The ISO 639-3 code (3 letters, lowercase), as in
     /// [`language::Entry::id`](crate::language::Entry::id).
     #[inline]
-    pub const fn language(&self) -> &str {
+    pub fn language(&self) -> &str {
         self.data.language()
     }
 
     /// The code of the region, as in
     /// [`region::Entry::code`](crate::region::Entry::code).
     #[inline]
-    pub const fn region(&self) -> &str {
+    pub fn region(&self) -> &str {
         self.data.region()
     }
 }
@@ -84,7 +84,7 @@ impl Entry {
     /// assert_eq!(entry.to_language(), Language::ENG);
     /// ```
     #[inline]
-    pub const fn to_language(&self) -> Language {
+    pub fn to_language(&self) -> Language {
         match *self.language().as_bytes() {
             [a, b, c] => Language::from_raw_unchecked([a, b, c, 0]),
             _ => Language::DEFAULT,
@@ -102,7 +102,7 @@ impl Entry {
     /// assert_eq!(entry.to_region(), Region::LATIN_AMERICA);
     /// ```
     #[inline]
-    pub const fn to_region(&self) -> Region {
+    pub fn to_region(&self) -> Region {
         Region::from_table(self.data.region())
     }
 
@@ -118,7 +118,7 @@ impl Entry {
     /// assert_eq!(entry.to_country(), Country::US);
     /// ```
     #[inline]
-    pub const fn to_country(&self) -> Country {
+    pub fn to_country(&self) -> Country {
         self.to_region().to_country()
     }
 
@@ -137,7 +137,7 @@ impl Entry {
     /// assert_eq!(Locale::from(entry), Locale::EN_US);
     /// ```
     #[inline]
-    pub const fn to_locale(&self) -> Locale {
+    pub fn to_locale(&self) -> Locale {
         Locale::from_parts(self.to_language(), Script::DEFAULT, self.to_region())
     }
 }
@@ -578,7 +578,7 @@ impl Locale {
     /// Whether this is the [`Locale::DEFAULT`] sentinel, the only locale whose
     /// language is [`Language::DEFAULT`].
     #[inline]
-    pub const fn is_default(&self) -> bool {
+    pub const fn is_default(self) -> bool {
         self.language().is_default()
     }
 

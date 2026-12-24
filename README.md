@@ -123,7 +123,8 @@ another, and with an update of [koine-data] alone**. That is so for everything
 looked up in a table:
 
 * Which languages, countries, regions, scripts and locales there are, and their
-  names and other codes.
+  names and other codes. A constant of your own such as `Country::new(b"SE")`
+  becomes `DEFAULT` if its code is dropped. Those koine defines never do.
 * The conventions of a region or locale: the first day of the week, the weekend,
   the hour cycle, the measurement system, the paper size.
 * Date and time patterns and names, and so the text they format to.

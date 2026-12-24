@@ -45,7 +45,7 @@ pub use crate::weekday::Weekday;
 /// [`HourCycle::H12`].
 ///
 /// [UTS #35]: https://www.unicode.org/reports/tr35/tr35-dates.html#Date_Field_Symbol_Table
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum HourCycle {
     /// 0 to 11, with AM and PM (pattern symbol `K`).
@@ -91,7 +91,7 @@ impl HourCycle {
 ///
 /// CLDR marks its `measurementSystem` data as to be replaced by unit
 /// preferences, but it is still present in release 49.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum MeasurementSystem {
     /// The metric system (SI).
@@ -116,7 +116,7 @@ impl MeasurementSystem {
 }
 
 /// A paper size.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum PaperSize {
     /// ISO 216 A4, 210 by 297 mm.
@@ -152,20 +152,20 @@ macro_rules! by_code {
 impl Region {
     /// The first day of the week.
     #[inline]
-    pub const fn first_day_of_week(&self) -> Weekday {
+    pub fn first_day_of_week(&self) -> Weekday {
         Weekday::from_data(by_code!(self, data::first_day))
     }
 
     /// The minimum days in the first week of the year, as
     /// [`Country::min_days_in_first_week`].
     #[inline]
-    pub const fn min_days_in_first_week(&self) -> u8 {
+    pub fn min_days_in_first_week(&self) -> u8 {
         by_code!(self, data::min_days)
     }
 
     /// The first and last day of the weekend.
     #[inline]
-    pub const fn weekend(&self) -> (Weekday, Weekday) {
+    pub fn weekend(&self) -> (Weekday, Weekday) {
         (
             Weekday::from_data(by_code!(self, data::weekend_start)),
             Weekday::from_data(by_code!(self, data::weekend_end)),
@@ -184,25 +184,25 @@ impl Region {
     /// assert_eq!(Region::WORLD.hour_cycle(), HourCycle::H23);
     /// ```
     #[inline]
-    pub const fn hour_cycle(&self) -> HourCycle {
+    pub fn hour_cycle(&self) -> HourCycle {
         HourCycle::from_data(by_code!(self, data::hour_cycle))
     }
 
     /// The measurement system.
     #[inline]
-    pub const fn measurement_system(&self) -> MeasurementSystem {
+    pub fn measurement_system(&self) -> MeasurementSystem {
         MeasurementSystem::from_data(by_code!(self, data::measurement_system))
     }
 
     /// The system used for temperatures, as [`Country::temperature_system`].
     #[inline]
-    pub const fn temperature_system(&self) -> MeasurementSystem {
+    pub fn temperature_system(&self) -> MeasurementSystem {
         MeasurementSystem::from_data(by_code!(self, data::temperature_system))
     }
 
     /// The paper size.
     #[inline]
-    pub const fn paper_size(&self) -> PaperSize {
+    pub fn paper_size(&self) -> PaperSize {
         PaperSize::from_data(by_code!(self, data::paper_size))
     }
 }
@@ -221,7 +221,7 @@ impl Country {
     /// assert_eq!(Country::US.first_day_of_week(), Weekday::Sunday);
     /// ```
     #[inline]
-    pub const fn first_day_of_week(&self) -> Weekday {
+    pub fn first_day_of_week(&self) -> Weekday {
         self.to_region().first_day_of_week()
     }
 
@@ -238,7 +238,7 @@ impl Country {
     /// assert_eq!(Country::US.min_days_in_first_week(), 1);
     /// ```
     #[inline]
-    pub const fn min_days_in_first_week(&self) -> u8 {
+    pub fn min_days_in_first_week(&self) -> u8 {
         self.to_region().min_days_in_first_week()
     }
 
@@ -254,7 +254,7 @@ impl Country {
     /// assert_eq!(saudi_arabia.weekend(), (Weekday::Friday, Weekday::Saturday));
     /// ```
     #[inline]
-    pub const fn weekend(&self) -> (Weekday, Weekday) {
+    pub fn weekend(&self) -> (Weekday, Weekday) {
         self.to_region().weekend()
     }
 
@@ -270,7 +270,7 @@ impl Country {
     /// assert_eq!(Country::US.hour_cycle(), HourCycle::H12);
     /// ```
     #[inline]
-    pub const fn hour_cycle(&self) -> HourCycle {
+    pub fn hour_cycle(&self) -> HourCycle {
         self.to_region().hour_cycle()
     }
 
@@ -287,7 +287,7 @@ impl Country {
     /// assert_eq!(Country::new(b"DE").measurement_system(), MeasurementSystem::Metric);
     /// ```
     #[inline]
-    pub const fn measurement_system(&self) -> MeasurementSystem {
+    pub fn measurement_system(&self) -> MeasurementSystem {
         self.to_region().measurement_system()
     }
 
@@ -306,7 +306,7 @@ impl Country {
     /// assert_eq!(liberia.temperature_system(), MeasurementSystem::Metric);
     /// ```
     #[inline]
-    pub const fn temperature_system(&self) -> MeasurementSystem {
+    pub fn temperature_system(&self) -> MeasurementSystem {
         self.to_region().temperature_system()
     }
 
@@ -322,7 +322,7 @@ impl Country {
     /// assert_eq!(Country::new(b"DE").paper_size(), PaperSize::A4);
     /// ```
     #[inline]
-    pub const fn paper_size(&self) -> PaperSize {
+    pub fn paper_size(&self) -> PaperSize {
         self.to_region().paper_size()
     }
 }
@@ -332,39 +332,39 @@ impl Country {
 impl Locale {
     /// The first day of the week of the locale's region.
     #[inline]
-    pub const fn first_day_of_week(&self) -> Weekday {
+    pub fn first_day_of_week(&self) -> Weekday {
         self.region().first_day_of_week()
     }
 
     /// The minimum days in the first week of the year of the locale's
     /// region, as [`Country::min_days_in_first_week`].
     #[inline]
-    pub const fn min_days_in_first_week(&self) -> u8 {
+    pub fn min_days_in_first_week(&self) -> u8 {
         self.region().min_days_in_first_week()
     }
 
     /// The first and last day of the weekend of the locale's region.
     #[inline]
-    pub const fn weekend(&self) -> (Weekday, Weekday) {
+    pub fn weekend(&self) -> (Weekday, Weekday) {
         self.region().weekend()
     }
 
     /// The measurement system of the locale's region.
     #[inline]
-    pub const fn measurement_system(&self) -> MeasurementSystem {
+    pub fn measurement_system(&self) -> MeasurementSystem {
         self.region().measurement_system()
     }
 
     /// The temperature system of the locale's region, as
     /// [`Country::temperature_system`].
     #[inline]
-    pub const fn temperature_system(&self) -> MeasurementSystem {
+    pub fn temperature_system(&self) -> MeasurementSystem {
         self.region().temperature_system()
     }
 
     /// The paper size of the locale's region.
     #[inline]
-    pub const fn paper_size(&self) -> PaperSize {
+    pub fn paper_size(&self) -> PaperSize {
         self.region().paper_size()
     }
 
@@ -393,7 +393,7 @@ impl Locale {
     /// # Ok::<_, koine::locale::ParseLocaleErr>(())
     /// ```
     #[inline]
-    pub const fn hour_cycle(&self) -> HourCycle {
+    pub fn hour_cycle(&self) -> HourCycle {
         let [a, b, c, _] = self.language().to_raw();
 
         // Zeros, for no script, are no more in the table than an empty code.

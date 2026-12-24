@@ -43,47 +43,41 @@ pub struct Entry {
 impl Entry {
     /// The ISO 3166-1 alpha-2 code, uppercase.
     #[inline]
-    pub const fn alpha2(&self) -> &str {
+    pub fn alpha2(&self) -> &str {
         self.data.alpha2()
     }
 
     /// The ISO 3166-1 alpha-3 code, uppercase.
     #[inline]
-    pub const fn alpha3(&self) -> &str {
+    pub fn alpha3(&self) -> &str {
         self.data.alpha3()
     }
 
     /// The ISO 3166-1 numeric code, the same as its UN M49 code. Written with
     /// three digits, as in `format!("{:03}", entry.numeric())`.
     #[inline]
-    pub const fn numeric(&self) -> u16 {
+    pub fn numeric(&self) -> u16 {
         self.data.numeric()
     }
 
     /// The English name, as CLDR spells it.
     #[inline]
-    pub const fn name(&self) -> &str {
+    pub fn name(&self) -> &str {
         self.data.name()
     }
 
     /// The UN M49 region (Africa, Americas, Asia, Europe or Oceania), where
     /// CLDR places the country in one.
     #[inline]
-    pub const fn region(&self) -> Option<Region> {
-        match self.data.region() {
-            Some(region) => Some(Region::from_table(region)),
-            None => None,
-        }
+    pub fn region(&self) -> Option<Region> {
+        self.data.region().map(Region::from_table)
     }
 
     /// The UN M49 sub-region (for example Northern Europe or Western Africa),
     /// where CLDR places the country in one.
     #[inline]
-    pub const fn sub_region(&self) -> Option<Region> {
-        match self.data.sub_region() {
-            Some(region) => Some(Region::from_table(region)),
-            None => None,
-        }
+    pub fn sub_region(&self) -> Option<Region> {
+        self.data.sub_region().map(Region::from_table)
     }
 }
 
@@ -548,13 +542,13 @@ impl yew023::html::IntoPropValue<yew023::virtual_dom::VNode> for Country {
 
 impl Country {
     /// United States (`US`).
-    pub const US: Country = Country::new(b"US");
+    pub const US: Country = Country::from_raw_unchecked(*b"US\0\0");
 
     /// United Kingdom (`GB`).
-    pub const GB: Country = Country::new(b"GB");
+    pub const GB: Country = Country::from_raw_unchecked(*b"GB\0\0");
 
     /// Japan (`JP`).
-    pub const JP: Country = Country::new(b"JP");
+    pub const JP: Country = Country::from_raw_unchecked(*b"JP\0\0");
 
     /// Build from a 2-letter ISO 3166-1 alpha-2 code (case-insensitive). An
     /// empty string or `"default"` maps to [`Country::DEFAULT`]. Returns
@@ -688,7 +682,7 @@ impl Entry {
     /// assert_eq!(Country::from(us), Country::US);
     /// ```
     #[inline]
-    pub const fn to_country(&self) -> Country {
+    pub fn to_country(&self) -> Country {
         match *self.alpha2().as_bytes() {
             [a, b] => Country::from_raw_unchecked([a, b, 0, 0]),
             _ => Country::DEFAULT,
@@ -734,6 +728,14 @@ impl From<Country> for yew023::virtual_dom::Key {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn constants_are_in_the_table() {
+        for code in [Country::US, Country::GB, Country::JP] {
+            assert_eq!(Country::new(&code.to_raw()), code);
+            assert!(!code.is_default());
+        }
+    }
+
     #[test]
     fn debug_names_the_type() {
         assert_eq!(alloc::format!("{:?}", Country::US), "Country(US)");

@@ -35,14 +35,14 @@ pub struct Entry {
 impl Entry {
     /// The 4-letter ISO 15924 code, in title case.
     #[inline]
-    pub const fn code(&self) -> &str {
+    pub fn code(&self) -> &str {
         self.data.code()
     }
 
     /// The English name of the script on its own, as CLDR spells it, such as
     /// `Traditional Han`.
     #[inline]
-    pub const fn name(&self) -> &str {
+    pub fn name(&self) -> &str {
         self.data.name()
     }
 
@@ -50,7 +50,7 @@ impl Entry {
     /// such as the `Traditional` of `Chinese (Traditional)`. For most scripts
     /// it is the same as [`Entry::name`].
     #[inline]
-    pub const fn qualifier(&self) -> &str {
+    pub fn qualifier(&self) -> &str {
         self.data.qualifier()
     }
 }
@@ -505,16 +505,16 @@ impl yew023::html::IntoPropValue<yew023::virtual_dom::VNode> for Script {
 
 impl Script {
     /// Cyrillic (`Cyrl`).
-    pub const CYRL: Script = Script::new(b"Cyrl");
+    pub const CYRL: Script = Script::from_raw_unchecked(*b"Cyrl");
 
     /// Simplified Han (`Hans`).
-    pub const HANS: Script = Script::new(b"Hans");
+    pub const HANS: Script = Script::from_raw_unchecked(*b"Hans");
 
     /// Traditional Han (`Hant`).
-    pub const HANT: Script = Script::new(b"Hant");
+    pub const HANT: Script = Script::from_raw_unchecked(*b"Hant");
 
     /// Latin (`Latn`).
-    pub const LATN: Script = Script::new(b"Latn");
+    pub const LATN: Script = Script::from_raw_unchecked(*b"Latn");
 
     /// Build from a 4-letter ISO 15924 code (case-insensitive). An empty
     /// string or `"default"` maps to [`Script::DEFAULT`]. Returns `None` for
@@ -634,7 +634,7 @@ impl Entry {
     /// assert_eq!(Script::from(latin), Script::LATN);
     /// ```
     #[inline]
-    pub const fn to_script(&self) -> Script {
+    pub fn to_script(&self) -> Script {
         match *self.code().as_bytes() {
             [a, b, c, d] => Script::from_raw_unchecked([a, b, c, d]),
             _ => Script::DEFAULT,
@@ -662,6 +662,14 @@ mod tests {
     use alloc::string::ToString;
 
     use super::*;
+
+    #[test]
+    fn constants_are_in_the_table() {
+        for code in [Script::CYRL, Script::HANS, Script::HANT, Script::LATN] {
+            assert_eq!(Script::new(&code.to_raw()), code);
+            assert!(!code.is_default());
+        }
+    }
 
     #[test]
     fn debug_names_the_type() {

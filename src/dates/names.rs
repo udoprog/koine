@@ -10,7 +10,7 @@ use crate::weekday::Weekday;
 /// Whether a name is used inside a date (`format`, "2 January") or on its own
 /// (`stand-alone`, a calendar heading "January"). Some languages inflect the
 /// two differently.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum Context {
     /// Inside a date pattern, as the `MMMM`, `EEEE` and `a` fields use.
@@ -20,7 +20,7 @@ pub enum Context {
 }
 
 /// How long a name is.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum Width {
     /// An abbreviation, such as `Jan` or `Mon`.

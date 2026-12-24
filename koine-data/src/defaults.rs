@@ -58,7 +58,7 @@ pub enum PaperSize {
 /// assert_eq!(first_day(b"SE"), Weekday::Monday);
 /// assert_eq!(first_day(b"US"), Weekday::Sunday);
 /// ```
-pub const fn first_day(region: &[u8]) -> Weekday {
+pub fn first_day(region: &[u8]) -> Weekday {
     generated::first_day(region)
 }
 
@@ -73,7 +73,7 @@ pub const fn first_day(region: &[u8]) -> Weekday {
 /// assert_eq!(min_days(b"SE"), 4);
 /// assert_eq!(min_days(b"US"), 1);
 /// ```
-pub const fn min_days(region: &[u8]) -> u8 {
+pub fn min_days(region: &[u8]) -> u8 {
     generated::min_days(region)
 }
 
@@ -87,7 +87,7 @@ pub const fn min_days(region: &[u8]) -> u8 {
 /// assert_eq!(weekend_start(b"SE"), Weekday::Saturday);
 /// assert_eq!(weekend_start(b"SA"), Weekday::Friday);
 /// ```
-pub const fn weekend_start(region: &[u8]) -> Weekday {
+pub fn weekend_start(region: &[u8]) -> Weekday {
     generated::weekend_start(region)
 }
 
@@ -101,7 +101,7 @@ pub const fn weekend_start(region: &[u8]) -> Weekday {
 /// assert_eq!(weekend_end(b"SE"), Weekday::Sunday);
 /// assert_eq!(weekend_end(b"SA"), Weekday::Saturday);
 /// ```
-pub const fn weekend_end(region: &[u8]) -> Weekday {
+pub fn weekend_end(region: &[u8]) -> Weekday {
     generated::weekend_end(region)
 }
 
@@ -115,7 +115,7 @@ pub const fn weekend_end(region: &[u8]) -> Weekday {
 /// assert_eq!(hour_cycle(b"SE"), HourCycle::H23);
 /// assert_eq!(hour_cycle(b"419"), HourCycle::H12);
 /// ```
-pub const fn hour_cycle(region: &[u8]) -> HourCycle {
+pub fn hour_cycle(region: &[u8]) -> HourCycle {
     generated::hour_cycle(region)
 }
 
@@ -129,7 +129,7 @@ pub const fn hour_cycle(region: &[u8]) -> HourCycle {
 /// assert_eq!(measurement_system(b"SE"), MeasurementSystem::Metric);
 /// assert_eq!(measurement_system(b"US"), MeasurementSystem::Us);
 /// ```
-pub const fn measurement_system(region: &[u8]) -> MeasurementSystem {
+pub fn measurement_system(region: &[u8]) -> MeasurementSystem {
     generated::measurement_system(region)
 }
 
@@ -143,7 +143,7 @@ pub const fn measurement_system(region: &[u8]) -> MeasurementSystem {
 /// assert_eq!(temperature_system(b"LR"), MeasurementSystem::Metric);
 /// assert_eq!(temperature_system(b"US"), MeasurementSystem::Us);
 /// ```
-pub const fn temperature_system(region: &[u8]) -> MeasurementSystem {
+pub fn temperature_system(region: &[u8]) -> MeasurementSystem {
     generated::temperature_system(region)
 }
 
@@ -157,7 +157,7 @@ pub const fn temperature_system(region: &[u8]) -> MeasurementSystem {
 /// assert_eq!(paper_size(b"SE"), PaperSize::A4);
 /// assert_eq!(paper_size(b"US"), PaperSize::UsLetter);
 /// ```
-pub const fn paper_size(region: &[u8]) -> PaperSize {
+pub fn paper_size(region: &[u8]) -> PaperSize {
     generated::paper_size(region)
 }
 
@@ -181,7 +181,7 @@ pub const fn paper_size(region: &[u8]) -> PaperSize {
 /// assert_eq!(locale_hour_cycle(b"eng", b"", b""), Some(HourCycle::H12));
 /// assert_eq!(locale_hour_cycle(b"fra", b"", b""), None);
 /// ```
-pub const fn locale_hour_cycle(language: &[u8], script: &[u8], region: &[u8]) -> Option<HourCycle> {
+pub fn locale_hour_cycle(language: &[u8], script: &[u8], region: &[u8]) -> Option<HourCycle> {
     match region {
         [] => generated::likely_hour_cycle(language, script),
         _ => generated::locale_hour_cycle(language, region),

@@ -26,13 +26,13 @@ pub struct Entry {
 impl Entry {
     /// The code, 2 uppercase letters or 3 digits.
     #[inline]
-    pub const fn code(&self) -> &'static str {
+    pub fn code(&self) -> &'static str {
         self.row.code
     }
 
     /// The English name.
     #[inline]
-    pub const fn name(&self) -> &'static str {
+    pub fn name(&self) -> &'static str {
         self.row.name
     }
 }
