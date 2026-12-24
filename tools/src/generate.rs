@@ -138,8 +138,9 @@ struct RawLanguageRow {
     comment: Option<String>,
 }
 
-/// A row of the hand-maintained flags: a locale, and the countries whose flags
-/// can stand for it, separated by spaces with the primary one first.
+/// A row of the hand-maintained flags: a locale, and the regions whose flags can
+/// stand for it, separated by spaces with the primary one first. One of `und` and
+/// a region, such as `und-XK`, is for any language in it.
 #[derive(Debug, Deserialize)]
 struct FlagRow {
     locale: String,
@@ -213,19 +214,20 @@ fn parse_flags(csv: &str, codes: &FlagCodes) -> Result<BTreeMap<FlagKey, LocaleF
             .collect::<Vec<_>>();
         let mut seen = BTreeSet::new();
 
-        for country in &flags {
-            if !countries.contains(country) {
-                return Err(Message::UnknownCountry {
+        for region in &flags {
+            // An area of digits has no flag.
+            if region.len() != 2 || !regions.contains_key(region) {
+                return Err(Message::UnknownFlag {
                     locale,
-                    country: country.clone(),
+                    region: region.clone(),
                 }
                 .into());
             }
 
-            if !seen.insert(country) {
+            if !seen.insert(region) {
                 return Err(Message::FlagTwice {
                     locale,
-                    country: country.clone(),
+                    region: region.clone(),
                 }
                 .into());
             }
@@ -310,7 +312,7 @@ pub fn seed_flags(
 
 /// Generate `koine-data/src/flag/generated.rs`: the `ENTRIES` table ordered by
 /// language, script and region, with `BY_LOCALE` to find them, and the distinct
-/// `COUNTRIES`.
+/// `REGIONS`.
 ///
 /// Every language with an ISO 639-1 code must have a row in `csv`.
 pub fn flag_module(csv: &str, codes: &FlagCodes) -> Result<String> {
@@ -350,10 +352,10 @@ pub fn flag_module(csv: &str, codes: &FlagCodes) -> Result<String> {
 
     writeln!(o, "];")?;
     writeln!(o)?;
-    writeln!(o, "pub(super) static COUNTRIES: &[&str] = &[")?;
+    writeln!(o, "pub(super) static REGIONS: &[&str] = &[")?;
 
-    for country in &distinct {
-        writeln!(o, "    {country:?},")?;
+    for region in &distinct {
+        writeln!(o, "    {region:?},")?;
     }
 
     writeln!(o, "];")?;
@@ -1762,13 +1764,14 @@ mod tests {
     fn flags() {
         let countries = ["GB", "MX", "SE", "US"].map(str::to_owned).into();
         let scripts = BTreeSet::from(["Hant".to_owned()]);
-        let regions = fixture_regions();
+        let mut regions = fixture_regions();
+        regions.insert("MX".to_owned(), "Mexico".to_owned());
 
         let tab = include_str!("../../data/language/iso-639-3.tab");
         let tab = tab
             .lines()
             .filter(|line| {
-                ["Id", "eng", "epo", "spa", "swe", "zho"]
+                ["Id", "eng", "epo", "spa", "swe", "und", "zho"]
                     .contains(&line.split('\t').next().unwrap())
             })
             .collect::<Vec<_>>()
@@ -1814,10 +1817,10 @@ mod tests {
 
         // What is missing is added last, so `en` and `sv` keep their order.
         let (seeded, added) =
-            seed("en,GB\neo,SE GB\nsv,GB SE\nzh-Hant-419,MX\nes-419,MX\n").unwrap();
+            seed("en,GB\neo,SE GB\nsv,GB SE\nund-XK,XK\nzh-Hant-419,MX\nes-419,MX\n").unwrap();
         assert_eq!(
             seeded,
-            "locale,flags\nen,GB US\neo,SE GB\nes,MX US\nes-419,MX\nsv,GB SE\nzh,GB\nzh-Hant-419,MX\n"
+            "locale,flags\nen,GB US\neo,SE GB\nes,MX US\nes-419,MX\nsv,GB SE\nund-XK,XK\nzh,GB\nzh-Hant-419,MX\n"
         );
         let rows = seeded.strip_prefix("locale,flags\n").unwrap();
         assert_eq!(
@@ -1854,22 +1857,25 @@ mod tests {
                 r#"Row { language: "spa", script: "", region: "", flags: &["MX", "US"] },"#,
                 r#"Row { language: "spa", script: "", region: "419", flags: &["MX"] },"#,
                 r#"Row { language: "swe", script: "", region: "", flags: &["GB", "SE"] },"#,
+                r#"Row { language: "und", script: "", region: "XK", flags: &["XK"] },"#,
                 r#"Row { language: "zho", script: "", region: "", flags: &["GB"] },"#,
                 r#"Row { language: "zho", script: "Hant", region: "419", flags: &["MX"] },"#,
             ]
         );
-        assert!(found.contains("    \"GB\",\n    \"MX\",\n    \"SE\",\n    \"US\",\n];"));
+        assert!(
+            found.contains("    \"GB\",\n    \"MX\",\n    \"SE\",\n    \"US\",\n    \"XK\",\n];")
+        );
 
         for (rows, error) in [
             ("en,", "locale-flags.csv gives en no flags"),
             ("en,US US", "locale-flags.csv gives en the flag of US twice"),
             (
-                "en,UN",
-                "locale-flags.csv gives en the flag of \"UN\", which is not an ISO 3166-1 country in the vendored CLDR data",
+                "en,419",
+                "locale-flags.csv gives en the flag of \"419\", which is not a region of 2 letters in the vendored CLDR data",
             ),
             (
                 "en,us",
-                "locale-flags.csv gives en the flag of \"us\", which is not an ISO 3166-1 country in the vendored CLDR data",
+                "locale-flags.csv gives en the flag of \"us\", which is not a region of 2 letters in the vendored CLDR data",
             ),
             ("en,US\neng,GB", "eng names the same locale as another"),
             (

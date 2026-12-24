@@ -1,4 +1,5 @@
-//! The countries whose flags can stand for locales.
+//! The regions whose flags can stand for locales: countries, and others with a
+//! flag of their own such as Kosovo (`XK`).
 //!
 //! They are maintained by hand, seeded from which countries speak a language, and
 //! not from a standard. Which flags a locale has, their order and the
@@ -77,7 +78,7 @@ impl Entry {
         self.row.region
     }
 
-    /// The ISO 3166-1 alpha-2 codes of the countries, 2 uppercase letters, the
+    /// The codes of the regions whose flags they are, 2 uppercase letters, the
     /// primary one first. Never empty.
     ///
     /// # Examples
@@ -116,28 +117,28 @@ pub fn entries() -> impl ExactSizeIterator<Item = Entry> {
     generated::ENTRIES.iter().map(|row| Entry { row })
 }
 
-/// Every distinct country in [`Entry::flags`], in alphabetical order.
+/// Every distinct region in [`Entry::flags`], in alphabetical order.
 ///
 /// # Examples
 ///
 /// ```
 /// use koine_data::flag;
 ///
-/// assert!(flag::countries().any(|code| code == "SE"));
-/// assert!(flag::countries().is_sorted());
+/// assert!(flag::regions().any(|code| code == "SE"));
+/// assert!(flag::regions().is_sorted());
 /// ```
-pub fn countries() -> impl ExactSizeIterator<Item = &'static str> {
-    generated::COUNTRIES.iter().copied()
+pub fn regions() -> impl ExactSizeIterator<Item = &'static str> {
+    generated::REGIONS.iter().copied()
 }
 
 /// The entry of the locale with the given language, script and
 /// region, where the last two are empty when not given.
 ///
-/// One without an entry of its own has that of the locale without its script,
-/// without its region, or of its language alone. `None` if there is none.
+/// One without an entry of its own has that of the locale without its script, of
+/// its region in any language (`und`), of the locale without its region, or of its
+/// language alone. `None` if there is none.
 ///
-/// The flag of a region which is a country or Kosovo (`XK`) is its own, and is not
-/// looked up here.
+/// The flag of a region which is a country is its own, and is not looked up here.
 ///
 /// # Examples
 ///
@@ -152,10 +153,11 @@ pub fn countries() -> impl ExactSizeIterator<Item = &'static str> {
 /// assert_eq!(primary("zho", "Hant", ""), Some("TW"));
 /// assert_eq!(primary("spa", "Latn", "419"), Some("MX"));
 /// assert_eq!(primary("swe", "Latn", "150"), Some("SE"));
+/// assert_eq!(primary("sqi", "", "XK"), Some("XK"));
 /// assert_eq!(flag::by_locale("zzz", "", ""), None);
 /// ```
 pub fn by_locale(language: &str, script: &str, region: &str) -> Option<Entry> {
-    let find = |script: &str, region: &str| {
+    let find = |language: &str, script: &str, region: &str| {
         generated::BY_LOCALE
             .find_code(&[
                 language.as_bytes(),
@@ -167,10 +169,11 @@ pub fn by_locale(language: &str, script: &str, region: &str) -> Option<Entry> {
             .map(|row| Entry { row })
     };
 
-    find(script, region)
-        .or_else(|| find("", region))
-        .or_else(|| find(script, ""))
-        .or_else(|| find("", ""))
+    find(language, script, region)
+        .or_else(|| find(language, "", region))
+        .or_else(|| find("und", "", region))
+        .or_else(|| find(language, script, ""))
+        .or_else(|| find(language, "", ""))
 }
 
 /// The bytes of a code as the index spells it, with zeros up to `N`. `None` for
@@ -205,10 +208,10 @@ mod tests {
     }
 
     #[test]
-    fn countries_are_those_of_the_entries() {
+    fn regions_are_those_of_the_entries() {
         let expected = entries().flat_map(|e| e.flags()).collect::<BTreeSet<_>>();
 
-        assert!(countries().eq(expected));
+        assert!(regions().eq(expected));
     }
 
     #[test]
@@ -221,6 +224,14 @@ mod tests {
         assert_eq!(primary("spa", "", "419"), Some("MX"));
         assert_eq!(primary("spa", "", "150"), Some("ES"));
         assert_eq!(primary("eng", "", "150"), Some("GB"));
+
+        // The region has one in any language, known or not.
+        for language in ["sqi", "srp", "eng", "und", "qqq"] {
+            assert_eq!(primary(language, "", "XK"), Some("XK"), "{language}");
+            assert_eq!(primary(language, "Latn", "XK"), Some("XK"), "{language}");
+        }
+
+        assert_eq!(primary("und", "", ""), None);
 
         for (language, script, region) in [
             ("", "", ""),

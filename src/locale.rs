@@ -230,10 +230,10 @@ pub fn by_region(region: Region) -> impl Iterator<Item = Entry> {
     iter().filter(move |e| e.to_region() == region)
 }
 
-/// Iterate over each flag in the [`Locale::flags`] of a locale whose own region
-/// has none once, in alphabetical order of their codes.
+/// Iterate over each flag in the [`Locale::flags`] of a locale whose region is not
+/// a country once, in alphabetical order of their codes.
 ///
-/// These, and those of the regions an app has locales for, are the flags it
+/// These, and those of the countries an app has locales for, are the flags it
 /// needs to draw any locale. They can change from one release to another; see
 /// [Stability of the data](crate#stability-of-the-data).
 ///
@@ -245,7 +245,7 @@ pub fn by_region(region: Region) -> impl Iterator<Item = Entry> {
 /// assert!(flags.is_sorted());
 /// ```
 pub fn flags() -> impl ExactSizeIterator<Item = Flag> {
-    koine_data::flag::countries()
+    koine_data::flag::regions()
         .map(Region::from_table)
         .map(Flag::from_region)
 }
@@ -740,10 +740,10 @@ impl Locale {
     /// The flags that can stand for this locale, the primary one first: the one
     /// that comes to mind when thinking of it.
     ///
-    /// A locale whose own [region](Self::region) is a country or Kosovo (`XK`) has
-    /// only the flag of that. Any other, such as one of `419`, has those listed for
-    /// its language, script and region, or else for fewer of them, down to the
-    /// language alone.
+    /// A locale of a [country](Self::country) has only the flag of that. Any other,
+    /// such as one of `419`, has those listed for its language, script and region, or
+    /// else for fewer of them, down to the language alone. Some regions which are not
+    /// countries are listed with a flag of their own, such as Kosovo (`XK`).
     /// There are none for [`Locale::DEFAULT`] and a language with none listed.
     ///
     /// **The lists can change from one release to another**, their order and the
@@ -752,7 +752,7 @@ impl Locale {
     /// language is listed for it: see [Stability of the data](crate#stability-of-the-data).
     ///
     /// koine ships no flags to draw. [`koine::locale::flags`](flags) are those
-    /// there can be here for a locale whose own region has none.
+    /// there can be here for a locale which is not of a country.
     ///
     /// # Examples
     ///
@@ -770,9 +770,9 @@ impl Locale {
     /// ```
     pub fn flags(&self) -> impl Iterator<Item = Flag> + use<> {
         let (language, script, region) = (self.language(), self.script(), self.region());
-        let has_flag = !region.to_country().is_default() || region == Region::KOSOVO;
+        let is_country = !region.to_country().is_default();
 
-        let listed = if !has_flag {
+        let listed = if !is_country {
             // The code of one that is not given, `default`, is in no table.
             koine_data::flag::by_locale(
                 language.as_str(),
@@ -792,7 +792,7 @@ impl Locale {
         };
 
         // One that is missing from the current tables has none.
-        let own = (has_flag && region.to_iso().is_some()).then_some(region);
+        let own = (is_country && region.to_iso().is_some()).then_some(region);
         let listed = listed.into_iter().flat_map(|e| e.flags());
         own.into_iter()
             .chain(listed.map(Region::from_table))
@@ -1618,6 +1618,7 @@ mod tests {
             ("sr", "RS"),
             ("sr-XK", "XK"),
             ("sr-Latn-XK", "XK"),
+            ("en-XK", "XK"),
         ] {
             let found = first(code).unwrap();
             assert_eq!(found.as_str(), flag, "{code}");

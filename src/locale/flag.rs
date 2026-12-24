@@ -50,7 +50,7 @@ impl Flag {
         self.region.as_str()
     }
 
-    /// The region this is the flag of: a country or Kosovo (`XK`).
+    /// The region this is the flag of, such as a country.
     ///
     /// `None` for a flag that is not of a region, such as that of a part of a
     /// country. There are none yet, but a later release may add them.

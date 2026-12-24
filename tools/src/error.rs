@@ -93,8 +93,8 @@ pub enum Message {
     EmptyRefName(usize),
     #[message("locale-flags.csv has {0:?}, which is not a known locale without a country")]
     FlagLocale(String),
-    #[message("locale-flags.csv gives {locale} the flag of {country} twice")]
-    FlagTwice { locale: String, country: String },
+    #[message("locale-flags.csv gives {locale} the flag of {region} twice")]
+    FlagTwice { locale: String, region: String },
     #[message("locale-flags.csv gives {0} no flags")]
     NoFlags(String),
     #[message("CLDR has no country for {0}, so add it to locale-flags.csv by hand")]
@@ -256,9 +256,9 @@ pub enum Message {
     #[message("Unbalanced XML")]
     UnbalancedXml,
     #[message(
-        "locale-flags.csv gives {locale} the flag of {country:?}, which is not an ISO 3166-1 country in the vendored CLDR data"
+        "locale-flags.csv gives {locale} the flag of {region:?}, which is not a region of 2 letters in the vendored CLDR data"
     )]
-    UnknownCountry { locale: String, country: String },
+    UnknownFlag { locale: String, region: String },
     #[message("Unknown weekData day {0:?}")]
     UnknownDay(String),
     #[message("Unknown XML entity &{0};")]
