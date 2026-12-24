@@ -6,7 +6,7 @@
     any(feature = "serde", feature = "musli02", feature = "sqll")
 ))]
 
-use koine::{Country, Language, Locale, Script};
+use koine::{Country, Language, Locale, Region, Script};
 
 #[cfg(feature = "serde")]
 #[test]
@@ -17,6 +17,20 @@ fn serde_scripts() {
     assert_eq!(json, r#"["Hant","default","zh-Hant-TW"]"#);
     assert_eq!(
         serde_json::from_str::<(Script, Script, Locale)>(&json).unwrap(),
+        value
+    );
+}
+
+#[cfg(feature = "serde")]
+#[test]
+fn serde_regions() {
+    let locale = Locale::new(Language::new(b"spa"), Country::DEFAULT);
+    let locale = locale.with_region(Region::LATIN_AMERICA);
+    let value = (Region::LATIN_AMERICA, Region::DEFAULT, locale);
+    let json = serde_json::to_string(&value).unwrap();
+    assert_eq!(json, r#"["419","default","es-419"]"#);
+    assert_eq!(
+        serde_json::from_str::<(Region, Region, Locale)>(&json).unwrap(),
         value
     );
 }
@@ -36,11 +50,27 @@ fn serde_uses_the_string_form() {
         serde_json::from_str::<Language>(r#""en""#).unwrap(),
         Language::ENG
     );
-    let err = serde_json::from_str::<Locale>(r#""en-ZZ""#).unwrap_err();
-    assert!(
-        err.to_string().contains("unknown country in locale code"),
-        "{err}"
-    );
+    let err = serde_json::from_str::<Locale>(r#""en-USA""#).unwrap_err();
+    assert!(err.to_string().contains("malformed locale code"), "{err}");
+}
+
+/// A well-formed code missing from the tables, such as one retired after it was
+/// serialized, reads back intact.
+#[cfg(feature = "serde")]
+#[test]
+fn serde_keeps_codes_missing_from_the_tables() {
+    type Values = (Language, Script, Country, Region, Region, Locale);
+
+    let json = r#"["qqq","Qqqq","QQ","QQ","999","qqq-Qqqq-QQ"]"#;
+    let values = serde_json::from_str::<Values>(json).unwrap();
+    assert_eq!(serde_json::to_string(&values).unwrap(), json);
+
+    // Which language it was cannot be told.
+    let err = serde_json::from_str::<Language>(r#""zz""#).unwrap_err();
+    assert!(err.to_string().contains("unknown language code"), "{err}");
+    assert!(serde_json::from_str::<Script>(r#""Qqq""#).is_err());
+    assert!(serde_json::from_str::<Country>(r#""QQQ""#).is_err());
+    assert!(serde_json::from_str::<Region>(r#""9999""#).is_err());
 }
 
 /// The musli tests, against the musli named `$musli` under `$feature`.
@@ -62,8 +92,23 @@ macro_rules! musli_tests {
             }
 
             #[test]
+            fn musli_regions() {
+                // The longest a locale gets: 3 letters, 4 letters and 3 digits.
+                let locale = Locale::new(Language::new(b"yue"), Country::DEFAULT)
+                    .with_script(Script::HANT)
+                    .with_region(Region::LATIN_AMERICA);
+                let value = (Region::LATIN_AMERICA, Region::new(b"XK"), locale);
+                let bytes = ::$musli::storage::to_vec(&value).unwrap();
+                assert_eq!(
+                    ::$musli::storage::from_slice::<(Region, Region, Locale)>(&bytes).unwrap(),
+                    value
+                );
+                let json = ::$musli::json::to_string(&value).unwrap();
+                assert_eq!(json, r#"["419","XK","yue-Hant-419"]"#);
+            }
+
+            #[test]
             fn musli_scripts() {
-                // The longest a locale gets: 3, 4 and 2 letters.
                 let locale = Locale::new(Language::new(b"yue"), Country::new(b"HK"))
                     .with_script(Script::HANT);
                 let value = (Script::HANT, locale);
@@ -119,13 +164,24 @@ macro_rules! musli_tests {
                     ::$musli::json::from_str::<Country>(r#""us""#).unwrap(),
                     Country::US
                 );
-                let err = ::$musli::json::from_str::<Locale>(r#""en-ZZ""#).unwrap_err();
-                assert!(
-                    err.to_string().contains("unknown country in locale code"),
-                    "{err}"
+                let err = ::$musli::json::from_str::<Locale>(r#""en-USA""#).unwrap_err();
+                assert!(err.to_string().contains("malformed locale code"), "{err}");
+                assert!(::$musli::json::from_str::<Language>(r#""zz""#).is_err());
+                assert!(::$musli::json::from_str::<Country>(r#""USA""#).is_err());
+            }
+
+            #[test]
+            fn musli_keeps_codes_missing_from_the_tables() {
+                type Values = (Language, Script, Country, Region, Region, Locale);
+
+                let json = r#"["qqq","Qqqq","QQ","QQ","999","qqq-Qqqq-QQ"]"#;
+                let values = ::$musli::json::from_str::<Values>(json).unwrap();
+                assert_eq!(::$musli::json::to_string(&values).unwrap(), json);
+                let bytes = ::$musli::storage::to_vec(&values).unwrap();
+                assert_eq!(
+                    ::$musli::storage::from_slice::<Values>(&bytes).unwrap(),
+                    values
                 );
-                assert!(::$musli::json::from_str::<Language>(r#""zzz""#).is_err());
-                assert!(::$musli::json::from_str::<Country>(r#""ZZ""#).is_err());
             }
         }
     };
@@ -277,6 +333,33 @@ mod sqll_tests {
         Script::HANT.bind_value(&mut stmt, Index::BIND)?;
         assert_eq!(stmt.0[0], 0x4861_6e74);
         assert_eq!(<(Script,)>::from_row(&mut stmt)?, (Script::HANT,));
+        Ok(())
+    }
+
+    /// As `stored_values`, for regions.
+    #[test]
+    fn stored_regions() -> Result<()> {
+        for (code, raw) in [
+            ("es-419", 0x01a3_0000_7370_6100),
+            ("en-001", 0x0001_0000_656e_6700),
+            ("sq-XK", 0x584b_0000_7371_6900),
+            ("zh-Hant-419", 0x01a3_0405_7a68_6fd4),
+        ] {
+            let locale = code.parse::<Locale>().unwrap();
+            let mut stmt = Integers::default();
+            locale.bind_value(&mut stmt, Index::BIND)?;
+            assert_eq!(stmt.0[0], raw, "{code}: {:#x}", stmt.0[0]);
+            assert_eq!(<(Locale,)>::from_row(&mut stmt)?, (locale,));
+        }
+
+        for (code, raw) in [("419", 0x3431_3900), ("US", 0x5553_0000), ("", 0)] {
+            let region = Region::from_iso(code).unwrap();
+            let mut stmt = Integers::default();
+            region.bind_value(&mut stmt, Index::BIND)?;
+            assert_eq!(stmt.0[0], raw, "{code}: {:#x}", stmt.0[0]);
+            assert_eq!(<(Region,)>::from_row(&mut stmt)?, (region,));
+        }
+
         Ok(())
     }
 

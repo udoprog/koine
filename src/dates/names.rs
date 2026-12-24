@@ -1,11 +1,11 @@
 #[cfg(feature = "jiff")]
 use jiff::civil::Era;
 
+use koine_data::dates as data;
+
+use super::tag;
 use crate::Locale;
 use crate::weekday::Weekday;
-
-#[rustfmt::skip]
-mod generated;
 
 /// Whether a name is used inside a date (`format`, "2 January") or on its own
 /// (`stand-alone`, a calendar heading "January"). Some languages inflect the
@@ -40,33 +40,32 @@ pub enum DayPeriod {
     Pm,
 }
 
-fn name(index: u16) -> Option<&'static str> {
-    let index = usize::from(index);
-
-    let start = match index.checked_sub(1) {
-        Some(previous) => *generated::ENDS.get(previous)?,
-        None => 0,
-    };
-
-    let end = *generated::ENDS.get(index)?;
-    generated::NAMES.get(start as usize..end as usize)
+impl Context {
+    const fn to_data(self) -> data::Context {
+        match self {
+            Self::Format => data::Context::Format,
+            Self::StandAlone => data::Context::StandAlone,
+        }
+    }
 }
 
-/// The name at `index` of the group in `table` which the locale uses for
-/// `context` and `width`, its set listing the groups of `table` from `offset`.
-fn lookup<const N: usize>(
-    locale: &Locale,
-    table: &[[u16; N]],
-    offset: usize,
-    context: Context,
-    width: Width,
-    index: usize,
-) -> Option<&'static str> {
-    let set = super::entry(locale, &generated::ENTRIES);
-    let group = generated::SETS
-        .get(usize::from(set))?
-        .get(offset + context as usize * 3 + width as usize)?;
-    name(*table.get(usize::from(*group))?.get(index)?)
+impl Width {
+    const fn to_data(self) -> data::Width {
+        match self {
+            Self::Abbreviated => data::Width::Abbreviated,
+            Self::Wide => data::Width::Wide,
+            Self::Narrow => data::Width::Narrow,
+        }
+    }
+}
+
+impl DayPeriod {
+    const fn to_data(self) -> data::DayPeriod {
+        match self {
+            Self::Am => data::DayPeriod::Am,
+            Self::Pm => data::DayPeriod::Pm,
+        }
+    }
 }
 
 /// The name of the flexible day period (the `B` field) which `hour` is in, or
@@ -78,32 +77,26 @@ pub(super) fn flexible_day_period(
     exact: bool,
     width: Width,
 ) -> &'static str {
-    let index = match hour {
-        0 if exact => 24,
-        12 if exact => 25,
-        hour => usize::from(hour),
-    };
-
-    let table = &generated::FLEXIBLE_DAY_PERIODS;
-    lookup(locale, table, 18, Context::Format, width, index).unwrap_or_default()
+    data::flexible_day_period(tag(locale), hour, exact, width.to_data()).unwrap_or_default()
 }
 
 /// The abbreviated name of `era`.
 #[cfg(feature = "jiff")]
 pub(super) fn era_name(locale: &Locale, era: Era) -> &'static str {
-    let index = match era {
-        Era::BCE => 0,
-        Era::CE => 1,
+    let era = match era {
+        Era::BCE => data::Era::Bce,
+        Era::CE => data::Era::Ce,
     };
 
-    let (context, width) = (Context::Format, Width::Abbreviated);
-    lookup(locale, &generated::ERAS, 21, context, width, index).unwrap_or_default()
+    data::era(tag(locale), era)
 }
 
 #[cfg_attr(koine_docsrs, doc(cfg(feature = "dates")))]
 impl Locale {
     /// The name of `month` (1 to 12) in this locale, or `None` for any other
     /// month.
+    ///
+    /// # Examples
     ///
     /// ```
     /// use koine::Locale;
@@ -113,11 +106,12 @@ impl Locale {
     /// assert_eq!(Locale::EN_US.month_name(13, Context::Format, Width::Wide), None);
     /// ```
     pub fn month_name(&self, month: u8, context: Context, width: Width) -> Option<&'static str> {
-        let index = usize::from(month.checked_sub(1)?);
-        lookup(self, &generated::MONTHS, 0, context, width, index)
+        data::month(tag(self), month, context.to_data(), width.to_data())
     }
 
     /// The name of `weekday` in this locale.
+    ///
+    /// # Examples
     ///
     /// ```
     /// use koine::Locale;
@@ -128,11 +122,13 @@ impl Locale {
     /// # Ok::<_, koine::locale::ParseLocaleErr>(())
     /// ```
     pub fn weekday_name(&self, weekday: Weekday, context: Context, width: Width) -> &'static str {
-        let index = weekday as usize;
-        lookup(self, &generated::DAYS, 6, context, width, index).unwrap_or_default()
+        let (context, width) = (context.to_data(), width.to_data());
+        data::weekday(tag(self), weekday.to_data(), context, width)
     }
 
     /// The name of `period` (AM or PM) in this locale.
+    ///
+    /// # Examples
     ///
     /// ```
     /// use koine::Locale;
@@ -141,8 +137,8 @@ impl Locale {
     /// assert_eq!(Locale::EN_US.day_period(DayPeriod::Pm, Context::Format, Width::Abbreviated), "PM");
     /// ```
     pub fn day_period(&self, period: DayPeriod, context: Context, width: Width) -> &'static str {
-        let index = period as usize;
-        lookup(self, &generated::DAY_PERIODS, 12, context, width, index).unwrap_or_default()
+        let (context, width) = (context.to_data(), width.to_data());
+        data::day_period(tag(self), period.to_data(), context, width)
     }
 }
 
@@ -228,71 +224,6 @@ mod tests {
 
         // Mongolian in China implies Mongolian script, not given Cyrillic.
         assert_eq!(january("mn-Cyrl-CN"), january("mn-MN"));
-    }
-
-    // A lookup gives no name or an empty one for a bad index, so check that the
-    // generated tables have none.
-    #[test]
-    fn every_table_index_resolves() {
-        use super::super::generated as patterns;
-
-        let names = generated::MONTHS
-            .iter()
-            .flatten()
-            .chain(generated::DAYS.iter().flatten())
-            .chain(generated::DAY_PERIODS.iter().flatten());
-
-        for &index in names {
-            assert!(name(index).is_some(), "name {index}");
-        }
-
-        let tables = [
-            (0, generated::MONTHS.len()),
-            (6, generated::DAYS.len()),
-            (12, generated::DAY_PERIODS.len()),
-        ];
-
-        for set in &generated::SETS {
-            for (offset, len) in tables {
-                for &group in &set[offset..offset + 6] {
-                    assert!(usize::from(group) < len, "group {group} at {offset}");
-                }
-            }
-        }
-
-        #[cfg(feature = "jiff")]
-        {
-            for &index in generated::FLEXIBLE_DAY_PERIODS.iter().flatten() {
-                assert!(name(index).is_some(), "name {index}");
-            }
-
-            for &index in generated::ERAS.iter().flatten() {
-                assert!(name(index).is_some(), "name {index}");
-            }
-
-            for set in &generated::SETS {
-                for &group in &set[18..21] {
-                    let len = generated::FLEXIBLE_DAY_PERIODS.len();
-                    assert!(usize::from(group) < len, "group {group}");
-                }
-
-                let eras = usize::from(set[21]);
-                assert!(eras < generated::ERAS.len(), "eras {eras}");
-            }
-        }
-
-        for &(.., set) in &generated::ENTRIES {
-            assert!(usize::from(set) < generated::SETS.len(), "set {set}");
-        }
-
-        for &index in patterns::SETS.iter().flatten() {
-            let index = usize::from(index);
-            assert!(index < patterns::PATTERNS.len(), "pattern {index}");
-        }
-
-        for &(.., set) in &patterns::ENTRIES {
-            assert!(usize::from(set) < patterns::SETS.len(), "set {set}");
-        }
     }
 
     #[cfg(feature = "jiff")]

@@ -351,6 +351,27 @@ pub fn countries(region_xml: &str, supplemental_xml: &str, en_xml: &str) -> Resu
     Ok(out)
 }
 
+/// The English name of each region a locale can have, by its code: the regular
+/// regions and macro-regions of CLDR, and so the ISO 3166-1 countries, the areas
+/// of UN M49 (`419`) and a few more (`XK`, `EU`). That leaves out the
+/// deprecated, private use, unknown and pseudo ones.
+pub fn regions(region_xml: &str, en_xml: &str) -> Result<BTreeMap<String, String>> {
+    let mut validity = region_validity(region_xml)?;
+    let mut names = territory_names(en_xml)?;
+    let mut out = BTreeMap::new();
+
+    for status in ["regular", "macroregion"] {
+        for code in validity.remove(status).context(Message::NoRegularRegions)? {
+            let name = names
+                .remove(&code)
+                .with_context(|| Message::NoTerritoryName(code.clone()))?;
+            out.insert(code, name);
+        }
+    }
+
+    Ok(out)
+}
+
 /// One line of `main-locales.txt` that names a language and a territory.
 #[derive(Debug, PartialEq, Eq)]
 pub struct MainLocale<'a> {
@@ -359,9 +380,8 @@ pub struct MainLocale<'a> {
 }
 
 /// The locales in `main-locales.txt` that have a territory subtag, such as
-/// `en_US` or `sr_Latn_RS` (script and variant subtags are dropped). Locales
-/// without a territory, `root`, and those whose territory is a numeric
-/// macro-region such as `es_419` are left out.
+/// `en_US`, `es_419` or `sr_Latn_RS` (script and variant subtags are dropped).
+/// Locales without a territory and `root` are left out.
 pub fn main_locales(listing: &str) -> Vec<MainLocale<'_>> {
     let mut out = Vec::new();
 
@@ -386,7 +406,11 @@ pub fn main_locales(listing: &str) -> Vec<MainLocale<'_>> {
         // an optional region, then variants.
         let territory = parts
             .find(|part| part.len() != 4)
-            .filter(|part| part.len() == 2 && part.bytes().all(|b| b.is_ascii_uppercase()));
+            .filter(|part| match part.len() {
+                2 => part.bytes().all(|b| b.is_ascii_uppercase()),
+                3 => part.bytes().all(|b| b.is_ascii_digit()),
+                _ => false,
+            });
 
         if let Some(territory) = territory {
             out.push(MainLocale {
@@ -1370,6 +1394,39 @@ pub fn likely_scripts(xml: &str) -> Result<BTreeMap<String, String>> {
     Ok(out)
 }
 
+/// The region `likelySubtags.xml` gives each language, and language and script,
+/// without one, such as `US` for `en` and `GB` for `en_Shaw`.
+pub fn likely_regions(xml: &str) -> Result<BTreeMap<String, String>> {
+    let mut out = BTreeMap::new();
+
+    for element in elements(xml)? {
+        if element.name != "likelySubtag" {
+            continue;
+        }
+
+        let from = element
+            .attr("from")
+            .context(Message::LikelySubtagIncomplete)?;
+        let to = element
+            .attr("to")
+            .context(Message::LikelySubtagIncomplete)?;
+
+        if from.split('_').skip(1).any(|part| part.len() != 4) {
+            continue;
+        }
+
+        if let Some(region) = to.split('_').nth(2) {
+            out.insert(from.to_owned(), region.to_owned());
+        }
+    }
+
+    if out.is_empty() {
+        return Err(Message::NoLikelyRegions.into());
+    }
+
+    Ok(out)
+}
+
 /// A leaf-level view of one XML element: what the parsers here need.
 struct Element {
     name: String,
@@ -1557,7 +1614,14 @@ mod tests {
 
         assert_eq!(
             found,
-            [("en", "US"), ("sr", "RS"), ("ca", "ES"), ("yue", "HK")]
+            [
+                ("en", "US"),
+                ("en", "001"),
+                ("es", "419"),
+                ("sr", "RS"),
+                ("ca", "ES"),
+                ("yue", "HK")
+            ]
         );
     }
 
@@ -1855,7 +1919,7 @@ mod tests {
     }
 
     #[test]
-    fn likely_scripts_parse() {
+    fn likely_subtags_parse() {
         let xml = r#"<supplementalData><likelySubtags>
             <likelySubtag from="zh" to="zh_Hans_CN"/>
             <likelySubtag from="zh_HK" to="zh_Hant_HK"/>
@@ -1867,6 +1931,12 @@ mod tests {
         assert_eq!(scripts["zh_HK"], "Hant");
         assert!(!scripts.contains_key("zh_Bopo"));
         assert!(likely_scripts("<supplementalData/>").is_err());
+
+        let regions = likely_regions(xml).unwrap();
+        assert_eq!(regions["zh"], "CN");
+        assert_eq!(regions["zh_Bopo"], "TW");
+        assert!(!regions.contains_key("zh_HK"));
+        assert!(likely_regions("<supplementalData/>").is_err());
     }
 
     #[test]

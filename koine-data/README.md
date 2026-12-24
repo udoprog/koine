@@ -1,0 +1,41 @@
+# koine-data
+
+[<img alt="github" src="https://img.shields.io/badge/github-udoprog/koine-8da0cb?style=for-the-badge&logo=github" height="20">](https://github.com/udoprog/koine)
+[<img alt="crates.io" src="https://img.shields.io/crates/v/koine-data.svg?style=for-the-badge&color=fc8d62&logo=rust" height="20">](https://crates.io/crates/koine-data)
+[<img alt="docs.rs" src="https://img.shields.io/badge/docs.rs-koine--data-66c2a5?style=for-the-badge&logoColor=white&logo=data:image/svg+xml;base64,PHN2ZyByb2xlPSJpbWciIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyIgdmlld0JveD0iMCAwIDUxMiA1MTIiPjxwYXRoIGZpbGw9IiNmNWY1ZjUiIGQ9Ik00ODguNiAyNTAuMkwzOTIgMjE0VjEwNS41YzAtMTUtOS4zLTI4LjQtMjMuNC0zMy43bC0xMDAtMzcuNWMtOC4xLTMuMS0xNy4xLTMuMS0yNS4zIDBsLTEwMCAzNy41Yy0xNC4xIDUuMy0yMy40IDE4LjctMjMuNCAzMy43VjIxNGwtOTYuNiAzNi4yQzkuMyAyNTUuNSAwIDI2OC45IDAgMjgzLjlWMzk0YzAgMTMuNiA3LjcgMjYuMSAxOS45IDMyLjJsMTAwIDUwYzEwLjEgNS4xIDIyLjEgNS4xIDMyLjIgMGwxMDMuOS01MiAxMDMuOSA1MmMxMC4xIDUuMSAyMi4xIDUuMSAzMi4yIDBsMTAwLTUwYzEyLjItNi4xIDE5LjktMTguNiAxOS45LTMyLjJWMjgzLjljMC0xNS05LjMtMjguNC0yMy40LTMzLjd6TTM1OCAyMTQuOGwtODUgMzEuOXYtNjguMmw4NS0zN3Y3My4zek0xNTQgMTA0LjFsMTAyLTM4LjIgMTAyIDM4LjJ2LjZsLTEwMiA0MS40LTEwMi00MS40di0uNnptODQgMjkxLjFsLTg1IDQyLjV2LTc5LjFsODUtMzguOHY3NS40em0wLTExMmwtMTAyIDQxLjQtMTAyLTQxLjR2LS42bDEwMi0zOC4yIDEwMiAzOC4ydi42em0yNDAgMTEybC04NSA0Mi41di03OS4xbDg1LTM4Ljh2NzUuNHptMC0xMTJsLTEwMiA0MS40LTEwMi00MS40di0uNmwxMDItMzguMiAxMDIgMzguMnYuNnoiPjwvcGF0aD48L3N2Zz4K" height="20">](https://docs.rs/koine-data)
+[<img alt="build status" src="https://img.shields.io/github/actions/workflow/status/udoprog/koine/ci.yml?branch=main&style=for-the-badge" height="20">](https://github.com/udoprog/koine/actions?query=branch%3Amain)
+
+The generated tables of [koine], which is the crate to use: this one only
+holds its data, so that the data can be updated on its own.
+
+The build metadata of the version is the date of the data, so
+`1.0.0+20261224` is the data of 2026-12-24. Cargo ignores it when it
+resolves versions, so every update also raises the version itself:
+
+* **Patch**: new data.
+* **Minor**: a new function, type, field or variant.
+
+The functions and types here are not changed or removed once released, so
+there is no major version to come. The types are `non_exhaustive` where they
+can grow, and the layout of the tables behind them is private. The data itself
+is not part of that promise: an update can add, rename and drop codes, names
+and patterns.
+
+## Data sources
+
+* **Languages**: the ISO 639-3 code tables of [SIL International], the
+  ISO 639-3 registration authority, from [iso639-3.sil.org], used under their
+  ISO 639-3 Code Tables Terms of Use. The identifiers are used as published,
+  neither modified nor extended.
+* **Language flags**: maintained by hand in the repository, best-effort and
+  not part of ISO 639-3.
+* **Everything else**: [Unicode CLDR], under the Unicode License v3
+  (`Unicode-3.0`), whose text ships as `LICENSE-UNICODE`. CLDR data is
+  Copyright © Unicode, Inc.
+
+The documentation of [koine] describes what is taken from each.
+
+[koine]: https://docs.rs/koine
+[SIL International]: https://www.sil.org
+[iso639-3.sil.org]: https://iso639-3.sil.org
+[Unicode CLDR]: https://cldr.unicode.org

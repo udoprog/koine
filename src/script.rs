@@ -6,6 +6,8 @@
 //!
 //! [Unicode CLDR]: https://cldr.unicode.org
 //!
+//! # Examples
+//!
 //! ```
 //! use koine::Script;
 //!
@@ -18,28 +20,46 @@
 
 use core::fmt;
 
+use koine_data::script as data;
+
 /// A single ISO 15924 script in the table.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-#[non_exhaustive]
-pub struct Entry {
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Entry(&'static data::Entry);
+
+impl Entry {
     /// The 4-letter ISO 15924 code, in title case.
-    pub code: &'static str,
+    #[inline]
+    pub const fn code(&self) -> &'static str {
+        self.0.code
+    }
+
     /// The English name of the script on its own, as CLDR spells it, such as
     /// `Traditional Han`.
-    pub name: &'static str,
+    #[inline]
+    pub const fn name(&self) -> &'static str {
+        self.0.name
+    }
+
     /// The English name of the script beside a language, as CLDR spells it,
     /// such as the `Traditional` of `Chinese (Traditional)`. For most scripts
     /// it is the same as [`Entry::name`].
-    pub qualifier: &'static str,
+    #[inline]
+    pub const fn qualifier(&self) -> &'static str {
+        self.0.qualifier
+    }
 }
 
-#[allow(clippy::match_like_matches_macro)]
-#[rustfmt::skip]
-mod generated;
-use generated::ENTRIES;
+impl fmt::Debug for Entry {
+    #[inline]
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.0.fmt(f)
+    }
+}
 
 /// Whether the given bytes are an ISO 15924 code in the table (four ASCII
 /// letters in title case).
+///
+/// # Examples
 ///
 /// ```
 /// assert!(koine::script::is_valid_code(b"Latn"));
@@ -47,7 +67,7 @@ use generated::ENTRIES;
 /// assert!(!koine::script::is_valid_code(b"Abcd"));
 /// ```
 pub const fn is_valid_code(code: &[u8]) -> bool {
-    generated::is_valid_code(code)
+    data::is_valid_code(code)
 }
 
 /// Look up a script by its title case ISO 15924 code.
@@ -55,25 +75,29 @@ pub const fn is_valid_code(code: &[u8]) -> bool {
 /// The lookup is case-sensitive; pass a title case code such as `"Latn"`, or
 /// parse a [`Script`] for any case.
 ///
+/// # Examples
+///
 /// ```
 /// let latin = koine::script::by_code("Latn").unwrap();
-/// assert_eq!(latin.name, "Latin");
+/// assert_eq!(latin.name(), "Latin");
 ///
 /// assert!(koine::script::by_code("latn").is_none());
 /// assert!(koine::script::by_code("Abcd").is_none());
 /// ```
-pub fn by_code(code: &str) -> Option<&'static Entry> {
-    generated::BY_CODE.get(code).and_then(|&i| ENTRIES.get(i))
+pub fn by_code(code: &str) -> Option<Entry> {
+    data::by_code(code).map(Entry)
 }
 
 /// Iterate over every script, ordered by code.
 ///
+/// # Examples
+///
 /// ```
-/// assert!(koine::script::iter().any(|s| s.code == "Latn"));
-/// assert!(koine::script::iter().is_sorted_by_key(|s| s.code));
+/// assert!(koine::script::iter().any(|s| s.code() == "Latn"));
+/// assert!(koine::script::iter().is_sorted_by_key(|s| s.code()));
 /// ```
-pub fn iter() -> impl ExactSizeIterator<Item = &'static Entry> {
-    ENTRIES.iter()
+pub fn iter() -> impl ExactSizeIterator<Item = Entry> {
+    data::entries().iter().map(Entry)
 }
 
 define_code! {
@@ -83,7 +107,9 @@ define_code! {
     /// The all-zero value is [`Script::DEFAULT`], a sentinel for "no script
     /// given". It is never a real script.
     ///
-    /// It displays as its title case code and parses from one in any case:
+    /// It displays as its title case code and parses from one in any case.
+    ///
+    /// # Examples
     ///
     /// ```
     /// use koine::Script;
@@ -98,7 +124,9 @@ define_code! {
     /// Error produced when a string cannot be parsed as a [`Script`].
     ///
     /// [`kind`](ParseScriptErr::kind) says whether the code was unknown or
-    /// not a code at all:
+    /// not a code at all.
+    ///
+    /// # Examples
     ///
     /// ```
     /// use koine::Script;
@@ -126,6 +154,8 @@ define_code! {
     ///
     /// If the input is not an ISO 15924 code in the table, returns
     /// [`Script::DEFAULT`].
+    ///
+    /// # Examples
     ///
     /// ```
     /// use koine::Script;
@@ -161,6 +191,8 @@ impl Script {
     /// Use this to read back a stored or serialized value, where
     /// `"default"` has to round-trip. For input that must name a real
     /// script, such as user or browser input, use [`Script::from_code`].
+    ///
+    /// # Examples
     ///
     /// ```
     /// use koine::Script;
@@ -203,6 +235,8 @@ impl Script {
     /// Use this for input that must name a real script, such as user or
     /// browser input.
     ///
+    /// # Examples
+    ///
     /// ```
     /// use koine::Script;
     ///
@@ -218,7 +252,7 @@ impl Script {
     /// The table [`Entry`] for this script, or `None` for
     /// [`Script::DEFAULT`].
     #[inline]
-    pub fn to_iso(&self) -> Option<&'static Entry> {
+    pub fn to_iso(&self) -> Option<Entry> {
         if self.is_default() {
             return None;
         }
@@ -229,6 +263,8 @@ impl Script {
     /// The English name of the script on its own, as CLDR spells it, or
     /// `None` for [`Script::DEFAULT`].
     ///
+    /// # Examples
+    ///
     /// ```
     /// use koine::Script;
     ///
@@ -237,7 +273,7 @@ impl Script {
     /// assert_eq!(Script::DEFAULT.name(), None);
     /// ```
     pub fn name(&self) -> Option<&'static str> {
-        Some(self.to_iso()?.name)
+        Some(self.to_iso()?.name())
     }
 }
 
@@ -256,6 +292,8 @@ impl Entry {
     /// Every entry in the table holds a valid code, so unlike parsing
     /// [`Entry::code`] this cannot fail.
     ///
+    /// # Examples
+    ///
     /// ```
     /// use koine::Script;
     ///
@@ -265,25 +303,25 @@ impl Entry {
     /// ```
     #[inline]
     pub const fn to_script(&self) -> Script {
-        match *self.code.as_bytes() {
+        match *self.code().as_bytes() {
             [a, b, c, d] => Script::from_raw_unchecked([a, b, c, d]),
             _ => Script::DEFAULT,
         }
     }
 }
 
-impl From<&Entry> for Script {
+impl From<Entry> for Script {
     /// The entry's script, as [`Entry::to_script`].
     #[inline]
-    fn from(entry: &Entry) -> Self {
+    fn from(entry: Entry) -> Self {
         entry.to_script()
     }
 }
 
-impl PartialEq<&'static Entry> for Script {
+impl PartialEq<Entry> for Script {
     #[inline]
-    fn eq(&self, other: &&'static Entry) -> bool {
-        self.as_raw_code() == other.code
+    fn eq(&self, other: &Entry) -> bool {
+        self.as_raw_code() == other.code()
     }
 }
 
@@ -304,7 +342,7 @@ mod tests {
         for entry in iter() {
             let script = entry.to_script();
             assert!(!script.is_default(), "{entry:?}");
-            assert_eq!(script, Script::new(entry.code.as_bytes()));
+            assert_eq!(script, Script::new(entry.code().as_bytes()));
             assert_eq!(script, entry);
             assert_eq!(script.to_iso(), Some(entry));
             assert_eq!(script.to_string().parse::<Script>(), Ok(script));

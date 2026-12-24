@@ -3,6 +3,7 @@
 //! Every function here is pure: it takes the contents of the data files and
 //! returns the module source, so the same inputs always produce the same bytes.
 
+use std::cmp::Reverse;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 
@@ -11,11 +12,15 @@ use serde::{Deserialize, Serialize};
 
 use crate::cldr::{self, Country, DayPeriodRules};
 use crate::error::{Message, Result};
+use crate::index;
 
 /// Where `data/language/iso-639-3.tab` is downloaded from (SIL International,
 /// the ISO 639-3 registration authority).
 pub const LANGUAGES_URL: &str =
     "https://iso639-3.sil.org/sites/iso639-3/files/downloads/iso-639-3.tab";
+
+/// The regions a locale can have, from [`cldr::regions`].
+pub type Regions = BTreeMap<String, String>;
 
 /// One row of the optional `--mapping-path` CSV: the flag each language ended
 /// up with.
@@ -131,12 +136,12 @@ struct FlagRow {
     iso_3166_1: String,
 }
 
-/// Generate `src/language/generated.rs`: `is_valid_id`, the `ENTRIES` table,
+/// Generate `koine-data/src/language/generated.rs`: the `ENTRIES` table,
 /// the distinct `FLAGS` in alpha-2 order, and the `BY_ID` and `BY_PART1`
 /// indexes.
 ///
 /// Each entry's `flag` comes from the `to_3166` mapping, kept only when it
-/// names a country in `valid_countries` (the ISO 3166-1 table this crate
+/// names a country in `valid_countries` (the ISO 3166-1 table koine-data
 /// ships), so a flag always resolves in `koine::country`.
 pub fn language_module(
     tab: &str,
@@ -155,18 +160,6 @@ pub fn language_module(
         ],
     )?;
     writeln!(o, "use super::{{Entry, Scope, Type}};")?;
-    writeln!(o)?;
-
-    writeln!(o, "pub(super) const fn is_valid_id(id: &[u8]) -> bool {{")?;
-    writeln!(o, "    match id {{")?;
-
-    for e in &entries {
-        writeln!(o, "        b\"{}\" => true,", e.id)?;
-    }
-
-    writeln!(o, "        _ => false,")?;
-    writeln!(o, "    }}")?;
-    writeln!(o, "}}")?;
     writeln!(o)?;
 
     let mapping = write_entries(&mut o, &entries, &flags1, &flags3)?;
@@ -220,7 +213,7 @@ fn write_entries(
     let mut mapping = Vec::new();
     let mut flags = BTreeSet::new();
 
-    writeln!(out, "pub(super) const ENTRIES: &[Entry] = &[")?;
+    writeln!(out, "pub(super) static ENTRIES: &[Entry] = &[")?;
 
     for row in entries {
         let flag1 = row
@@ -269,7 +262,7 @@ fn write_entries(
     writeln!(out, "];")?;
     writeln!(out)?;
 
-    writeln!(out, "pub(super) const FLAGS: &[&str] = &[")?;
+    writeln!(out, "pub(super) static FLAGS: &[&str] = &[")?;
 
     for flag in flags {
         writeln!(out, "    {flag:?},")?;
@@ -281,35 +274,25 @@ fn write_entries(
 }
 
 fn language_maps(out: &mut String, rows: &[LanguageRow]) -> Result<()> {
-    let mut by_id = phf_codegen::Map::new();
-    let mut by_part1 = phf_codegen::Map::new();
+    let mut by_id = Vec::new();
+    let mut by_part1 = Vec::new();
 
     for (i, row) in rows.iter().enumerate() {
-        by_id.entry(&row.id, i.to_string());
+        by_id.push((index::code(&[&row.id])?, i));
 
         if let Some(part1) = &row.part1 {
-            by_part1.entry(part1, i.to_string());
+            by_part1.push((index::code(&[part1])?, i));
         }
     }
 
-    writeln!(
-        out,
-        "pub(super) static BY_PART1: phf::Map<&'static str, usize> = {};",
-        by_part1.build()
-    )?;
-
-    writeln!(
-        out,
-        "pub(super) static BY_ID: phf::Map<&'static str, usize> = {};",
-        by_id.build()
-    )?;
-
-    Ok(())
+    index::write(out, "BY_PART1", &by_part1)?;
+    writeln!(out)?;
+    index::write(out, "BY_ID", &by_id)
 }
 
-/// Generate `src/country/generated.rs`: `is_valid_alpha2`, the `ENTRIES`
-/// table ordered by alpha-2 code, and its `BY_ALPHA2` and `BY_ALPHA3`
-/// indexes.
+/// Generate `koine-data/src/country/generated.rs`: the `ENTRIES`
+/// table ordered by alpha-2 code, and its `BY_ALPHA2`, `BY_ALPHA3`
+/// and `BY_NUMERIC` indexes.
 pub fn country_module(countries: &[Country]) -> Result<String> {
     let mut alpha3 = BTreeSet::new();
 
@@ -330,23 +313,9 @@ pub fn country_module(countries: &[Country]) -> Result<String> {
         )],
     )?;
 
-    writeln!(o, "use super::{{Entry, Region}};")?;
+    writeln!(o, "use super::Entry;")?;
     writeln!(o)?;
-    writeln!(
-        o,
-        "pub(super) const fn is_valid_alpha2(alpha2: &[u8]) -> bool {{"
-    )?;
-    writeln!(o, "    match alpha2 {{")?;
-
-    for c in countries {
-        writeln!(o, "        b\"{}\" => true,", c.alpha2)?;
-    }
-
-    writeln!(o, "        _ => false,")?;
-    writeln!(o, "    }}")?;
-    writeln!(o, "}}")?;
-    writeln!(o)?;
-    writeln!(o, "pub(super) const ENTRIES: &[Entry] = &[")?;
+    writeln!(o, "pub(super) static ENTRIES: &[Entry] = &[")?;
 
     for c in countries {
         writeln!(o, "    Entry {{")?;
@@ -362,37 +331,64 @@ pub fn country_module(countries: &[Country]) -> Result<String> {
     writeln!(o, "];")?;
     writeln!(o)?;
 
-    let mut by_alpha2 = phf_codegen::Map::new();
-    let mut by_alpha3 = phf_codegen::Map::new();
+    let mut by_alpha2 = Vec::new();
+    let mut by_alpha3 = Vec::new();
+    let mut by_numeric = Vec::new();
 
     for (i, c) in countries.iter().enumerate() {
-        by_alpha2.entry(c.alpha2.as_str(), i.to_string());
-        by_alpha3.entry(c.alpha3.as_str(), i.to_string());
+        by_alpha2.push((index::code(&[&c.alpha2])?, i));
+        by_alpha3.push((index::code(&[&c.alpha3])?, i));
+        by_numeric.push((u64::from(c.numeric), i));
     }
 
-    writeln!(
-        o,
-        "pub(super) static BY_ALPHA2: phf::Map<&'static str, usize> = {};",
-        by_alpha2.build()
-    )?;
-
-    writeln!(
-        o,
-        "pub(super) static BY_ALPHA3: phf::Map<&'static str, usize> = {};",
-        by_alpha3.build()
-    )?;
-
+    index::write(&mut o, "BY_ALPHA2", &by_alpha2)?;
+    writeln!(o)?;
+    index::write(&mut o, "BY_ALPHA3", &by_alpha3)?;
+    writeln!(o)?;
+    index::write(&mut o, "BY_NUMERIC", &by_numeric)?;
     Ok(o)
 }
 
 fn region(region: Option<&cldr::Region>) -> String {
     match region {
-        Some(r) => format!("Some(Region {{ code: {}, name: {:?} }})", r.code, r.name),
+        Some(r) => format!("Some(\"{:03}\")", r.code),
         None => String::from("None"),
     }
 }
 
-/// Generate `src/script/generated.rs`.
+/// Generate `koine-data/src/region/generated.rs`: the `ENTRIES` table ordered
+/// by code, and its `BY_CODE` index.
+pub fn region_module(regions: &Regions) -> Result<String> {
+    let mut o = String::new();
+    write_header(
+        &mut o,
+        &[&format!(
+            "data/cldr/{{{}, {}}}, from Unicode CLDR {} ({})",
+            cldr::REGION_VALIDITY,
+            cldr::ENGLISH,
+            cldr::VERSION,
+            cldr::url()
+        )],
+    )?;
+
+    writeln!(o, "use super::Entry;")?;
+    writeln!(o)?;
+    writeln!(o, "pub(super) static ENTRIES: &[Entry] = &[")?;
+
+    let mut by_code = Vec::new();
+
+    for (i, (code, name)) in regions.iter().enumerate() {
+        writeln!(o, "    Entry {{ code: {code:?}, name: {name:?} }},")?;
+        by_code.push((index::code(&[code])?, i));
+    }
+
+    writeln!(o, "];")?;
+    writeln!(o)?;
+    index::write(&mut o, "BY_CODE", &by_code)?;
+    Ok(o)
+}
+
+/// Generate `koine-data/src/script/generated.rs`.
 pub fn script_module(scripts: &[cldr::Script]) -> Result<String> {
     let mut o = String::new();
     write_header(
@@ -407,23 +403,9 @@ pub fn script_module(scripts: &[cldr::Script]) -> Result<String> {
 
     writeln!(o, "use super::Entry;")?;
     writeln!(o)?;
-    writeln!(
-        o,
-        "pub(super) const fn is_valid_code(code: &[u8]) -> bool {{"
-    )?;
-    writeln!(o, "    match code {{")?;
+    writeln!(o, "pub(super) static ENTRIES: &[Entry] = &[")?;
 
-    for s in scripts {
-        writeln!(o, "        b{:?} => true,", s.code)?;
-    }
-
-    writeln!(o, "        _ => false,")?;
-    writeln!(o, "    }}")?;
-    writeln!(o, "}}")?;
-    writeln!(o)?;
-    writeln!(o, "pub(super) const ENTRIES: &[Entry] = &[")?;
-
-    let mut by_code = phf_codegen::Map::new();
+    let mut by_code = Vec::new();
 
     for (i, s) in scripts.iter().enumerate() {
         writeln!(
@@ -431,17 +413,12 @@ pub fn script_module(scripts: &[cldr::Script]) -> Result<String> {
             "    Entry {{ code: {:?}, name: {:?}, qualifier: {:?} }},",
             s.code, s.name, s.qualifier
         )?;
-        by_code.entry(s.code.as_str(), i.to_string());
+        by_code.push((index::code(&[&s.code])?, i));
     }
 
     writeln!(o, "];")?;
     writeln!(o)?;
-    writeln!(
-        o,
-        "pub(super) static BY_CODE: phf::Map<&'static str, usize> = {};",
-        by_code.build()
-    )?;
-
+    index::write(&mut o, "BY_CODE", &by_code)?;
     Ok(o)
 }
 
@@ -476,7 +453,7 @@ pub fn language_codes(tab: &str) -> Result<LanguageCodes> {
     })
 }
 
-/// Generate `src/locale/generated.rs` (`ENTRIES` and `BY_KEY`): one entry per
+/// Generate `koine-data/src/locale/generated.rs` (`ENTRIES` and `BY_CODES`): one entry per
 /// language and country of the CLDR `common/main` locales that have a
 /// territory, where the language is in the ISO 639-3 table and the territory
 /// is an ISO 3166-1 country. Script and variant subtags are dropped, so
@@ -484,13 +461,8 @@ pub fn language_codes(tab: &str) -> Result<LanguageCodes> {
 pub fn locale_module(
     listing: &str,
     languages: &LanguageCodes,
-    countries: &[Country],
+    regions: &Regions,
 ) -> Result<String> {
-    let countries = countries
-        .iter()
-        .map(|c| c.alpha2.as_str())
-        .collect::<BTreeSet<_>>();
-
     let mut entries = BTreeSet::new();
 
     for locale in cldr::main_locales(listing) {
@@ -498,7 +470,7 @@ pub fn locale_module(
             continue;
         };
 
-        if !countries.contains(locale.territory) {
+        if !regions.contains_key(locale.territory) {
             continue;
         }
 
@@ -519,63 +491,53 @@ pub fn locale_module(
                 cldr::VERSION,
                 cldr::main_url()
             ),
-            "filtered to the languages in data/language/iso-639-3.tab and the ISO 3166-1 countries",
+            "filtered to the languages in data/language/iso-639-3.tab and the regions of locales",
         ],
     )?;
     writeln!(out, "use super::Entry;")?;
     writeln!(out)?;
-    writeln!(out, "pub(super) const ENTRIES: &[Entry] = &[")?;
+    writeln!(out, "pub(super) static ENTRIES: &[Entry] = &[")?;
 
-    for (language, country) in &entries {
+    for (language, region) in &entries {
         writeln!(
             out,
-            "    Entry {{ language: {language:?}, country: {country:?} }},"
+            "    Entry {{ language: {language:?}, region: {region:?} }},"
         )?;
     }
 
     writeln!(out, "];")?;
     writeln!(out)?;
 
-    let keys = entries
+    let by_codes = entries
         .iter()
-        .map(|(language, country)| format!("{language}-{country}"))
-        .collect::<Vec<_>>();
+        .enumerate()
+        .map(|(i, (language, region))| Ok((index::code(&[language, region])?, i)))
+        .collect::<Result<Vec<_>>>()?;
 
-    let mut by_key = phf_codegen::Map::new();
-
-    for (i, key) in keys.iter().enumerate() {
-        by_key.entry(key.as_str(), i.to_string());
-    }
-
-    writeln!(
-        out,
-        "pub(super) static BY_KEY: phf::Map<&'static str, usize> = {};",
-        by_key.build()
-    )?;
-
+    index::write(&mut out, "BY_CODES", &by_codes)?;
     Ok(out)
 }
 
-/// Generate `src/defaults/generated.rs`: a const fn per `weekData` field, for
+/// Generate `koine-data/src/defaults/generated.rs`: a const fn per `weekData` field, for
 /// the preferred hour cycle, the measurement and temperature systems and the
-/// paper size, from an alpha-2 code to its value, with the
+/// paper size, from the code of a region to its value, with the
 /// `001` (world) value as the fallback arm; and `locale_hour_cycle` for the
-/// locale-keyed `timeData` entries that differ from their country's.
+/// locale-keyed `timeData` entries that differ from their region's.
 ///
-/// Keys that no koine country or locale can name are skipped: regions that
-/// are not ISO 3166-1 countries (`419`, `AC`, `XK`), locales whose region is
-/// not one (`en_001`, `ar_001`), and locales whose language is not in the
+/// Keys that no koine region or locale can name are skipped: those of a
+/// region that is not in the region table, or of a language that is not in the
 /// language table.
+///
+/// `likely_hour_cycle` is for a locale without a region: the hour cycle of the
+/// most likely one, for the languages which `common/main` has locales of. What
+/// has none there has the time patterns of `root`, which are those of the world.
 pub fn defaults_module(
     supplemental_xml: &str,
+    likely_xml: &str,
+    listing: &str,
     languages: &LanguageCodes,
-    countries: &[Country],
+    regions: &Regions,
 ) -> Result<String> {
-    let countries = countries
-        .iter()
-        .map(|c| c.alpha2.as_str())
-        .collect::<BTreeSet<_>>();
-
     let week = cldr::week_data(supplemental_xml)?;
     let time = cldr::time_data(supplemental_xml)?;
     let measurement = cldr::measurement_data(supplemental_xml)?;
@@ -591,7 +553,7 @@ pub fn defaults_module(
                 continue;
             };
 
-            if !countries.contains(region) {
+            if !regions.contains_key(region) {
                 continue;
             }
 
@@ -614,12 +576,13 @@ pub fn defaults_module(
         &mut o,
         &[
             &format!(
-                "data/cldr/{} (weekData, timeData, measurementData), from Unicode CLDR {} ({})",
+                "data/cldr/{{{} (weekData, timeData, measurementData), {}}}, from Unicode CLDR {} ({})",
                 cldr::SUPPLEMENTAL_DATA,
+                cldr::LIKELY_SUBTAGS,
                 cldr::VERSION,
                 cldr::url()
             ),
-            "filtered to the ISO 3166-1 countries and the languages in data/language/iso-639-3.tab",
+            "filtered to the regions of locales and the languages in data/language/iso-639-3.tab",
             "measurementSystem is to be replaced by unit preferences in CLDR; it is still present in 49",
         ],
     )?;
@@ -640,30 +603,30 @@ pub fn defaults_module(
         .map(|(k, n)| (k.clone(), n.to_string()))
         .collect();
 
-    by_country(
+    by_region(
         &mut o,
         "first_day",
         "Weekday",
         &weekdays(&week.first_day)?,
-        &countries,
+        regions,
     )?;
-    by_country(&mut o, "min_days", "u8", &min_days, &countries)?;
-    by_country(
+    by_region(&mut o, "min_days", "u8", &min_days, regions)?;
+    by_region(
         &mut o,
         "weekend_start",
         "Weekday",
         &weekdays(&week.weekend_start)?,
-        &countries,
+        regions,
     )?;
-    by_country(
+    by_region(
         &mut o,
         "weekend_end",
         "Weekday",
         &weekdays(&week.weekend_end)?,
-        &countries,
+        regions,
     )?;
 
-    let world_hours = by_country(&mut o, "hour_cycle", "HourCycle", &hours, &countries)?;
+    let world_hours = by_region(&mut o, "hour_cycle", "HourCycle", &hours, regions)?;
 
     let system = measurement
         .system
@@ -671,7 +634,7 @@ pub fn defaults_module(
         .map(|(k, v)| Ok((k.clone(), measurement_system(v)?.to_owned())))
         .collect::<Result<BTreeMap<_, _>>>()?;
 
-    // The temperature system is the country's measurement system unless
+    // The temperature system is the region's measurement system unless
     // CLDR overrides it.
     let mut temperature = system.clone();
 
@@ -693,37 +656,90 @@ pub fn defaults_module(
         })
         .collect::<Result<BTreeMap<_, _>>>()?;
 
-    by_country(
+    by_region(
         &mut o,
         "measurement_system",
         "MeasurementSystem",
         &system,
-        &countries,
+        regions,
     )?;
-    by_country(
+    by_region(
         &mut o,
         "temperature_system",
         "MeasurementSystem",
         &temperature,
-        &countries,
+        regions,
     )?;
-    by_country(&mut o, "paper_size", "PaperSize", &paper, &countries)?;
+    by_region(&mut o, "paper_size", "PaperSize", &paper, regions)?;
 
     writeln!(o)?;
-    writeln!(o, "#[cfg(feature = \"locale\")]")?;
     writeln!(
         o,
-        "pub(super) const fn locale_hour_cycle(language: &[u8], country: &[u8]) -> Option<HourCycle> {{"
+        "pub(super) const fn locale_hour_cycle(language: &[u8], region: &[u8]) -> Option<HourCycle> {{"
     )?;
-    writeln!(o, "    match (language, country) {{")?;
+    writeln!(o, "    match (language, region) {{")?;
 
-    for ((language, country), cycle) in &locale_hours {
-        let territory = hours.get(*country).unwrap_or(&world_hours);
+    for ((language, region), cycle) in &locale_hours {
+        let territory = hours.get(*region).unwrap_or(&world_hours);
 
         if cycle != territory {
             writeln!(
                 o,
-                "        (b\"{language}\", b\"{country}\") => Some({cycle}),"
+                "        (b\"{language}\", b\"{region}\") => Some({cycle}),"
+            )?;
+        }
+    }
+
+    writeln!(o, "        _ => None,")?;
+    writeln!(o, "    }}")?;
+    writeln!(o, "}}")?;
+
+    let listed = cldr::main_locales(listing)
+        .into_iter()
+        .filter_map(|locale| languages.resolve(locale.language))
+        .collect::<BTreeSet<_>>();
+
+    let likely_regions = cldr::likely_regions(likely_xml)?;
+
+    // By language, then script, an empty one last as it stands for any.
+    let mut likely = BTreeMap::new();
+
+    for (key, region) in &likely_regions {
+        let (language, script) = key.split_once('_').unwrap_or((key, ""));
+
+        let Some(language) = languages.resolve(language).filter(|l| listed.contains(l)) else {
+            continue;
+        };
+
+        let cycle = locale_hours
+            .get(&(language, region.as_str()))
+            .or_else(|| hours.get(region))
+            .unwrap_or(&world_hours);
+
+        likely.insert((language, Reverse(script)), cycle);
+    }
+
+    writeln!(o)?;
+    writeln!(
+        o,
+        "pub(super) const fn likely_hour_cycle(language: &[u8], script: &[u8]) -> Option<HourCycle> {{"
+    )?;
+    writeln!(o, "    match (language, script) {{")?;
+
+    for (&(language, Reverse(script)), &cycle) in &likely {
+        let any = likely
+            .get(&(language, Reverse("")))
+            .copied()
+            .unwrap_or(&world_hours);
+
+        if script.is_empty() {
+            if *cycle != world_hours {
+                writeln!(o, "        (b\"{language}\", _) => Some({cycle}),")?;
+            }
+        } else if cycle != any {
+            writeln!(
+                o,
+                "        (b\"{language}\", b\"{script}\") => Some({cycle}),"
             )?;
         }
     }
@@ -734,15 +750,15 @@ pub fn defaults_module(
     Ok(o)
 }
 
-/// Write `const fn {name}(alpha2: &[u8]) -> {ty}` over the countries whose
+/// Write `const fn {name}(region: &[u8]) -> {ty}` over the regions whose
 /// value differs from the world's (`001`), which is the fallback arm.
 /// Returns the world value.
-fn by_country(
+fn by_region(
     o: &mut String,
     name: &str,
     ty: &str,
     values: &BTreeMap<String, String>,
-    countries: &BTreeSet<&str>,
+    regions: &Regions,
 ) -> Result<String> {
     let world = values
         .get("001")
@@ -751,14 +767,14 @@ fn by_country(
     let mut groups = BTreeMap::<&str, Vec<&str>>::new();
 
     for (territory, value) in values {
-        if value != world && countries.contains(territory.as_str()) {
+        if value != world && regions.contains_key(territory) {
             groups.entry(value).or_default().push(territory);
         }
     }
 
     writeln!(o)?;
-    writeln!(o, "pub(super) const fn {name}(alpha2: &[u8]) -> {ty} {{")?;
-    writeln!(o, "    match alpha2 {{")?;
+    writeln!(o, "pub(super) const fn {name}(region: &[u8]) -> {ty} {{")?;
+    writeln!(o, "    match region {{")?;
 
     for (value, territories) in groups {
         let lines = territories
@@ -906,31 +922,31 @@ where
     }))
 }
 
-/// Generate `src/dates/generated.rs`: the deduplicated date and time
+/// Generate `koine-data/src/dates/generated.rs`: the deduplicated date and time
 /// patterns of CLDR's locales, each locale's eight resolved through
 /// `parentLocales` and `root` here, so a lookup walks nothing.
 ///
 /// `PATTERNS` holds each distinct pattern once, `SETS` each distinct set of
 /// eight (full, long, medium and short date, then time) as indexes into it,
 /// with set 0 being `root`'s, and `ENTRIES` maps a language, script and
-/// country (zeros where not given) to a set, sorted for a binary search. A
-/// lookup tries the locale, then without its country, then without its
+/// region (zeros where not given) to a set, with `BY_TAG` to find them. A
+/// lookup tries the locale, then without its region, then without its
 /// script, then the language alone, then `root`; a locale is listed only
 /// where that would not find its set anyway.
 ///
-/// `SCRIPTS` holds the script a language and country imply when none is
+/// `SCRIPTS` holds the script a language and region imply when none is
 /// given, where CLDR only has locales of the two with one: that of the only
 /// such locale (`zh_TW` is `zh_Hant_TW`), else the one `likelySubtags.xml`
-/// gives the language in that country, or else the language alone (`zh_HK`
-/// is `zh_Hant_HK`). Locales with a variant, and territories that are not
-/// ISO 3166-1 countries, are skipped.
+/// gives the language in that region, or else the language alone (`zh_HK`
+/// is `zh_Hant_HK`). Locales with a variant, and those of a region
+/// that is not in the region table, are skipped.
 pub fn dates_module(
     patterns_tsv: &str,
     listing: &str,
     supplemental_xml: &str,
     likely_xml: &str,
     languages: &LanguageCodes,
-    countries: &[Country],
+    regions: &Regions,
 ) -> Result<String> {
     let rows = cldr::date_pattern_rows(patterns_tsv)?;
     let parents = cldr::parent_locales(supplemental_xml)?;
@@ -967,7 +983,7 @@ pub fn dates_module(
         Ok(resolved)
     };
 
-    let locales = cldr_locale_ids(listing, &parents, likely_xml, languages, countries)?;
+    let locales = cldr_locale_ids(listing, &parents, likely_xml, languages, regions)?;
 
     let mut patterns = BTreeMap::<String, u16>::new();
     let mut sets = Vec::<[u16; 8]>::new();
@@ -1007,7 +1023,7 @@ pub fn dates_module(
                 cldr::VERSION,
                 cldr::url()
             ),
-            "filtered to the languages in data/language/iso-639-3.tab and the ISO 3166-1 countries",
+            "filtered to the languages in data/language/iso-639-3.tab and the regions of locales",
         ],
     )?;
 
@@ -1035,19 +1051,33 @@ pub fn dates_module(
     writeln!(o)?;
     writeln!(
         o,
-        "pub(super) static SCRIPTS: [([u8; 3], [u8; 2], [u8; 4]); {}] = [",
+        "pub(super) static SCRIPTS: [([u8; 3], [u8; 3], [u8; 4]); {}] = [",
         locales.implied.len()
     )?;
 
-    for ((language, country), script) in &locales.implied {
-        writeln!(o, "    (*b{language:?}, *b{country:?}, *b{script:?}),")?;
+    for ((language, region), script) in &locales.implied {
+        writeln!(
+            o,
+            "    (*b{language:?}, {}, *b{script:?}),",
+            code_bytes(region, 3)
+        )?;
     }
 
     writeln!(o, "];")?;
+    writeln!(o)?;
+
+    let by_language_region = locales
+        .implied
+        .keys()
+        .enumerate()
+        .map(|(i, (language, region))| Ok((index::code(&[language, &padded(region, 3)])?, i)))
+        .collect::<Result<Vec<_>>>()?;
+
+    index::write(&mut o, "BY_LANGUAGE_REGION", &by_language_region)?;
     Ok(o)
 }
 
-/// Generate `src/dates/names/generated.rs`: the gregorian month, weekday, day
+/// Generate `koine-data/src/dates/names/generated.rs`: the gregorian month, weekday, day
 /// period and era names of CLDR's locales, each resolved here through `parentLocales`,
 /// `root` and root's aliases between contexts and widths, so a lookup walks
 /// nothing.
@@ -1070,7 +1100,7 @@ pub fn date_names_module(
     supplemental_xml: &str,
     likely_xml: &str,
     languages: &LanguageCodes,
-    countries: &[Country],
+    regions: &Regions,
 ) -> Result<String> {
     use cldr::{CONTEXTS, NameGroup, NameKind, WIDTHS};
 
@@ -1202,7 +1232,7 @@ pub fn date_names_module(
         }))
     };
 
-    let locales = cldr_locale_ids(listing, &parents, likely_xml, languages, countries)?;
+    let locales = cldr_locale_ids(listing, &parents, likely_xml, languages, regions)?;
     let root = intern("root")?;
     let entries = locale_entries(&locales, root, &mut intern)?;
 
@@ -1222,7 +1252,7 @@ pub fn date_names_module(
                 cldr::VERSION,
                 cldr::url()
             ),
-            "filtered to the languages in data/language/iso-639-3.tab and the ISO 3166-1 countries",
+            "filtered to the languages in data/language/iso-639-3.tab and the regions of locales",
         ],
     )?;
 
@@ -1261,10 +1291,8 @@ pub fn date_names_module(
     }
 
     writeln!(o)?;
-    writeln!(o, "#[cfg(feature = \"jiff\")]")?;
     flexible_groups.write(&mut o, "FLEXIBLE_DAY_PERIODS", 26)?;
     writeln!(o)?;
-    writeln!(o, "#[cfg(feature = \"jiff\")]")?;
     eras.write(&mut o, "ERAS", NameKind::Eras.len())?;
 
     writeln!(o)?;
@@ -1352,20 +1380,20 @@ fn day_period_rules<'a>(
         .context(Message::DayPeriodRulesWithoutRoot)
 }
 
-/// A language, script and country of the dates tables, with an empty string
-/// for a script or country that is not given.
+/// A language, script and region of the dates tables, with an empty string
+/// for a script or region that is not given.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 struct LocaleKey {
     language: String,
     script: String,
-    country: String,
+    region: String,
 }
 
 /// The CLDR locales the dates tables are made from.
 struct LocaleIds {
     /// The CLDR locale each key takes its data from.
     ids: BTreeMap<LocaleKey, String>,
-    /// The script a language and country imply, as described on
+    /// The script a language and region imply, as described on
     /// [`dates_module`].
     implied: BTreeMap<(String, String), String>,
 }
@@ -1376,13 +1404,8 @@ fn cldr_locale_ids(
     parents: &BTreeMap<String, String>,
     likely_xml: &str,
     languages: &LanguageCodes,
-    countries: &[Country],
+    regions: &Regions,
 ) -> Result<LocaleIds> {
-    let countries = countries
-        .iter()
-        .map(|c| c.alpha2.as_str())
-        .collect::<BTreeSet<_>>();
-
     let parse = |id: &str| -> Option<LocaleKey> {
         let mut parts = id.split('_');
         let language = languages.resolve(parts.next()?)?;
@@ -1393,16 +1416,16 @@ fn cldr_locale_ids(
             _ => ("", rest.as_slice()),
         };
 
-        let country = match rest {
+        let region = match rest {
             [] => "",
-            [country] if countries.contains(country) => country,
+            [region] if regions.contains_key(*region) => region,
             _ => return None,
         };
 
         Some(LocaleKey {
             language: language.to_owned(),
             script: script.to_owned(),
-            country: country.to_owned(),
+            region: region.to_owned(),
         })
     };
 
@@ -1426,23 +1449,23 @@ fn cldr_locale_ids(
     let mut scripted = BTreeMap::<(String, String), Vec<(&LocaleKey, &String)>>::new();
 
     for (key, id) in &ids {
-        if key.script.is_empty() || key.country.is_empty() {
+        if key.script.is_empty() || key.region.is_empty() {
             continue;
         }
 
         scripted
-            .entry((key.language.clone(), key.country.clone()))
+            .entry((key.language.clone(), key.region.clone()))
             .or_default()
             .push((key, id));
     }
 
     let mut implied = BTreeMap::new();
 
-    for ((language, country), locales) in scripted {
+    for ((language, region), locales) in scripted {
         let plain = LocaleKey {
             language: language.clone(),
             script: String::new(),
-            country: country.clone(),
+            region: region.clone(),
         };
 
         if ids.contains_key(&plain) {
@@ -1461,7 +1484,7 @@ fn cldr_locale_ids(
                 })?,
         };
 
-        implied.insert((language, country), key.script.clone());
+        implied.insert((language, region), key.script.clone());
     }
 
     // A language in a script it is not usually written in inherits from root,
@@ -1514,7 +1537,7 @@ fn locale_entries(
     let mut entries = BTreeMap::new();
 
     for (key, id) in &locales.ids {
-        if !key.country.is_empty() {
+        if !key.region.is_empty() {
             continue;
         }
 
@@ -1522,14 +1545,14 @@ fn locale_entries(
         languages.insert((&key.language, &key.script), set);
 
         // One with a script is always listed, or a lookup could go on to a
-        // country's entry that is in another script.
+        // region's entry that is in another script.
         if !key.script.is_empty() || set != root {
             entries.insert(key, set);
         }
     }
 
     for (key, id) in &locales.ids {
-        if key.country.is_empty() {
+        if key.region.is_empty() {
             continue;
         }
 
@@ -1548,12 +1571,18 @@ fn locale_entries(
     Ok(entries)
 }
 
-/// A Rust expression for the bytes of a code, zeros for an empty one.
+/// A code as a lookup spells it, with zeros up to `len`.
+fn padded(code: &str, len: usize) -> String {
+    let zeros = len.saturating_sub(code.len());
+    format!("{code}{}", "\0".repeat(zeros))
+}
+
+/// A Rust expression for the bytes of a code, padded.
 fn code_bytes(code: &str, len: usize) -> String {
     if code.is_empty() {
         format!("[0; {len}]")
     } else {
-        format!("*b{code:?}")
+        format!("*b{:?}", padded(code, len))
     }
 }
 
@@ -1570,11 +1599,24 @@ fn write_locale_entries(o: &mut String, entries: &BTreeMap<&LocaleKey, u16>) -> 
             "    (*b{:?}, {}, {}, {set}),",
             key.language,
             code_bytes(&key.script, 4),
-            code_bytes(&key.country, 2)
+            code_bytes(&key.region, 3)
         )?;
     }
 
     writeln!(o, "];")?;
+    writeln!(o)?;
+
+    let by_tag = entries
+        .keys()
+        .enumerate()
+        .map(|(i, key)| {
+            let script = padded(&key.script, 4);
+            let region = padded(&key.region, 3);
+            Ok((index::code(&[&key.language, &script, &region])?, i))
+        })
+        .collect::<Result<Vec<_>>>()?;
+
+    index::write(o, "BY_TAG", &by_tag)?;
     Ok(())
 }
 
@@ -1658,6 +1700,32 @@ mod tests {
             &fixture(crate::cldr::ENGLISH),
         )
         .unwrap()
+    }
+
+    fn fixture_regions() -> super::Regions {
+        crate::cldr::regions(
+            &fixture(crate::cldr::REGION_VALIDITY),
+            &fixture(crate::cldr::ENGLISH),
+        )
+        .unwrap()
+    }
+
+    /// The regular regions and macro-regions, countries or not.
+    #[test]
+    fn regions_from_cldr() {
+        let regions = fixture_regions();
+
+        for code in ["001", "419", "EU", "US", "XK"] {
+            assert!(regions.contains_key(code), "{code}");
+        }
+
+        for code in ["AN", "XA", "XC", "ZZ"] {
+            assert!(!regions.contains_key(code), "{code}");
+        }
+
+        let module = super::region_module(&regions).unwrap();
+        assert!(module.contains("Entry { code: \"419\", name: \"Latin America\" },"));
+        assert_eq!(module.matches("Entry {").count(), regions.len());
     }
 
     /// Regular regions with an alpha-3 and an ISO numeric code are countries;
@@ -1745,8 +1813,10 @@ mod tests {
     fn defaults_from_cldr() {
         let module = super::defaults_module(
             &fixture(crate::cldr::SUPPLEMENTAL_DATA),
+            &fixture(crate::cldr::LIKELY_SUBTAGS),
+            &fixture("main-locales.txt"),
             &languages(),
-            &fixture_countries(),
+            &fixture_regions(),
         )
         .unwrap();
 
@@ -1765,14 +1835,14 @@ mod tests {
         let hour_cycle = function(&module, "hour_cycle");
         assert!(hour_cycle.contains("b\"US\" => HourCycle::H12,"));
         assert!(hour_cycle.contains("_ => HourCycle::H23,"));
-        assert!(!hour_cycle.contains("419") && !hour_cycle.contains("AC"));
+        assert!(hour_cycle.contains("419"), "a region that is not a country");
 
         let system = function(&module, "measurement_system");
         assert!(system.contains("b\"US\" => MeasurementSystem::Us,"));
         assert!(system.contains("b\"GB\" => MeasurementSystem::Uk,"));
         assert!(system.contains("_ => MeasurementSystem::Metric,"));
 
-        // Fixture countries only: LR, MM and BZ are not among them.
+        // Fixture regions only: LR, MM and BZ are not among them.
         let temperature = function(&module, "temperature_system");
         assert!(temperature.contains("b\"US\" => MeasurementSystem::Us,"));
         assert!(temperature.contains("b\"GB\" => MeasurementSystem::Uk,"));
@@ -1786,17 +1856,23 @@ mod tests {
         assert!(locale.contains("(b\"eng\", b\"US\") => Some(HourCycle::H23),"));
         assert!(locale.contains("(b\"swe\", b\"SE\") => Some(HourCycle::H12),"));
         assert!(!locale.contains("deu"), "de_DE matches DE");
+
+        // en is likely en_US, whose own is H23 as that of the world is, and
+        // en_Shaw es_419, for want of another region with H12.
+        let likely = function(&module, "likely_hour_cycle");
+        assert!(likely.contains("(b\"eng\", b\"Shaw\") => Some(HourCycle::H12),"));
+        assert!(!likely.contains("(b\"eng\", _)"));
+        assert!(likely.contains("(b\"swe\", _) => Some(HourCycle::H12),"));
+        assert!(!likely.contains("deu"), "not in the fixture");
+        assert!(!likely.contains("tpi"), "has no locale");
     }
 
     #[test]
     fn locales_from_cldr() {
         let languages = languages();
-        let module = super::locale_module(
-            &fixture("main-locales.txt"),
-            &languages,
-            &fixture_countries(),
-        )
-        .unwrap();
+        let module =
+            super::locale_module(&fixture("main-locales.txt"), &languages, &fixture_regions())
+                .unwrap();
 
         let entries = module
             .lines()
@@ -1808,6 +1884,8 @@ mod tests {
             ("bos", "BA"),
             ("cat", "AD"),
             ("deu", "DE"),
+            ("eng", "001"),
+            ("eng", "150"),
             ("eng", "GB"),
             ("eng", "US"),
             ("fra", "CI"),
@@ -1815,11 +1893,13 @@ mod tests {
             ("hau", "NG"),
             ("jpn", "JP"),
             ("pan", "GB"),
+            ("spa", "419"),
+            ("sqi", "XK"),
             ("srp", "BA"),
             ("swe", "SE"),
             ("zho", "GB"),
         ]
-        .map(|(l, c)| format!("Entry {{ language: {l:?}, country: {c:?} }},"));
+        .map(|(l, r)| format!("Entry {{ language: {l:?}, region: {r:?} }},"));
 
         assert_eq!(entries, expected);
     }
@@ -1832,7 +1912,7 @@ mod tests {
             &fixture(crate::cldr::SUPPLEMENTAL_DATA),
             &fixture(crate::cldr::LIKELY_SUBTAGS),
             &languages(),
-            &fixture_countries(),
+            &fixture_regions(),
         )
         .unwrap();
 
@@ -1851,22 +1931,23 @@ mod tests {
         assert_eq!(
             entries,
             [
-                "(*b\"deu\", [0; 4], [0; 2], 1),",
-                "(*b\"eng\", [0; 4], [0; 2], 2),",
-                "(*b\"eng\", [0; 4], *b\"GB\", 3),",
-                "(*b\"pan\", *b\"Arab\", *b\"GB\", 4),",
-                "(*b\"srp\", *b\"Cyrl\", *b\"BA\", 0),",
-                "(*b\"srp\", *b\"Latn\", *b\"BA\", 0),",
-                "(*b\"swe\", [0; 4], *b\"SE\", 5),",
-                "(*b\"yue\", *b\"Hant\", [0; 2], 0),",
-                "(*b\"zho\", *b\"Hans\", *b\"GB\", 0),",
-                "(*b\"zho\", *b\"Hant\", *b\"GB\", 0),",
+                "(*b\"deu\", [0; 4], [0; 3], 1),",
+                "(*b\"eng\", [0; 4], [0; 3], 2),",
+                "(*b\"eng\", [0; 4], *b\"001\", 3),",
+                "(*b\"eng\", [0; 4], *b\"GB\\0\", 3),",
+                "(*b\"pan\", *b\"Arab\", *b\"GB\\0\", 4),",
+                "(*b\"srp\", *b\"Cyrl\", *b\"BA\\0\", 0),",
+                "(*b\"srp\", *b\"Latn\", *b\"BA\\0\", 0),",
+                "(*b\"swe\", [0; 4], *b\"SE\\0\", 5),",
+                "(*b\"yue\", *b\"Hant\", [0; 3], 0),",
+                "(*b\"zho\", *b\"Hans\", *b\"GB\\0\", 0),",
+                "(*b\"zho\", *b\"Hant\", *b\"GB\\0\", 0),",
                 // SCRIPTS: the only one for pa_GB, that of sr for sr_BA,
                 // which has two and no likely one of its own, and that of
                 // zh_GB, not of zh.
-                "(*b\"pan\", *b\"GB\", *b\"Arab\"),",
-                "(*b\"srp\", *b\"BA\", *b\"Cyrl\"),",
-                "(*b\"zho\", *b\"GB\", *b\"Hant\"),",
+                "(*b\"pan\", *b\"GB\\0\", *b\"Arab\"),",
+                "(*b\"srp\", *b\"BA\\0\", *b\"Cyrl\"),",
+                "(*b\"zho\", *b\"GB\\0\", *b\"Hant\"),",
             ]
         );
 
@@ -1884,7 +1965,7 @@ mod tests {
             &fixture(crate::cldr::SUPPLEMENTAL_DATA),
             r#"<likelySubtags><likelySubtag from="sr" to="sr_Cyrl_RS"/></likelySubtags>"#,
             &languages(),
-            &fixture_countries(),
+            &fixture_regions(),
         );
 
         assert_eq!(
@@ -1902,7 +1983,7 @@ mod tests {
             &fixture(crate::cldr::SUPPLEMENTAL_DATA),
             &fixture(crate::cldr::LIKELY_SUBTAGS),
             &languages(),
-            &fixture_countries(),
+            &fixture_regions(),
         )
         .unwrap();
 
@@ -1917,16 +1998,17 @@ mod tests {
         assert_eq!(
             entries,
             [
-                "(*b\"deu\", [0; 4], [0; 2], 1),",
-                "(*b\"eng\", [0; 4], [0; 2], 2),",
-                "(*b\"eng\", [0; 4], *b\"GB\", 3),",
-                "(*b\"pan\", *b\"Arab\", *b\"GB\", 0),",
-                "(*b\"srp\", *b\"Cyrl\", *b\"BA\", 0),",
-                "(*b\"srp\", *b\"Latn\", *b\"BA\", 0),",
-                "(*b\"swe\", [0; 4], *b\"SE\", 4),",
-                "(*b\"yue\", *b\"Hant\", [0; 2], 0),",
-                "(*b\"zho\", *b\"Hans\", *b\"GB\", 0),",
-                "(*b\"zho\", *b\"Hant\", *b\"GB\", 0),",
+                "(*b\"deu\", [0; 4], [0; 3], 1),",
+                "(*b\"eng\", [0; 4], [0; 3], 2),",
+                "(*b\"eng\", [0; 4], *b\"001\", 3),",
+                "(*b\"eng\", [0; 4], *b\"GB\\0\", 3),",
+                "(*b\"pan\", *b\"Arab\", *b\"GB\\0\", 0),",
+                "(*b\"srp\", *b\"Cyrl\", *b\"BA\\0\", 0),",
+                "(*b\"srp\", *b\"Latn\", *b\"BA\\0\", 0),",
+                "(*b\"swe\", [0; 4], *b\"SE\\0\", 4),",
+                "(*b\"yue\", *b\"Hant\", [0; 3], 0),",
+                "(*b\"zho\", *b\"Hans\", *b\"GB\\0\", 0),",
+                "(*b\"zho\", *b\"Hant\", *b\"GB\\0\", 0),",
             ]
         );
 

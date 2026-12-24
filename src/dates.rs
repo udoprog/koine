@@ -3,7 +3,7 @@
 //! [UTS #35] with their quotes intact (`M/d/yy`, `h:mm a`, `'kl'. HH.mm`).
 //!
 //! A locale without patterns of its own gets those of its language, in its
-//! script where one is given (`sr-Latn`) or implied by the country (`zh-TW`
+//! script where one is given (`sr-Latn`) or implied by the region (`zh-TW`
 //! is `zh-Hant-TW`, and `sr-ME`, written in two, is `sr-Latn-ME`, the
 //! likelier). A locale CLDR lacks altogether (including
 //! [`Locale::DEFAULT`]) gets the ones of `root`, which are ISO 8601 style.
@@ -24,6 +24,8 @@
 //! [Unicode CLDR]: https://cldr.unicode.org
 //! [UTS #35]: https://www.unicode.org/reports/tr35/tr35-dates.html#Date_Format_Patterns
 //!
+//! # Examples
+//!
 //! ```
 //! use koine::Locale;
 //! use koine::dates::FormatLength;
@@ -40,13 +42,13 @@
 //! # Ok::<_, koine::locale::ParseLocaleErr>(())
 //! ```
 
+use koine_data::dates as data;
+
 use crate::Locale;
 
 pub use self::names::{Context, DayPeriod, Width};
 pub use crate::weekday::Weekday;
 
-#[rustfmt::skip]
-mod generated;
 mod names;
 
 mod pattern;
@@ -69,58 +71,29 @@ pub enum FormatLength {
     Short,
 }
 
-/// An entry of a generated table: a language, script and country, zeros where
-/// not given, and the set they use.
-type Entry = ([u8; 3], [u8; 4], [u8; 2], u16);
-
-/// The set a locale uses in a generated table: its own, else the one without
-/// its country, without its script, or of its language alone, else set 0
-/// (`root`'s).
-fn entry(locale: &Locale, entries: &[Entry]) -> u16 {
-    let [a, b, c, _] = locale.language().to_raw();
-    let language = [a, b, c];
-    let [a, b, ..] = locale.country().to_raw();
-    let country = [a, b];
-
-    let script = if locale.script().is_default() {
-        generated::SCRIPTS
-            .binary_search_by(|(l, c, _)| (l, c).cmp(&(&language, &country)))
-            .ok()
-            .and_then(|i| generated::SCRIPTS.get(i))
-            .map_or([0; 4], |e| e.2)
-    } else {
-        locale.script().to_raw()
-    };
-
-    let find = |script: [u8; 4], country: [u8; 2]| {
-        entries
-            .binary_search_by(|(l, s, c, _)| (l, s, c).cmp(&(&language, &script, &country)))
-            .ok()
-            .and_then(|i| entries.get(i))
-            .map(|e| e.3)
-    };
-
-    find(script, country)
-        .or_else(|| find(script, [0; 2]))
-        .or_else(|| find([0; 4], country))
-        .or_else(|| find([0; 4], [0; 2]))
-        .unwrap_or(0)
+impl FormatLength {
+    const fn to_data(self) -> data::Length {
+        match self {
+            Self::Full => data::Length::Full,
+            Self::Long => data::Length::Long,
+            Self::Medium => data::Length::Medium,
+            Self::Short => data::Length::Short,
+        }
+    }
 }
 
-/// The pattern in `slot` of the set the locale uses: the date formats by
-/// [`FormatLength`], then the time formats.
-fn pattern(locale: &Locale, slot: usize) -> &'static str {
-    generated::SETS
-        .get(usize::from(entry(locale, &generated::ENTRIES)))
-        .and_then(|set| set.get(slot))
-        .and_then(|&i| generated::PATTERNS.get(usize::from(i)))
-        .copied()
-        .unwrap_or_default()
+/// The tag koine-data has a locale's patterns and names under.
+fn tag(locale: &Locale) -> data::Tag {
+    let [a, b, c, _] = locale.language().to_raw();
+    let [d, e, f, _] = locale.region().to_raw();
+    data::Tag::new([a, b, c], locale.script().to_raw(), [d, e, f])
 }
 
 #[cfg_attr(koine_docsrs, doc(cfg(feature = "dates")))]
 impl Locale {
     /// The date pattern of this locale at `length`.
+    ///
+    /// # Examples
     ///
     /// ```
     /// use koine::Locale;
@@ -131,10 +104,12 @@ impl Locale {
     /// # Ok::<_, koine::locale::ParseLocaleErr>(())
     /// ```
     pub fn date_pattern(&self, length: FormatLength) -> &'static str {
-        pattern(self, length as usize)
+        data::date_pattern(tag(self), length.to_data())
     }
 
     /// The time pattern of this locale at `length`.
+    ///
+    /// # Examples
     ///
     /// ```
     /// use koine::Locale;
@@ -143,7 +118,7 @@ impl Locale {
     /// assert_eq!(Locale::EN_US.time_pattern(FormatLength::Short), "h:mm\u{202f}a");
     /// ```
     pub fn time_pattern(&self, length: FormatLength) -> &'static str {
-        pattern(self, 4 + length as usize)
+        data::time_pattern(tag(self), length.to_data())
     }
 }
 
@@ -238,6 +213,24 @@ mod tests {
         // Somali is not usually in Arabic, so it does not use Somali's.
         assert_eq!(l("so-Arab").date_pattern(Short), "y-MM-dd");
         assert_ne!(l("so").date_pattern(Short), "y-MM-dd");
+    }
+
+    #[test]
+    fn regions() {
+        use FormatLength::*;
+
+        assert_eq!(l("es-419").time_pattern(Short), "h:mm\u{202f}a");
+        assert_eq!(l("es-ES").time_pattern(Short), "H:mm");
+        assert_eq!(l("en-001").date_pattern(Short), "dd/MM/y");
+        assert_eq!(l("en-150").time_pattern(Short), "HH:mm");
+        assert_eq!(l("sq-XK").time_pattern(Short), "HH:mm");
+        assert_eq!(
+            l("sr-XK").date_pattern(Full),
+            l("sr-Cyrl-XK").date_pattern(Full)
+        );
+
+        // A region CLDR has no locale for in this language.
+        assert_eq!(l("de-419").date_pattern(Short), l("de").date_pattern(Short));
     }
 
     #[test]

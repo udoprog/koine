@@ -62,6 +62,8 @@ pub enum Message {
     CldrVersion { found: String, pinned: &'static str },
     #[message("Creating {0}")]
     Creating(PathBuf),
+    #[message("koine-data/Cargo.toml has no version such as 1.0.0+20261224")]
+    DataVersion,
     #[message("The day period rules of {locales} leave out hour {hour}")]
     DayPeriodHour { locales: String, hour: usize },
     #[message("Unsupported day period rule for {0:?}")]
@@ -96,6 +98,12 @@ pub enum Message {
     HoursWithoutPreferred,
     #[message("An hours entry without regions")]
     HoursWithoutRegions,
+    #[message("{0:?} is not a code which can be indexed")]
+    IndexCode(String),
+    #[message("Two entries of an index have the key {0:#x}")]
+    IndexDuplicate(u64),
+    #[message("No perfect hash was found for {0}")]
+    IndexUnsolved(String),
     #[message("Invalid language id at line {line}: {id:?}")]
     InvalidLanguageId { line: usize, id: String },
     #[message("Invalid language type at line {0}")]
@@ -140,6 +148,8 @@ pub enum Message {
     },
     #[message("likelySubtags.xml settles on none of {0}")]
     NoLikelyLocale(String),
+    #[message("likelySubtags.xml gives no regions")]
+    NoLikelyRegions,
     #[message("likelySubtags.xml gives no scripts")]
     NoLikelyScripts,
     #[message("No pattern {position} for {id} or its parents")]

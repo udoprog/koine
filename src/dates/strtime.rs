@@ -19,6 +19,8 @@ impl Pattern<'_> {
     /// an error naming it. To format names and day periods, use
     /// [`format_date`][Self::format_date] and its siblings.
     ///
+    /// # Examples
+    ///
     /// ```
     /// use koine::dates::Pattern;
     ///
@@ -86,6 +88,8 @@ impl Pattern<'_> {
     /// are written in Latin digits, also in the locales where CLDR's default is
     /// others, such as `fa`, `mr`, `my`, `ne` and `ar-EG`.
     ///
+    /// # Examples
+    ///
     /// ```
     /// use koine::Locale;
     /// use koine::dates::{FormatLength, Pattern};
@@ -120,6 +124,8 @@ impl Pattern<'_> {
     /// time has none. The shorter ones only have supported fields. Numbers are
     /// written in Latin digits, as by [`format_date`][Self::format_date].
     ///
+    /// # Examples
+    ///
     /// ```
     /// use koine::Locale;
     /// use koine::dates::{FormatLength, Pattern};
@@ -143,6 +149,8 @@ impl Pattern<'_> {
     /// Format a date and time with the pattern, which may have the fields of
     /// both [`format_date`][Self::format_date] and
     /// [`format_time`][Self::format_time].
+    ///
+    /// # Examples
     ///
     /// ```
     /// use koine::Locale;
@@ -324,7 +332,6 @@ mod tests {
 
     use super::*;
     use crate::dates::FormatLength::{self, *};
-    use crate::dates::generated;
 
     fn l(code: &str) -> Locale {
         code.parse().unwrap()
@@ -553,20 +560,18 @@ mod tests {
     fn locales() -> impl Iterator<Item = Locale> {
         let listed = crate::locale::iter().map(|entry| entry.to_locale());
 
-        let table = generated::ENTRIES
-            .iter()
-            .map(|(language, script, country, _)| {
-                let mut code = str::from_utf8(language).unwrap().to_string();
+        let table = koine_data::dates::tags().map(|tag| {
+            let mut code = str::from_utf8(&tag.language).unwrap().to_string();
 
-                for part in [script.as_slice(), country.as_slice()] {
-                    if part[0] != 0 {
-                        code.push('-');
-                        code.push_str(str::from_utf8(part).unwrap());
-                    }
+            for part in [tag.script.as_slice(), tag.region.as_slice()] {
+                if part[0] != 0 {
+                    code.push('-');
+                    code.push_str(str::from_utf8(part).unwrap().trim_end_matches('\0'));
                 }
+            }
 
-                l(&code)
-            });
+            l(&code)
+        });
 
         listed.chain(table).chain([Locale::DEFAULT])
     }

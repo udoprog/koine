@@ -1,21 +1,20 @@
 [package]
 name = "koine"
-version = "0.5.0"
+version = "1.0.0"
 authors = ["John-John Tedro <udoprog@tedro.se>"]
 edition = "2024"
 rust-version = "1.95"
-description = "Locale primitives: ISO 639 languages, ISO 3166-1 countries, ISO 15924 scripts and locales combining them, as compact value types over generated static tables."
+description = "Locale primitives: ISO 639 languages, ISO 3166-1 countries, ISO 15924 scripts and locales combining them, as compact value types over static tables."
 documentation = "https://docs.rs/koine"
 readme = "README.md"
 repository = "https://github.com/udoprog/koine"
-license = "(MIT OR Apache-2.0) AND Unicode-3.0"
+license = "MIT OR Apache-2.0"
 keywords = ["country", "iso3166", "iso639", "language", "locale"]
 categories = ["internationalization", "localization", "no-std", "wasm"]
-# The CLDR license must ship with the tables generated from it.
-include = ["/src/**", "/tests/**", "/README.md", "/LICENSE-*", "/data/cldr/LICENSE", "/Cargo.toml"]
+include = ["/src/**", "/tests/**", "/README.md", "/LICENSE-*", "/Cargo.toml"]
 
 [workspace]
-members = ["tools"]
+members = ["koine-data", "tools"]
 
 [lints.rust]
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(koine_docsrs)'] }
@@ -35,14 +34,14 @@ rustdoc-args = ["--cfg", "koine_docsrs"]
 # can be added beside them.
 [features]
 default = ["std", "language", "country", "script", "locale"]
-std = ["alloc", "phf?/std", "serde?/std", "musli-core02?/std", "sqll-core?/std", "jiff?/std"]
+std = ["alloc", "serde?/std", "musli-core02?/std", "sqll-core?/std", "jiff?/std"]
 alloc = ["serde?/alloc", "musli-core02?/alloc", "sqll-core?/alloc"]
-language = ["dep:phf"]
-country = ["dep:phf"]
-script = ["dep:phf"]
-locale = ["language", "country", "script"]
-defaults = ["country"]
-dates = ["locale"]
+language = ["koine-data/language"]
+country = ["koine-data/country", "koine-data/region"]
+script = ["koine-data/script"]
+locale = ["language", "country", "script", "koine-data/locale"]
+defaults = ["country", "koine-data/defaults"]
+dates = ["locale", "koine-data/dates"]
 serde = ["dep:serde"]
 musli02 = ["dep:musli-core02"]
 jiff = ["dates", "alloc", "dep:jiff", "jiff/alloc"]
@@ -50,7 +49,8 @@ yew023 = ["alloc", "dep:yew023"]
 sqll = ["dep:sqll-core"]
 
 [dependencies]
-phf = { version = "0.14.0", default-features = false, optional = true }
+# Not part of the public API, so that its data can be updated on its own.
+koine-data = { version = "1.0.0", path = "koine-data", default-features = false }
 
 serde = { version = "1.0.229", default-features = false, optional = true }
 musli-core02 = { package = "musli-core", version = "0.2.0", default-features = false, optional = true }

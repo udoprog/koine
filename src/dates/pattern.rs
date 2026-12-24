@@ -6,6 +6,8 @@ use core::fmt;
 ///
 /// [UTS #35]: https://www.unicode.org/reports/tr35/tr35-dates.html#Date_Format_Patterns
 ///
+/// # Examples
+///
 /// ```
 /// use koine::dates::{Pattern, Token};
 ///

@@ -8,6 +8,8 @@
 //!
 //! [SIL International]: https://iso639-3.sil.org
 //!
+//! # Examples
+//!
 //! ```
 //! use koine::Language;
 //!
@@ -17,12 +19,14 @@
 //! assert_eq!(english.to_part1(), Some("en"));
 //!
 //! let entry = koine::language::by_id("eng").unwrap();
-//! assert_eq!(entry.name, "English");
-//! assert_eq!(entry.flag, Some("US"));
+//! assert_eq!(entry.name(), "English");
+//! assert_eq!(entry.flag(), Some("US"));
 //! # Ok::<_, koine::language::ParseLanguageErr>(())
 //! ```
 
 use core::fmt;
+
+use koine_data::language as data;
 
 /// The scope of an ISO 639 [`Entry`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -35,6 +39,18 @@ pub enum Scope {
     Macrolanguage,
     /// A special code (for example for undetermined or multiple languages).
     Special,
+}
+
+impl Scope {
+    const fn from_data(scope: data::Scope) -> Self {
+        match scope {
+            data::Scope::Individual => Self::Individual,
+            data::Scope::Macrolanguage => Self::Macrolanguage,
+            data::Scope::Special => Self::Special,
+            // One from later data, which this version has no variant for.
+            _ => Self::Special,
+        }
+    }
 }
 
 /// The type of an ISO 639 [`Entry`].
@@ -54,18 +70,49 @@ pub enum Type {
     Special,
 }
 
+impl Type {
+    const fn from_data(ty: data::Type) -> Self {
+        match ty {
+            data::Type::Living => Self::Living,
+            data::Type::Extinct => Self::Extinct,
+            data::Type::Historical => Self::Historical,
+            data::Type::Constructed => Self::Constructed,
+            data::Type::Special => Self::Special,
+            // One from later data, which this version has no variant for.
+            _ => Self::Special,
+        }
+    }
+}
+
 /// A single ISO 639 language in the table.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-#[non_exhaustive]
-pub struct Entry {
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Entry(&'static data::Entry);
+
+impl Entry {
     /// The 3-letter ISO 639-3 code, the primary identifier for this language.
-    pub id: &'static str,
+    #[inline]
+    pub const fn id(&self) -> &'static str {
+        self.0.id
+    }
+
     /// The 3-letter ISO 639-2/B (bibliographic) code, when one exists.
-    pub part2b: Option<&'static str>,
+    #[inline]
+    pub const fn part2b(&self) -> Option<&'static str> {
+        self.0.part2b
+    }
+
     /// The 3-letter ISO 639-2/T (terminological) code, when one exists.
-    pub part2t: Option<&'static str>,
+    #[inline]
+    pub const fn part2t(&self) -> Option<&'static str> {
+        self.0.part2t
+    }
+
     /// The 2-letter ISO 639-1 code, when one exists.
-    pub part1: Option<&'static str>,
+    #[inline]
+    pub const fn part1(&self) -> Option<&'static str> {
+        self.0.part1
+    }
+
     /// The ISO 3166-1 alpha-2 code of a country whose flag can stand for this
     /// language, when one is mapped.
     ///
@@ -74,24 +121,47 @@ pub struct Entry {
     /// countries and a flag stands for none of them exactly. Every code here
     /// is in [`koine::country`](crate#features), but whether an app has a
     /// flag to draw for it is the app's to check.
-    pub flag: Option<&'static str>,
+    #[inline]
+    pub const fn flag(&self) -> Option<&'static str> {
+        self.0.flag
+    }
+
     /// The scope of this entry.
-    pub scope: Scope,
+    #[inline]
+    pub const fn scope(&self) -> Scope {
+        Scope::from_data(self.0.scope)
+    }
+
     /// The type of this entry.
-    pub ty: Type,
+    #[inline]
+    pub const fn ty(&self) -> Type {
+        Type::from_data(self.0.ty)
+    }
+
     /// The English reference name of the language.
-    pub name: &'static str,
+    #[inline]
+    pub const fn name(&self) -> &'static str {
+        self.0.name
+    }
+
     /// A free-form comment about the entry, when present.
-    pub comment: Option<&'static str>,
+    #[inline]
+    pub const fn comment(&self) -> Option<&'static str> {
+        self.0.comment
+    }
 }
 
-#[allow(clippy::match_like_matches_macro)]
-#[rustfmt::skip]
-mod generated;
-use generated::ENTRIES;
+impl fmt::Debug for Entry {
+    #[inline]
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.0.fmt(f)
+    }
+}
 
 /// Whether the given bytes are an ISO 639-3 code in the table (three
 /// lowercase ASCII letters).
+///
+/// # Examples
 ///
 /// ```
 /// assert!(koine::language::is_valid_id(b"eng"));
@@ -99,43 +169,49 @@ use generated::ENTRIES;
 /// assert!(!koine::language::is_valid_id(b"zzz"));
 /// ```
 pub const fn is_valid_id(id: &[u8]) -> bool {
-    generated::is_valid_id(id)
+    data::is_valid_id(id)
 }
 
 /// Look up an [`Entry`] by its 2-letter ISO 639-1 code [`Entry::part1`].
 ///
+/// # Examples
+///
 /// ```
 /// let english = koine::language::by_part1("en").unwrap();
-/// assert_eq!(english.id, "eng");
-/// assert_eq!(english.name, "English");
+/// assert_eq!(english.id(), "eng");
+/// assert_eq!(english.name(), "English");
 ///
 /// assert!(koine::language::by_part1("zz").is_none());
 /// ```
-pub fn by_part1(part1: &str) -> Option<&'static Entry> {
-    generated::BY_PART1.get(part1).and_then(|&i| ENTRIES.get(i))
+pub fn by_part1(part1: &str) -> Option<Entry> {
+    data::by_part1(part1).map(Entry)
 }
 
 /// Look up an [`Entry`] by its 3-letter ISO 639-3 code [`Entry::id`].
 ///
+/// # Examples
+///
 /// ```
 /// let english = koine::language::by_id("eng").unwrap();
-/// assert_eq!(english.part1, Some("en"));
-/// assert_eq!(english.name, "English");
+/// assert_eq!(english.part1(), Some("en"));
+/// assert_eq!(english.name(), "English");
 ///
 /// assert!(koine::language::by_id("zzz").is_none());
 /// ```
-pub fn by_id(id: &str) -> Option<&'static Entry> {
-    generated::BY_ID.get(id).and_then(|&i| ENTRIES.get(i))
+pub fn by_id(id: &str) -> Option<Entry> {
+    data::by_id(id).map(Entry)
 }
 
 /// Iterate over every [`Entry`], ordered by ISO 639-3 code.
 ///
+/// # Examples
+///
 /// ```
-/// assert!(koine::language::iter().any(|lang| lang.id == "eng"));
-/// assert!(koine::language::iter().is_sorted_by_key(|lang| lang.id));
+/// assert!(koine::language::iter().any(|lang| lang.id() == "eng"));
+/// assert!(koine::language::iter().is_sorted_by_key(|lang| lang.id()));
 /// ```
-pub fn iter() -> impl ExactSizeIterator<Item = &'static Entry> {
-    ENTRIES.iter()
+pub fn iter() -> impl ExactSizeIterator<Item = Entry> {
+    data::entries().iter().map(Entry)
 }
 
 /// Iterate over each distinct [`Entry::flag`] country once, as uppercase
@@ -143,19 +219,21 @@ pub fn iter() -> impl ExactSizeIterator<Item = &'static Entry> {
 ///
 /// These are the flags an app needs to draw every language that has one.
 ///
+/// # Examples
+///
 /// ```
 /// let flags: Vec<_> = koine::language::flags().collect();
 /// assert!(flags.contains(&"US"));
 /// assert!(flags.is_sorted());
 ///
 /// for language in koine::language::iter() {
-///     if let Some(flag) = language.flag {
+///     if let Some(flag) = language.flag() {
 ///         assert!(flags.contains(&flag));
 ///     }
 /// }
 /// ```
 pub fn flags() -> impl ExactSizeIterator<Item = &'static str> {
-    generated::FLAGS.iter().copied()
+    data::flags().iter().copied()
 }
 
 define_code! {
@@ -167,7 +245,9 @@ define_code! {
     /// a real language.
     ///
     /// It displays as its ISO 639-3 code and parses from an ISO 639-1 or
-    /// ISO 639-3 code in any case:
+    /// ISO 639-3 code in any case.
+    ///
+    /// # Examples
     ///
     /// ```
     /// use koine::Language;
@@ -182,7 +262,9 @@ define_code! {
     /// Error produced when a string cannot be parsed as a [`Language`].
     ///
     /// [`kind`](ParseLanguageErr::kind) says whether the code was unknown or
-    /// not a code at all:
+    /// not a code at all.
+    ///
+    /// # Examples
     ///
     /// ```
     /// use koine::Language;
@@ -211,6 +293,8 @@ define_code! {
     /// If the input is not an ISO 639-3 code in the table, returns
     /// [`Language::DEFAULT`]. Unlike [`Language::from_iso`] it takes no
     /// ISO 639-1 codes, so it can be `const`.
+    ///
+    /// # Examples
     ///
     /// ```
     /// use koine::Language;
@@ -244,6 +328,8 @@ impl Language {
     /// `"default"` has to round-trip. For input that must name a real
     /// language, such as user or browser input, use [`Language::from_code`].
     ///
+    /// # Examples
+    ///
     /// ```
     /// use koine::Language;
     ///
@@ -273,7 +359,7 @@ impl Language {
 
         let bytes = match lower.len() {
             2 => {
-                let Some(&[a, b, c]) = by_part1(lower).map(|e| e.id.as_bytes()) else {
+                let Some(&[a, b, c]) = by_part1(lower).map(|e| e.id().as_bytes()) else {
                     return Err(ParseLanguageErr::unknown());
                 };
 
@@ -294,6 +380,8 @@ impl Language {
     /// Use this for input that must name a real language, such as user or
     /// browser input.
     ///
+    /// # Examples
+    ///
     /// ```
     /// use koine::Language;
     ///
@@ -310,13 +398,15 @@ impl Language {
     /// The table [`Entry`] for this language, or `None` for
     /// [`Language::DEFAULT`].
     ///
+    /// # Examples
+    ///
     /// ```
     /// use koine::Language;
     ///
-    /// assert_eq!(Language::ENG.to_iso().map(|e| e.name), Some("English"));
+    /// assert_eq!(Language::ENG.to_iso().map(|e| e.name()), Some("English"));
     /// assert!(Language::DEFAULT.to_iso().is_none());
     /// ```
-    pub fn to_iso(&self) -> Option<&'static Entry> {
+    pub fn to_iso(&self) -> Option<Entry> {
         if self.is_default() {
             return None;
         }
@@ -326,11 +416,13 @@ impl Language {
 
     /// The 3-letter ISO 639-3 code, or `None` for [`Language::DEFAULT`].
     pub fn to_id(&self) -> Option<&'static str> {
-        self.to_iso().map(|e| e.id)
+        self.to_iso().map(|e| e.id())
     }
 
     /// The 2-letter ISO 639-1 code, or `None` for [`Language::DEFAULT`] and
     /// languages without one.
+    ///
+    /// # Examples
     ///
     /// ```
     /// use koine::Language;
@@ -339,12 +431,14 @@ impl Language {
     /// assert_eq!(Language::UND.to_part1(), None);
     /// ```
     pub fn to_part1(&self) -> Option<&'static str> {
-        self.to_iso()?.part1
+        self.to_iso()?.part1()
     }
 
     /// The short code a [`Locale`](crate::Locale) is written with: the
     /// 2-letter ISO 639-1 code where there is one, else the 3-letter ISO 639-3
     /// code, as BCP 47 language tags use. `None` for [`Language::DEFAULT`].
+    ///
+    /// # Examples
     ///
     /// ```
     /// use koine::Language;
@@ -355,10 +449,12 @@ impl Language {
     /// ```
     pub fn to_tag(&self) -> Option<&'static str> {
         let entry = self.to_iso()?;
-        Some(entry.part1.unwrap_or(entry.id))
+        Some(entry.part1().unwrap_or(entry.id()))
     }
 
     /// The English reference name, or `None` for [`Language::DEFAULT`].
+    ///
+    /// # Examples
     ///
     /// ```
     /// use koine::Language;
@@ -368,7 +464,7 @@ impl Language {
     /// assert_eq!(Language::DEFAULT.name(), None);
     /// ```
     pub fn name(&self) -> Option<&'static str> {
-        Some(self.to_iso()?.name)
+        Some(self.to_iso()?.name())
     }
 }
 
@@ -387,6 +483,8 @@ impl Entry {
     /// Every entry in the table holds a valid ISO 639-3 code, so unlike
     /// parsing [`Entry::id`] this cannot fail.
     ///
+    /// # Examples
+    ///
     /// ```
     /// use koine::Language;
     ///
@@ -396,25 +494,25 @@ impl Entry {
     /// ```
     #[inline]
     pub const fn to_language(&self) -> Language {
-        match *self.id.as_bytes() {
+        match *self.id().as_bytes() {
             [a, b, c] => Language::from_raw_unchecked([a, b, c, 0]),
             _ => Language::DEFAULT,
         }
     }
 }
 
-impl From<&Entry> for Language {
+impl From<Entry> for Language {
     /// The entry's language, as [`Entry::to_language`].
     #[inline]
-    fn from(entry: &Entry) -> Self {
+    fn from(entry: Entry) -> Self {
         entry.to_language()
     }
 }
 
-impl PartialEq<&'static Entry> for Language {
+impl PartialEq<Entry> for Language {
     #[inline]
-    fn eq(&self, other: &&'static Entry) -> bool {
-        self.as_raw_code() == other.id
+    fn eq(&self, other: &Entry) -> bool {
+        self.as_raw_code() == other.id()
     }
 }
 
@@ -436,8 +534,7 @@ mod tests {
     /// `flags` is every distinct entry flag once, in alphabetical order.
     #[test]
     fn flags_are_the_distinct_entry_flags() {
-        let expected: alloc::collections::BTreeSet<_> =
-            ENTRIES.iter().filter_map(|e| e.flag).collect();
+        let expected: alloc::collections::BTreeSet<_> = iter().filter_map(|e| e.flag()).collect();
         assert!(flags().eq(expected));
     }
 
@@ -446,15 +543,15 @@ mod tests {
     #[test]
     fn every_part1_language_has_a_flag() {
         for entry in iter() {
-            if entry.part1.is_none() {
+            if entry.part1().is_none() {
                 continue;
             }
 
             assert!(
-                entry.flag.is_some(),
+                entry.flag().is_some(),
                 "language {:?} with ISO 639-1 code {:?} is missing from data/language/to-3166.csv",
-                entry.id,
-                entry.part1
+                entry.id(),
+                entry.part1()
             );
         }
     }
@@ -463,11 +560,11 @@ mod tests {
     #[test]
     fn every_flag_is_a_country() {
         for entry in iter() {
-            if let Some(flag) = entry.flag {
+            if let Some(flag) = entry.flag() {
                 assert!(
                     crate::country::by_alpha2(flag).is_some(),
                     "{flag:?} of {:?} is not a country",
-                    entry.id
+                    entry.id()
                 );
             }
         }
@@ -478,7 +575,7 @@ mod tests {
         for entry in iter() {
             let language = entry.to_language();
             assert!(!language.is_default(), "{entry:?}");
-            assert_eq!(language, Language::new(entry.id.as_bytes()));
+            assert_eq!(language, Language::new(entry.id().as_bytes()));
             assert_eq!(language, entry);
             assert_eq!(language.to_iso(), Some(entry));
         }
@@ -488,7 +585,7 @@ mod tests {
     fn round_trips_through_its_string() {
         for entry in iter().step_by(97) {
             let language = entry.to_language();
-            assert_eq!(language.as_str(), entry.id);
+            assert_eq!(language.as_str(), entry.id());
             assert_eq!(language.to_string().parse::<Language>(), Ok(language));
         }
 

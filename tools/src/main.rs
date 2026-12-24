@@ -1,7 +1,8 @@
 //! Downloads koine's vendored source data and regenerates its tables.
 //!
 //! Updating koine's data is: `cargo run -p tools -- download`, then
-//! `cargo run -p tools`, then review the diff. `data/language/to-3166.csv` is
+//! `cargo run -p tools`, then review the diff. When a table changes, that
+//! also raises the patch version of koine-data and dates it today. `data/language/to-3166.csv` is
 //! maintained by hand; no command here ever writes it.
 
 use std::fs::{self, File};
@@ -17,6 +18,12 @@ use self::error::{Message, Result};
 mod cldr;
 mod error;
 mod generate;
+mod index;
+// The lookup of koine-data, to build its indexes with the same hash.
+#[allow(dead_code)]
+#[path = "../../koine-data/src/phf.rs"]
+mod phf;
+mod version;
 
 // Vendored source data, downloaded by the `download*` commands.
 const LANGUAGES_TAB: &str = "data/language/iso-639-3.tab";
@@ -26,14 +33,19 @@ const CLDR_DIR: &str = "data/cldr";
 // Hand-maintained source data. Read by the regenerate step, never written.
 const LANGUAGES_TO_3166: &str = "data/language/to-3166.csv";
 
-// Generated, committed table modules.
-const LANGUAGE_GENERATED: &str = "src/language/generated.rs";
-const COUNTRY_GENERATED: &str = "src/country/generated.rs";
-const SCRIPT_GENERATED: &str = "src/script/generated.rs";
-const LOCALE_GENERATED: &str = "src/locale/generated.rs";
-const DEFAULTS_GENERATED: &str = "src/defaults/generated.rs";
-const DATES_GENERATED: &str = "src/dates/generated.rs";
-const DATE_NAMES_GENERATED: &str = "src/dates/names/generated.rs";
+/// Its version is raised when a table changes.
+const DATA_MANIFEST: &str = "koine-data/Cargo.toml";
+
+// Generated, committed table modules, all in `DATA_SRC`.
+const DATA_SRC: &str = "koine-data/src/";
+const LANGUAGE_GENERATED: &str = "koine-data/src/language/generated.rs";
+const COUNTRY_GENERATED: &str = "koine-data/src/country/generated.rs";
+const REGION_GENERATED: &str = "koine-data/src/region/generated.rs";
+const SCRIPT_GENERATED: &str = "koine-data/src/script/generated.rs";
+const LOCALE_GENERATED: &str = "koine-data/src/locale/generated.rs";
+const DEFAULTS_GENERATED: &str = "koine-data/src/defaults/generated.rs";
+const DATES_GENERATED: &str = "koine-data/src/dates/generated.rs";
+const DATE_NAMES_GENERATED: &str = "koine-data/src/dates/names/generated.rs";
 
 /// Download koine's vendored source data and regenerate its tables. With no
 /// subcommand it regenerates every table from the committed data files.
@@ -57,17 +69,19 @@ struct Cli {
 enum Command {
     /// Regenerate every table from the committed data files (the default).
     Generate,
-    /// Regenerate `src/language/generated.rs`.
+    /// Regenerate `koine-data/src/language/generated.rs`.
     Language,
-    /// Regenerate `src/country/generated.rs`.
+    /// Regenerate `koine-data/src/country/generated.rs`.
     Country,
-    /// Regenerate `src/script/generated.rs`.
+    /// Regenerate `koine-data/src/region/generated.rs`.
+    Region,
+    /// Regenerate `koine-data/src/script/generated.rs`.
     Script,
-    /// Regenerate `src/locale/generated.rs`.
+    /// Regenerate `koine-data/src/locale/generated.rs`.
     Locale,
-    /// Regenerate `src/defaults/generated.rs`.
+    /// Regenerate `koine-data/src/defaults/generated.rs`.
     Defaults,
-    /// Regenerate `src/dates/generated.rs` and `src/dates/names/generated.rs`.
+    /// Regenerate `koine-data/src/dates/generated.rs` and `koine-data/src/dates/names/generated.rs`.
     Dates,
     /// Download the ISO 639-3 table into `data/language/iso-639-3.tab`.
     DownloadLanguages,
@@ -98,12 +112,14 @@ fn run() -> Result<()> {
         cldr_dir: &cldr_dir,
         check: cli.check,
         stale: Vec::new(),
+        tables_changed: false,
     };
 
     match &cli.command {
         None | Some(Command::Generate) => {
             generate_language(&mut out, cli.mapping_path.as_deref())?;
             generate_country(&mut out)?;
+            generate_region(&mut out)?;
             generate_script(&mut out)?;
             generate_locale(&mut out)?;
             generate_defaults(&mut out)?;
@@ -111,6 +127,7 @@ fn run() -> Result<()> {
         }
         Some(Command::Language) => generate_language(&mut out, cli.mapping_path.as_deref())?,
         Some(Command::Country) => generate_country(&mut out)?,
+        Some(Command::Region) => generate_region(&mut out)?,
         Some(Command::Script) => generate_script(&mut out)?,
         Some(Command::Locale) => generate_locale(&mut out)?,
         Some(Command::Defaults) => generate_defaults(&mut out)?,
@@ -120,6 +137,15 @@ fn run() -> Result<()> {
         Some(Command::Download) => {
             download_languages(&mut out)?;
             download_cldr(&mut out)?;
+        }
+    }
+
+    if out.tables_changed {
+        let today = jiff::ZonedDateTime::now().strftime("%Y%m%d").to_string();
+
+        if let Some((manifest, version)) = version::raise(&out.read(DATA_MANIFEST)?, &today)? {
+            out.write(DATA_MANIFEST, &manifest)?;
+            _ = writeln!(io::stdout(), "Raised koine-data to {version}");
         }
     }
 
@@ -170,6 +196,11 @@ fn generate_country(out: &mut Output<'_>) -> Result<()> {
     out.write(COUNTRY_GENERATED, &generate::country_module(&countries)?)
 }
 
+fn generate_region(out: &mut Output<'_>) -> Result<()> {
+    let regions = regions(out)?;
+    out.write(REGION_GENERATED, &generate::region_module(&regions)?)
+}
+
 fn generate_script(out: &mut Output<'_>) -> Result<()> {
     let scripts = cldr::scripts(&out.read_cldr(cldr::ENGLISH)?)?;
     out.write(SCRIPT_GENERATED, &generate::script_module(&scripts)?)
@@ -177,29 +208,34 @@ fn generate_script(out: &mut Output<'_>) -> Result<()> {
 
 fn generate_locale(out: &mut Output<'_>) -> Result<()> {
     let languages = generate::language_codes(&out.read(LANGUAGES_TAB)?)?;
-    let countries = countries(out)?;
+    let regions = regions(out)?;
     let listing = out.read_cldr(cldr::MAIN_LOCALES)?;
 
     out.write(
         LOCALE_GENERATED,
-        &generate::locale_module(&listing, &languages, &countries)?,
+        &generate::locale_module(&listing, &languages, &regions)?,
     )
 }
 
 fn generate_defaults(out: &mut Output<'_>) -> Result<()> {
     let languages = generate::language_codes(&out.read(LANGUAGES_TAB)?)?;
-    let countries = countries(out)?;
-    let supplemental = out.read_cldr(cldr::SUPPLEMENTAL_DATA)?;
+    let regions = regions(out)?;
 
     out.write(
         DEFAULTS_GENERATED,
-        &generate::defaults_module(&supplemental, &languages, &countries)?,
+        &generate::defaults_module(
+            &out.read_cldr(cldr::SUPPLEMENTAL_DATA)?,
+            &out.read_cldr(cldr::LIKELY_SUBTAGS)?,
+            &out.read_cldr(cldr::MAIN_LOCALES)?,
+            &languages,
+            &regions,
+        )?,
     )
 }
 
 fn generate_dates(out: &mut Output<'_>) -> Result<()> {
     let languages = generate::language_codes(&out.read(LANGUAGES_TAB)?)?;
-    let countries = countries(out)?;
+    let regions = regions(out)?;
 
     out.write(
         DATES_GENERATED,
@@ -209,7 +245,7 @@ fn generate_dates(out: &mut Output<'_>) -> Result<()> {
             &out.read_cldr(cldr::SUPPLEMENTAL_DATA)?,
             &out.read_cldr(cldr::LIKELY_SUBTAGS)?,
             &languages,
-            &countries,
+            &regions,
         )?,
     )?;
 
@@ -222,8 +258,16 @@ fn generate_dates(out: &mut Output<'_>) -> Result<()> {
             &out.read_cldr(cldr::SUPPLEMENTAL_DATA)?,
             &out.read_cldr(cldr::LIKELY_SUBTAGS)?,
             &languages,
-            &countries,
+            &regions,
         )?,
+    )
+}
+
+/// The regions of the vendored CLDR data.
+fn regions(out: &Output<'_>) -> Result<generate::Regions> {
+    cldr::regions(
+        &out.read_cldr(cldr::REGION_VALIDITY)?,
+        &out.read_cldr(cldr::ENGLISH)?,
     )
 }
 
@@ -267,6 +311,8 @@ fn download_cldr(out: &mut Output<'_>) -> Result<()> {
     )
     .context(Message::DownloadedCldr)?;
 
+    cldr::regions(find(cldr::REGION_VALIDITY)?, find(cldr::ENGLISH)?)
+        .context(Message::DownloadedCldr)?;
     cldr::likely_scripts(find(cldr::LIKELY_SUBTAGS)?).context(Message::DownloadedCldr)?;
     cldr::scripts(find(cldr::ENGLISH)?).context(Message::DownloadedCldr)?;
     cldr::date_pattern_rows(find(cldr::DATE_PATTERNS)?).context(Message::DownloadedCldr)?;
@@ -303,6 +349,8 @@ struct Output<'a> {
     /// Record out-of-date files in `stale` instead of writing them.
     check: bool,
     stale: Vec<String>,
+    /// Whether a generated table was written.
+    tables_changed: bool,
 }
 
 impl Output<'_> {
@@ -350,6 +398,7 @@ impl Output<'_> {
         }
 
         fs::write(&path, body).with_context(|| Message::Writing(path.clone()))?;
+        self.tables_changed |= relative.starts_with(DATA_SRC);
         _ = writeln!(io::stdout(), "Wrote {relative}");
         Ok(())
     }

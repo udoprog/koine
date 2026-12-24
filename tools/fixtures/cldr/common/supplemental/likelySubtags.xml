@@ -4,6 +4,10 @@
 <supplementalData>
 	<version number="$Revision$"/>
 	<likelySubtags>
+		<likelySubtag from="en" to="en_Latn_US"/>
+		<likelySubtag from="en_Shaw" to="en_Shaw_419"/>
+		<likelySubtag from="tpi" to="tpi_Latn_419"/>
+		<likelySubtag from="sv" to="sv_Latn_SE"/>
 		<likelySubtag from="sr" to="sr_Cyrl_RS"/>
 		<likelySubtag from="sr_ME" to="sr_Latn_ME"/>
 		<likelySubtag from="zh" to="zh_Hans_CN"/>

@@ -34,11 +34,30 @@ pub(crate) mod case {
     }
 }
 
-/// Define a code type stored as exactly `letters` ASCII letters padded with
-/// `0` to four bytes, where the all-zero value is the `DEFAULT` sentinel.
+/// Whether `raw` is `digits` ASCII digits padded with `0`.
+#[allow(dead_code)]
+pub(crate) const fn is_digits(raw: [u8; 4], digits: usize) -> bool {
+    let mut rest = raw.as_slice();
+    let mut n = 0;
+
+    while let [b, tail @ ..] = rest {
+        if n < digits && !b.is_ascii_digit() || n >= digits && *b != 0 {
+            return false;
+        }
+
+        rest = tail;
+        n += 1;
+    }
+
+    true
+}
+
+/// Define a code type stored as exactly `letters` ASCII letters, or `digits`
+/// ASCII digits where given, padded with `0` to four bytes, where the all-zero
+/// value is the `DEFAULT` sentinel.
 ///
-/// The defining module provides `parse`, which `FromStr`, serde and musli
-/// decoding parse through, and a `Debug` implementation.
+/// The defining module provides `parse`, which `FromStr` and, through `decode`,
+/// serde and musli parse with, and a `Debug` implementation.
 #[allow(unused_macros)]
 macro_rules! define_code {
     (
@@ -55,7 +74,7 @@ macro_rules! define_code {
         }
         $(#[$new_meta:meta])*
         const fn new valid by $valid:path;
-        letters $letters:literal;
+        letters $letters:literal $(or digits $digits:literal)?;
         case $to_case:ident, $is_case:ident;
         expecting $expecting:literal;
         stored error $stored_msg:literal;
@@ -151,15 +170,21 @@ macro_rules! define_code {
             }
 
             /// Build from the raw representation checking only its shape:
-            /// the code's number of letters in the stored case followed by
-            /// zero padding, or all zero for `DEFAULT`. A code missing from
-            /// the current tables is kept.
+            /// the code's number of letters in the stored case, or of digits,
+            /// followed by zero padding, or all zero for `DEFAULT`. A code
+            /// missing from the current tables is kept.
             #[allow(dead_code)]
             #[inline]
             pub(crate) const fn from_raw_shape(bytes: [u8; 4]) -> Option<Self> {
                 if matches!(bytes, [0, 0, 0, 0]) {
                     return Some(Self::DEFAULT);
                 }
+
+                $(
+                    if $crate::macros::is_digits(bytes, $digits) {
+                        return Some(Self(bytes));
+                    }
+                )?
 
                 let mut rest = bytes.as_slice();
                 let mut n = 0;
@@ -192,7 +217,7 @@ macro_rules! define_code {
                 Self(bytes)
             }
 
-            /// The raw byte-wise representation: the code's ASCII letters
+            /// The raw byte-wise representation: the code's ASCII characters
             /// padded with `0`, all zero for `DEFAULT`.
             #[inline]
             pub const fn to_raw(&self) -> [u8; 4] {
@@ -225,7 +250,7 @@ macro_rules! define_code {
             fn as_raw_code(&self) -> &str {
                 let code = self.0.split(|&b| b == 0).next().unwrap_or_default();
 
-                // SAFETY: Every constructor only stores ASCII letters and
+                // SAFETY: Every constructor only stores ASCII and
                 // zero padding.
                 unsafe { ::core::str::from_utf8_unchecked(code) }
             }
@@ -236,8 +261,28 @@ macro_rules! define_code {
                 matches!(self.0, [0, 0, 0, 0])
             }
 
+            /// As `parse`, but keeping a code of the stored form that is
+            /// missing from the current tables, for reading back what was
+            /// serialized with others.
+            #[allow(dead_code)]
+            pub(crate) fn decode(code: &str) -> Result<Self, $err> {
+                let error = match Self::parse(code) {
+                    Err(error) if matches!(error.kind, $kind::Unknown) => error,
+                    result => return result,
+                };
+
+                let mut raw = [0; 4];
+
+                for (n, (b, o)) in code.trim().bytes().zip(&mut raw).enumerate() {
+                    *o = $crate::macros::case::$to_case(n, b);
+                }
+
+                Self::from_raw_shape(raw).ok_or(error)
+            }
+
             /// Copy `input` into `buf` with normalized case, or `None` if it
             /// is too long or not alphabetic.
+            #[allow(dead_code)]
             fn normalize<'a>(buf: &'a mut [u8; 4], input: &str) -> Option<&'a str> {
                 let bytes = input.as_bytes();
                 let out = buf.get_mut(..bytes.len())?;
@@ -282,6 +327,8 @@ macro_rules! define_code {
             }
         }
 
+        /// From the string form, keeping a well-formed code that is missing from the
+        /// tables; see [Serialization](crate#serialization).
         #[cfg(feature = "serde")]
         #[cfg_attr(koine_docsrs, doc(cfg(feature = "serde")))]
         impl<'de> ::serde::Deserialize<'de> for $name {
@@ -308,7 +355,7 @@ macro_rules! define_code {
                     where
                         E: ::serde::de::Error,
                     {
-                        v.parse().map_err(::serde::de::Error::custom)
+                        $name::decode(v).map_err(::serde::de::Error::custom)
                     }
                 }
 
@@ -401,6 +448,8 @@ macro_rules! code_musli {
             }
         }
 
+        /// From the string form, keeping a well-formed code that is missing from the
+        /// tables; see [Serialization](crate#serialization).
         #[cfg(feature = $feature)]
         #[cfg_attr(koine_docsrs, doc(cfg(feature = $feature)))]
         impl<'de, M, A> ::$musli::Decode<'de, M, A> for $name
@@ -412,7 +461,10 @@ macro_rules! code_musli {
             where
                 D: ::$musli::Decoder<'de, Mode = M, Allocator = A>,
             {
-                ::$musli::display::decode(decoder)
+                let cx = decoder.cx();
+                decoder.decode_unsized(|code: &str| {
+                    $name::decode(code).map_err(|error| ::$musli::Context::message(cx, error))
+                })
             }
         }
     };

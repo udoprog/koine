@@ -47,6 +47,10 @@
 			<territory type="US">United States</territory>
 			<territory type="US" alt="short">US</territory>
 			<territory type="XK">Kosovo</territory>
+			<territory type="202">Sub-Saharan Africa</territory>
+			<territory type="419">Latin America</territory>
+			<territory type="EU">European Union</territory>
+			<territory type="UN">United Nations</territory>
 		</territories>
 	</localeDisplayNames>
 </ldml>

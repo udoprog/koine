@@ -1,14 +1,16 @@
-//! Regional conventions of countries and locales, from [Unicode CLDR]: the
+//! Conventions of countries, other regions and locales, from [Unicode CLDR]: the
 //! first day of the week, the weekend, the minimum days in the first week of
 //! the year, the preferred hour cycle, the measurement system and the paper
 //! size.
 //!
-//! A country without data of its own gets the world (`001`) value, as
+//! A region without data of its own gets the world (`001`) value, as
 //! [UTS #35] specifies, and so do [`Country::DEFAULT`] and a [`Locale`]
-//! without a country. See [Data sources](crate#data-sources).
+//! without a region. See [Data sources](crate#data-sources).
 //!
 //! [Unicode CLDR]: https://cldr.unicode.org
 //! [UTS #35]: https://www.unicode.org/reports/tr35/tr35-dates.html#Week_Data
+//!
+//! # Examples
 //!
 //! ```
 //! use koine::Country;
@@ -28,11 +30,8 @@
 
 #[cfg(feature = "locale")]
 use crate::Locale;
-use crate::country::Country;
-
-#[allow(clippy::match_like_matches_macro)]
-#[rustfmt::skip]
-mod generated;
+use crate::{Country, Region};
+use koine_data::defaults as data;
 
 pub use crate::weekday::Weekday;
 
@@ -57,7 +56,21 @@ pub enum HourCycle {
 }
 
 impl HourCycle {
+    const fn from_data(cycle: data::HourCycle) -> Self {
+        match cycle {
+            data::HourCycle::H11 => Self::H11,
+            data::HourCycle::H12 => Self::H12,
+            data::HourCycle::H23 => Self::H23,
+            data::HourCycle::H24 => Self::H24,
+            // One from later data, which this version has no variant for: the
+            // value of the world.
+            _ => Self::H23,
+        }
+    }
+
     /// Whether this is a 12-hour clock with AM and PM.
+    ///
+    /// # Examples
     ///
     /// ```
     /// use koine::defaults::HourCycle;
@@ -86,6 +99,19 @@ pub enum MeasurementSystem {
     Uk,
 }
 
+impl MeasurementSystem {
+    const fn from_data(system: data::MeasurementSystem) -> Self {
+        match system {
+            data::MeasurementSystem::Metric => Self::Metric,
+            data::MeasurementSystem::Us => Self::Us,
+            data::MeasurementSystem::Uk => Self::Uk,
+            // One from later data, which this version has no variant for: the
+            // value of the world.
+            _ => Self::Metric,
+        }
+    }
+}
+
 /// A paper size.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[non_exhaustive]
@@ -96,14 +122,93 @@ pub enum PaperSize {
     UsLetter,
 }
 
-const fn alpha2(country: Country) -> [u8; 2] {
-    let [a, b, ..] = country.to_raw();
-    [a, b]
+impl PaperSize {
+    const fn from_data(size: data::PaperSize) -> Self {
+        match size {
+            data::PaperSize::A4 => Self::A4,
+            data::PaperSize::UsLetter => Self::UsLetter,
+            // One from later data, which this version has no variant for: the
+            // value of the world.
+            _ => Self::A4,
+        }
+    }
+}
+
+/// Call `$f` with the code of a region, empty for `DEFAULT`.
+macro_rules! by_code {
+    ($region:expr, $f:expr $(, $part:expr)*) => {
+        match $region.to_raw() {
+            [0, ..] => $f($($part,)* &[]),
+            [a, b, 0, _] => $f($($part,)* &[a, b]),
+            [a, b, c, _] => $f($($part,)* &[a, b, c]),
+        }
+    };
+}
+
+#[cfg_attr(koine_docsrs, doc(cfg(feature = "defaults")))]
+impl Region {
+    /// The first day of the week.
+    #[inline]
+    pub const fn first_day_of_week(&self) -> Weekday {
+        Weekday::from_data(by_code!(self, data::first_day))
+    }
+
+    /// The minimum days in the first week of the year, as
+    /// [`Country::min_days_in_first_week`].
+    #[inline]
+    pub const fn min_days_in_first_week(&self) -> u8 {
+        by_code!(self, data::min_days)
+    }
+
+    /// The first and last day of the weekend.
+    #[inline]
+    pub const fn weekend(&self) -> (Weekday, Weekday) {
+        (
+            Weekday::from_data(by_code!(self, data::weekend_start)),
+            Weekday::from_data(by_code!(self, data::weekend_end)),
+        )
+    }
+
+    /// The preferred hour cycle.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use koine::Region;
+    /// use koine::defaults::HourCycle;
+    ///
+    /// assert_eq!(Region::LATIN_AMERICA.hour_cycle(), HourCycle::H12);
+    /// assert_eq!(Region::WORLD.hour_cycle(), HourCycle::H23);
+    /// ```
+    #[inline]
+    pub const fn hour_cycle(&self) -> HourCycle {
+        HourCycle::from_data(by_code!(self, data::hour_cycle))
+    }
+
+    /// The measurement system.
+    #[inline]
+    pub const fn measurement_system(&self) -> MeasurementSystem {
+        MeasurementSystem::from_data(by_code!(self, data::measurement_system))
+    }
+
+    /// The system used for temperatures, as [`Country::temperature_system`].
+    #[inline]
+    pub const fn temperature_system(&self) -> MeasurementSystem {
+        MeasurementSystem::from_data(by_code!(self, data::temperature_system))
+    }
+
+    /// The paper size.
+    #[inline]
+    pub const fn paper_size(&self) -> PaperSize {
+        PaperSize::from_data(by_code!(self, data::paper_size))
+    }
 }
 
 #[cfg_attr(koine_docsrs, doc(cfg(feature = "defaults")))]
 impl Country {
     /// The first day of the week.
+    ///
+    /// # Examples
     ///
     /// ```
     /// use koine::Country;
@@ -114,12 +219,14 @@ impl Country {
     /// ```
     #[inline]
     pub const fn first_day_of_week(&self) -> Weekday {
-        generated::first_day(&alpha2(*self))
+        self.to_region().first_day_of_week()
     }
 
     /// The minimum number of days of a week in a year for it to count as
     /// that year's first week: 4 gives ISO 8601 week numbers, 1 makes the
     /// week holding January 1st the first.
+    ///
+    /// # Examples
     ///
     /// ```
     /// use koine::Country;
@@ -129,10 +236,12 @@ impl Country {
     /// ```
     #[inline]
     pub const fn min_days_in_first_week(&self) -> u8 {
-        generated::min_days(&alpha2(*self))
+        self.to_region().min_days_in_first_week()
     }
 
     /// The first and last day of the weekend.
+    ///
+    /// # Examples
     ///
     /// ```
     /// use koine::Country;
@@ -143,14 +252,12 @@ impl Country {
     /// ```
     #[inline]
     pub const fn weekend(&self) -> (Weekday, Weekday) {
-        let alpha2 = alpha2(*self);
-        (
-            generated::weekend_start(&alpha2),
-            generated::weekend_end(&alpha2),
-        )
+        self.to_region().weekend()
     }
 
     /// The preferred hour cycle.
+    ///
+    /// # Examples
     ///
     /// ```
     /// use koine::Country;
@@ -161,10 +268,12 @@ impl Country {
     /// ```
     #[inline]
     pub const fn hour_cycle(&self) -> HourCycle {
-        generated::hour_cycle(&alpha2(*self))
+        self.to_region().hour_cycle()
     }
 
     /// The measurement system.
+    ///
+    /// # Examples
     ///
     /// ```
     /// use koine::Country;
@@ -176,12 +285,14 @@ impl Country {
     /// ```
     #[inline]
     pub const fn measurement_system(&self) -> MeasurementSystem {
-        generated::measurement_system(&alpha2(*self))
+        self.to_region().measurement_system()
     }
 
     /// The system used for temperatures, which CLDR overrides for some
     /// countries: Liberia and Myanmar use Celsius, Belize and the Bahamas
     /// Fahrenheit.
+    ///
+    /// # Examples
     ///
     /// ```
     /// use koine::Country;
@@ -193,10 +304,12 @@ impl Country {
     /// ```
     #[inline]
     pub const fn temperature_system(&self) -> MeasurementSystem {
-        generated::temperature_system(&alpha2(*self))
+        self.to_region().temperature_system()
     }
 
     /// The paper size.
+    ///
+    /// # Examples
     ///
     /// ```
     /// use koine::Country;
@@ -207,53 +320,59 @@ impl Country {
     /// ```
     #[inline]
     pub const fn paper_size(&self) -> PaperSize {
-        generated::paper_size(&alpha2(*self))
+        self.to_region().paper_size()
     }
 }
 
 #[cfg(feature = "locale")]
 #[cfg_attr(koine_docsrs, doc(cfg(all(feature = "defaults", feature = "locale"))))]
 impl Locale {
-    /// The first day of the week of the locale's country.
+    /// The first day of the week of the locale's region.
     #[inline]
     pub const fn first_day_of_week(&self) -> Weekday {
-        self.country().first_day_of_week()
+        self.region().first_day_of_week()
     }
 
     /// The minimum days in the first week of the year of the locale's
-    /// country, as [`Country::min_days_in_first_week`].
+    /// region, as [`Country::min_days_in_first_week`].
     #[inline]
     pub const fn min_days_in_first_week(&self) -> u8 {
-        self.country().min_days_in_first_week()
+        self.region().min_days_in_first_week()
     }
 
-    /// The first and last day of the weekend of the locale's country.
+    /// The first and last day of the weekend of the locale's region.
     #[inline]
     pub const fn weekend(&self) -> (Weekday, Weekday) {
-        self.country().weekend()
+        self.region().weekend()
     }
 
-    /// The measurement system of the locale's country.
+    /// The measurement system of the locale's region.
     #[inline]
     pub const fn measurement_system(&self) -> MeasurementSystem {
-        self.country().measurement_system()
+        self.region().measurement_system()
     }
 
-    /// The temperature system of the locale's country, as
+    /// The temperature system of the locale's region, as
     /// [`Country::temperature_system`].
     #[inline]
     pub const fn temperature_system(&self) -> MeasurementSystem {
-        self.country().temperature_system()
+        self.region().temperature_system()
     }
 
-    /// The paper size of the locale's country.
+    /// The paper size of the locale's region.
     #[inline]
     pub const fn paper_size(&self) -> PaperSize {
-        self.country().paper_size()
+        self.region().paper_size()
     }
 
     /// The preferred hour cycle: the locale's own where CLDR gives one, else
-    /// its country's.
+    /// its region's.
+    ///
+    /// Without a region it is that of the one CLDR gives as the most likely for
+    /// the language and script, to match the time patterns of the language. The
+    /// other conventions do not assume a region.
+    ///
+    /// # Examples
     ///
     /// ```
     /// use koine::{Country, Locale};
@@ -263,15 +382,23 @@ impl Locale {
     /// let en_ca: Locale = "en-CA".parse()?;
     /// assert_eq!(fr_ca.hour_cycle(), HourCycle::H23);
     /// assert_eq!(en_ca.hour_cycle(), HourCycle::H12);
+    ///
+    /// let en: Locale = "en".parse()?;
+    /// let fr: Locale = "fr".parse()?;
+    /// assert_eq!(en.hour_cycle(), HourCycle::H12);
+    /// assert_eq!(fr.hour_cycle(), HourCycle::H23);
     /// # Ok::<_, koine::locale::ParseLocaleErr>(())
     /// ```
     #[inline]
     pub const fn hour_cycle(&self) -> HourCycle {
         let [a, b, c, _] = self.language().to_raw();
 
-        match generated::locale_hour_cycle(&[a, b, c], &alpha2(self.country())) {
-            Some(cycle) => cycle,
-            None => self.country().hour_cycle(),
+        // Zeros, for no script, are no more in the table than an empty code.
+        let script = self.script().to_raw();
+
+        match by_code!(self.region(), data::locale_hour_cycle, &[a, b, c], &script) {
+            Some(cycle) => HourCycle::from_data(cycle),
+            None => self.region().hour_cycle(),
         }
     }
 }
@@ -331,11 +458,49 @@ mod tests {
         assert_eq!(l("en-IL").hour_cycle(), HourCycle::H23);
         assert_eq!(l("he-IL").hour_cycle(), HourCycle::H23);
         assert_eq!(l("hi-IN").hour_cycle(), HourCycle::H12);
-        assert_eq!(l("en").hour_cycle(), HourCycle::H23);
+        assert_eq!(l("en").hour_cycle(), HourCycle::H12);
+        assert_eq!(l("en-Shaw").hour_cycle(), HourCycle::H23);
+        assert_eq!(l("zh").hour_cycle(), HourCycle::H23);
+        assert_eq!(l("zh-Hant").hour_cycle(), HourCycle::H12);
+        assert_eq!(Locale::DEFAULT.hour_cycle(), HourCycle::H23);
+        assert_eq!(l("en").first_day_of_week(), Weekday::Monday);
+        assert_eq!(l("es-419").hour_cycle(), HourCycle::H12);
+        assert_eq!(l("es-ES").hour_cycle(), HourCycle::H23);
+        assert_eq!(l("en-001").hour_cycle(), HourCycle::H12);
+        assert_eq!(l("en-150").hour_cycle(), HourCycle::H23);
         assert_eq!(l("en-US").first_day_of_week(), Weekday::Sunday);
         assert_eq!(l("en-US").paper_size(), PaperSize::UsLetter);
         assert_eq!(l("en-GB").measurement_system(), MeasurementSystem::Uk);
         assert_eq!(l("en-GB").temperature_system(), MeasurementSystem::Uk);
         assert_eq!(l("en").paper_size(), PaperSize::A4);
+    }
+
+    /// Without a region, the hour cycle is that of the language's time patterns,
+    /// where it has any but those of `root`.
+    #[cfg(feature = "dates")]
+    #[test]
+    fn hour_cycles_match_the_patterns() {
+        use crate::Country;
+        use crate::dates::FormatLength::Short;
+
+        let root = Locale::DEFAULT.time_pattern(Short);
+        let mut twelve = 0;
+
+        for entry in crate::language::iter() {
+            let locale = Locale::new(entry.to_language(), Country::DEFAULT);
+            let pattern = locale.time_pattern(Short);
+
+            // Every other part is quoted text, such as the 'hodź' of hsb.
+            let mut fields = pattern.split('\'').step_by(2);
+
+            if fields.any(|part| part.contains(['h', 'K'])) {
+                assert_eq!(locale.hour_cycle(), HourCycle::H12, "{locale}: {pattern}");
+                twelve += 1;
+            } else if pattern != root {
+                assert_eq!(locale.hour_cycle(), HourCycle::H23, "{locale}: {pattern}");
+            }
+        }
+
+        assert!(twelve > 50, "{twelve}");
     }
 }

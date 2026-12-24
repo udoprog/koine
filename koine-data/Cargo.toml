@@ -1,0 +1,37 @@
+[package]
+name = "koine-data"
+version = "1.0.0+20261224"
+authors = ["John-John Tedro <udoprog@tedro.se>"]
+edition = "2024"
+rust-version = "1.95"
+description = "The generated ISO 639, ISO 3166-1, ISO 15924 and Unicode CLDR tables of the koine crate."
+documentation = "https://docs.rs/koine-data"
+readme = "README.md"
+repository = "https://github.com/udoprog/koine"
+license = "(MIT OR Apache-2.0) AND Unicode-3.0"
+keywords = ["country", "iso3166", "iso639", "language", "locale"]
+categories = ["internationalization", "localization", "no-std", "wasm"]
+# The CLDR license must ship with the tables generated from it.
+include = ["/src/**", "/README.md", "/LICENSE-*", "/Cargo.toml"]
+
+[lints.clippy]
+expect_used = "warn"
+indexing_slicing = "warn"
+panic = "warn"
+string_slice = "warn"
+unwrap_used = "warn"
+
+[package.metadata.docs.rs]
+all-features = true
+
+# Each feature is one table. koine turns on `region` with its `country`, and the
+# others with its feature of the same name.
+[features]
+default = []
+language = []
+country = []
+region = []
+script = []
+locale = []
+defaults = []
+dates = []

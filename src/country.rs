@@ -7,6 +7,8 @@
 //!
 //! [Unicode CLDR]: https://cldr.unicode.org
 //!
+//! # Examples
+//!
 //! ```
 //! use koine::Country;
 //!
@@ -14,55 +16,82 @@
 //! assert_eq!(sweden.to_string(), "SE");
 //!
 //! let entry = sweden.to_iso().unwrap();
-//! assert_eq!(entry.name, "Sweden");
-//! assert_eq!(entry.alpha3, "SWE");
-//! assert_eq!(entry.numeric, 752);
-//! assert_eq!(entry.region.map(|r| r.name), Some("Europe"));
-//! assert_eq!(entry.sub_region.map(|r| r.name), Some("Northern Europe"));
+//! assert_eq!(entry.name(), "Sweden");
+//! assert_eq!(entry.alpha3(), "SWE");
+//! assert_eq!(entry.numeric(), 752);
+//! assert_eq!(entry.region().and_then(|r| r.name()), Some("Europe"));
+//! assert_eq!(entry.sub_region().and_then(|r| r.name()), Some("Northern Europe"));
 //! # Ok::<_, koine::country::ParseCountryErr>(())
 //! ```
 
 use core::fmt;
 
+use koine_data::country as data;
+
+use crate::Region;
+
 /// A single ISO 3166-1 country in the table.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-#[non_exhaustive]
-pub struct Entry {
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Entry(&'static data::Entry);
+
+impl Entry {
     /// The ISO 3166-1 alpha-2 code, uppercase.
-    pub alpha2: &'static str,
+    #[inline]
+    pub const fn alpha2(&self) -> &'static str {
+        self.0.alpha2
+    }
+
     /// The ISO 3166-1 alpha-3 code, uppercase.
-    pub alpha3: &'static str,
+    #[inline]
+    pub const fn alpha3(&self) -> &'static str {
+        self.0.alpha3
+    }
+
     /// The ISO 3166-1 numeric code, the same as its UN M49 code. Written with
-    /// three digits, as in `format!("{:03}", entry.numeric)`.
-    pub numeric: u16,
+    /// three digits, as in `format!("{:03}", entry.numeric())`.
+    #[inline]
+    pub const fn numeric(&self) -> u16 {
+        self.0.numeric
+    }
+
     /// The English name, as CLDR spells it.
-    pub name: &'static str,
+    #[inline]
+    pub const fn name(&self) -> &'static str {
+        self.0.name
+    }
+
     /// The UN M49 region (Africa, Americas, Asia, Europe or Oceania), where
     /// CLDR places the country in one.
-    pub region: Option<Region>,
+    #[inline]
+    pub const fn region(&self) -> Option<Region> {
+        match self.0.region {
+            Some(region) => Some(Region::from_table(region)),
+            None => None,
+        }
+    }
+
     /// The UN M49 sub-region (for example Northern Europe or Western Africa),
     /// where CLDR places the country in one.
-    pub sub_region: Option<Region>,
+    #[inline]
+    pub const fn sub_region(&self) -> Option<Region> {
+        match self.0.sub_region {
+            Some(region) => Some(Region::from_table(region)),
+            None => None,
+        }
+    }
 }
 
-/// A UN M49 region or sub-region.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-#[non_exhaustive]
-pub struct Region {
-    /// The M49 code, written with three digits (`150` for Europe, `011` for
-    /// Western Africa).
-    pub code: u16,
-    /// The English name, as CLDR spells it.
-    pub name: &'static str,
+impl fmt::Debug for Entry {
+    #[inline]
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.0.fmt(f)
+    }
 }
-
-#[allow(clippy::match_like_matches_macro)]
-#[rustfmt::skip]
-mod generated;
-use generated::ENTRIES;
 
 /// Whether the given bytes are an ISO 3166-1 alpha-2 code in the table (two
 /// uppercase ASCII letters).
+///
+/// # Examples
 ///
 /// ```
 /// assert!(koine::country::is_valid_alpha2(b"US"));
@@ -70,7 +99,7 @@ use generated::ENTRIES;
 /// assert!(!koine::country::is_valid_alpha2(b"ZZ"));
 /// ```
 pub const fn is_valid_alpha2(alpha2: &[u8]) -> bool {
-    generated::is_valid_alpha2(alpha2)
+    data::is_valid_alpha2(alpha2)
 }
 
 /// Look up a country by its uppercase alpha-2 code.
@@ -78,49 +107,53 @@ pub const fn is_valid_alpha2(alpha2: &[u8]) -> bool {
 /// The lookup is case-sensitive; pass an uppercase code such as `"US"`, or
 /// parse a [`Country`] for any case.
 ///
+/// # Examples
+///
 /// ```
 /// let us = koine::country::by_alpha2("US").unwrap();
-/// assert_eq!(us.name, "United States");
+/// assert_eq!(us.name(), "United States");
 ///
 /// assert!(koine::country::by_alpha2("us").is_none());
 /// assert!(koine::country::by_alpha2("ZZ").is_none());
 /// ```
-pub fn by_alpha2(alpha2: &str) -> Option<&'static Entry> {
-    generated::BY_ALPHA2
-        .get(alpha2)
-        .and_then(|&i| ENTRIES.get(i))
+pub fn by_alpha2(alpha2: &str) -> Option<Entry> {
+    data::by_alpha2(alpha2).map(Entry)
 }
 
 /// Look up a country by its uppercase alpha-3 code.
 ///
+/// # Examples
+///
 /// ```
-/// assert_eq!(koine::country::by_alpha3("USA").map(|c| c.alpha2), Some("US"));
+/// assert_eq!(koine::country::by_alpha3("USA").map(|c| c.alpha2()), Some("US"));
 /// assert!(koine::country::by_alpha3("usa").is_none());
 /// ```
-pub fn by_alpha3(alpha3: &str) -> Option<&'static Entry> {
-    generated::BY_ALPHA3
-        .get(alpha3)
-        .and_then(|&i| ENTRIES.get(i))
+pub fn by_alpha3(alpha3: &str) -> Option<Entry> {
+    data::by_alpha3(alpha3).map(Entry)
 }
 
 /// Look up a country by its numeric code.
 ///
+/// # Examples
+///
 /// ```
-/// assert_eq!(koine::country::by_numeric(840).map(|c| c.alpha2), Some("US"));
+/// assert_eq!(koine::country::by_numeric(840).map(|c| c.alpha2()), Some("US"));
 /// assert!(koine::country::by_numeric(150).is_none(), "Europe is no country");
 /// ```
-pub fn by_numeric(numeric: u16) -> Option<&'static Entry> {
-    ENTRIES.iter().find(|c| c.numeric == numeric)
+pub fn by_numeric(numeric: u16) -> Option<Entry> {
+    data::by_numeric(numeric).map(Entry)
 }
 
 /// Iterate over every country, ordered by alpha-2 code.
 ///
+/// # Examples
+///
 /// ```
-/// assert!(koine::country::iter().any(|c| c.alpha2 == "US"));
-/// assert!(koine::country::iter().is_sorted_by_key(|c| c.alpha2));
+/// assert!(koine::country::iter().any(|c| c.alpha2() == "US"));
+/// assert!(koine::country::iter().is_sorted_by_key(|c| c.alpha2()));
 /// ```
-pub fn iter() -> impl ExactSizeIterator<Item = &'static Entry> {
-    ENTRIES.iter()
+pub fn iter() -> impl ExactSizeIterator<Item = Entry> {
+    data::entries().iter().map(Entry)
 }
 
 define_code! {
@@ -131,7 +164,9 @@ define_code! {
     /// country". It is never a real country.
     ///
     /// It displays as its uppercase alpha-2 code and parses from one in any
-    /// case:
+    /// case.
+    ///
+    /// # Examples
     ///
     /// ```
     /// use koine::Country;
@@ -146,7 +181,9 @@ define_code! {
     /// Error produced when a string cannot be parsed as a [`Country`].
     ///
     /// [`kind`](ParseCountryErr::kind) says whether the code was unknown or
-    /// not a code at all:
+    /// not a code at all.
+    ///
+    /// # Examples
     ///
     /// ```
     /// use koine::Country;
@@ -174,6 +211,8 @@ define_code! {
     ///
     /// If the input is not an ISO 3166-1 alpha-2 code in the table, returns
     /// [`Country::DEFAULT`].
+    ///
+    /// # Examples
     ///
     /// ```
     /// use koine::Country;
@@ -206,6 +245,8 @@ impl Country {
     /// Use this to read back a stored or serialized value, where
     /// `"default"` has to round-trip. For input that must name a real
     /// country, such as user or browser input, use [`Country::from_code`].
+    ///
+    /// # Examples
     ///
     /// ```
     /// use koine::Country;
@@ -247,6 +288,8 @@ impl Country {
     /// Use this for input that must name a real country, such as user or
     /// browser input.
     ///
+    /// # Examples
+    ///
     /// ```
     /// use koine::Country;
     ///
@@ -262,7 +305,7 @@ impl Country {
     /// The table [`Entry`] for this country, or `None` for
     /// [`Country::DEFAULT`].
     #[inline]
-    pub fn to_iso(&self) -> Option<&'static Entry> {
+    pub fn to_iso(&self) -> Option<Entry> {
         if self.is_default() {
             return None;
         }
@@ -270,8 +313,26 @@ impl Country {
         by_alpha2(self.as_raw_code())
     }
 
+    /// The [`Region`] of this country, which a [`Locale`](crate::Locale) can be
+    /// for.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use koine::{Country, Region};
+    ///
+    /// assert_eq!(Country::US.to_region(), Region::new(b"US"));
+    /// assert_eq!(Country::DEFAULT.to_region(), Region::DEFAULT);
+    /// ```
+    #[inline]
+    pub const fn to_region(&self) -> Region {
+        Region::from_raw_unchecked(self.to_raw())
+    }
+
     /// The English name, as CLDR spells it, or `None` for
     /// [`Country::DEFAULT`].
+    ///
+    /// # Examples
     ///
     /// ```
     /// use koine::Country;
@@ -280,7 +341,7 @@ impl Country {
     /// assert_eq!(Country::DEFAULT.name(), None);
     /// ```
     pub fn name(&self) -> Option<&'static str> {
-        Some(self.to_iso()?.name)
+        Some(self.to_iso()?.name())
     }
 }
 
@@ -299,6 +360,8 @@ impl Entry {
     /// Every entry in the table holds a valid alpha-2 code, so unlike parsing
     /// [`Entry::alpha2`] this cannot fail.
     ///
+    /// # Examples
+    ///
     /// ```
     /// use koine::Country;
     ///
@@ -308,25 +371,25 @@ impl Entry {
     /// ```
     #[inline]
     pub const fn to_country(&self) -> Country {
-        match *self.alpha2.as_bytes() {
+        match *self.alpha2().as_bytes() {
             [a, b] => Country::from_raw_unchecked([a, b, 0, 0]),
             _ => Country::DEFAULT,
         }
     }
 }
 
-impl From<&Entry> for Country {
+impl From<Entry> for Country {
     /// The entry's country, as [`Entry::to_country`].
     #[inline]
-    fn from(entry: &Entry) -> Self {
+    fn from(entry: Entry) -> Self {
         entry.to_country()
     }
 }
 
-impl PartialEq<&'static Entry> for Country {
+impl PartialEq<Entry> for Country {
     #[inline]
-    fn eq(&self, other: &&'static Entry) -> bool {
-        self.as_raw_code() == other.alpha2
+    fn eq(&self, other: &Entry) -> bool {
+        self.as_raw_code() == other.alpha2()
     }
 }
 
@@ -336,7 +399,7 @@ impl PartialEq<&'static Entry> for Country {
 impl yew023::html::IntoPropValue<Option<yew023::AttrValue>> for Country {
     #[inline]
     fn into_prop_value(self) -> Option<yew023::AttrValue> {
-        self.to_iso().map(|c| yew023::AttrValue::Static(c.name))
+        self.to_iso().map(|c| yew023::AttrValue::Static(c.name()))
     }
 }
 
@@ -367,12 +430,12 @@ mod tests {
         for entry in iter() {
             let country = entry.to_country();
             assert!(!country.is_default(), "{entry:?}");
-            assert_eq!(country, Country::new(entry.alpha2.as_bytes()));
+            assert_eq!(country, Country::new(entry.alpha2().as_bytes()));
             assert_eq!(country, entry);
             assert_eq!(country.to_iso(), Some(entry));
             assert_eq!(country.to_string().parse::<Country>(), Ok(country));
-            assert_eq!(by_alpha3(entry.alpha3), Some(entry));
-            assert_eq!(by_numeric(entry.numeric), Some(entry));
+            assert_eq!(by_alpha3(entry.alpha3()), Some(entry));
+            assert_eq!(by_numeric(entry.numeric()), Some(entry));
         }
     }
 }
