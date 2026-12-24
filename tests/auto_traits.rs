@@ -39,9 +39,9 @@ fn script() {
 #[cfg(feature = "locale")]
 #[test]
 fn locale() {
-    use koine::locale::{Entry, Locale, ParseLocaleErr};
+    use koine::locale::{Entry, Flag, Locale, ParseLocaleErr};
 
-    check::<(Locale, Entry, ParseLocaleErr)>();
+    check::<(Locale, Entry, Flag, ParseLocaleErr)>();
 }
 
 #[cfg(feature = "dates")]
