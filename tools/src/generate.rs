@@ -1667,7 +1667,7 @@ fn optional(value: Option<&str>) -> String {
 }
 
 #[cfg(test)]
-#[allow(clippy::string_slice)]
+#[allow(clippy::arithmetic_side_effects, clippy::string_slice)]
 mod tests {
     use std::collections::BTreeSet;
 

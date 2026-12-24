@@ -27,20 +27,22 @@ use koine_data::script as data;
 
 /// A single ISO 15924 script in the table.
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
-pub struct Entry(&'static data::Entry);
+pub struct Entry {
+    data: &'static data::Entry,
+}
 
 impl Entry {
     /// The 4-letter ISO 15924 code, in title case.
     #[inline]
     pub const fn code(&self) -> &'static str {
-        self.0.code
+        self.data.code
     }
 
     /// The English name of the script on its own, as CLDR spells it, such as
     /// `Traditional Han`.
     #[inline]
     pub const fn name(&self) -> &'static str {
-        self.0.name
+        self.data.name
     }
 
     /// The English name of the script beside a language, as CLDR spells it,
@@ -48,14 +50,14 @@ impl Entry {
     /// it is the same as [`Entry::name`].
     #[inline]
     pub const fn qualifier(&self) -> &'static str {
-        self.0.qualifier
+        self.data.qualifier
     }
 }
 
 impl fmt::Debug for Entry {
     #[inline]
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        self.0.fmt(f)
+        self.data.fmt(f)
     }
 }
 
@@ -88,7 +90,7 @@ pub const fn is_valid_code(code: &[u8]) -> bool {
 /// assert!(koine::script::by_code("Abcd").is_none());
 /// ```
 pub fn by_code(code: &str) -> Option<Entry> {
-    data::by_code(code).map(Entry)
+    data::by_code(code).map(|data| Entry { data })
 }
 
 /// Iterate over every script, ordered by code.
@@ -100,7 +102,7 @@ pub fn by_code(code: &str) -> Option<Entry> {
 /// assert!(koine::script::iter().is_sorted_by_key(|s| s.code()));
 /// ```
 pub fn iter() -> impl ExactSizeIterator<Item = Entry> {
-    data::entries().iter().map(Entry)
+    data::entries().iter().map(|data| Entry { data })
 }
 
 define_code! {
@@ -228,7 +230,7 @@ impl Script {
             return Err(ParseScriptErr::unknown());
         }
 
-        Ok(Self(bytes))
+        Ok(Self { code: bytes })
     }
 
     /// Build from a 4-letter ISO 15924 code (case-insensitive), like

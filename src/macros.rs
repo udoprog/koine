@@ -46,7 +46,7 @@ pub(crate) const fn is_digits(raw: [u8; 4], digits: usize) -> bool {
         }
 
         rest = tail;
-        n += 1;
+        n = n.saturating_add(1);
     }
 
     true
@@ -87,7 +87,9 @@ macro_rules! define_code {
         /// same whatever the host's endianness; see
         /// [Storage in SQLite](crate#storage-in-sqlite).
         #[derive(Default, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
-        pub struct $name([u8; 4]);
+        pub struct $name {
+            code: [u8; 4],
+        }
 
         $(#[$err_meta])*
         #[derive(Debug, Clone, PartialEq, Eq)]
@@ -140,7 +142,7 @@ macro_rules! define_code {
             /// The sentinel for "no value": never a real code. It displays as
             /// `"default"`, and parses back from `"default"` or an empty
             /// string.
-            pub const DEFAULT: $name = $name([0; 4]);
+            pub const DEFAULT: $name = $name { code: [0; 4] };
 
             $(#[$new_meta])*
             #[inline]
@@ -166,7 +168,7 @@ macro_rules! define_code {
                     return Self::DEFAULT;
                 }
 
-                Self(out)
+                Self { code: out }
             }
 
             /// Build from the raw representation checking only its shape:
@@ -182,7 +184,7 @@ macro_rules! define_code {
 
                 $(
                     if $crate::macros::is_digits(bytes, $digits) {
-                        return Some(Self(bytes));
+                        return Some(Self { code: bytes });
                     }
                 )?
 
@@ -203,10 +205,10 @@ macro_rules! define_code {
                     }
 
                     rest = tail;
-                    n += 1;
+                    n = n.saturating_add(1);
                 }
 
-                Some(Self(bytes))
+                Some(Self { code: bytes })
             }
 
             /// Build from raw bytes known to be a valid code, as the tables
@@ -214,14 +216,14 @@ macro_rules! define_code {
             #[inline]
             #[allow(dead_code)]
             pub(crate) const fn from_raw_unchecked(bytes: [u8; 4]) -> Self {
-                Self(bytes)
+                Self { code: bytes }
             }
 
             /// The raw byte-wise representation: the code's ASCII characters
             /// padded with `0`, all zero for `DEFAULT`.
             #[inline]
             pub const fn to_raw(&self) -> [u8; 4] {
-                self.0
+                self.code
             }
 
             /// This code, or `other` if this is `DEFAULT`.
@@ -248,7 +250,7 @@ macro_rules! define_code {
 
             #[inline]
             fn as_raw_code(&self) -> &str {
-                let code = self.0.split(|&b| b == 0).next().unwrap_or_default();
+                let code = self.code.split(|&b| b == 0).next().unwrap_or_default();
 
                 // SAFETY: Every constructor only stores ASCII and
                 // zero padding.
@@ -258,7 +260,7 @@ macro_rules! define_code {
             /// Whether this is the `DEFAULT` sentinel.
             #[inline]
             pub const fn is_default(self) -> bool {
-                matches!(self.0, [0, 0, 0, 0])
+                matches!(self.code, [0, 0, 0, 0])
             }
 
             /// As `parse`, but keeping a code of the stored form that is
@@ -406,7 +408,7 @@ macro_rules! define_code {
             where
                 S: ?Sized + ::sqll_core::Parameters,
             {
-                stmt.bind_integer(index, i64::from(u32::from_be_bytes(self.0)))
+                stmt.bind_integer(index, i64::from(u32::from_be_bytes(self.code)))
             }
         }
 

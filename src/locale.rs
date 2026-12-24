@@ -42,28 +42,30 @@ mod tag;
 
 /// A single valid language and region combination in the table.
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
-pub struct Entry(&'static data::Entry);
+pub struct Entry {
+    data: &'static data::Entry,
+}
 
 impl Entry {
     /// The ISO 639-3 code (3 letters, lowercase), as in
     /// [`language::Entry::id`](crate::language::Entry::id).
     #[inline]
     pub const fn language(&self) -> &'static str {
-        self.0.language
+        self.data.language
     }
 
     /// The code of the region, as in
     /// [`region::Entry::code`](crate::region::Entry::code).
     #[inline]
     pub const fn region(&self) -> &'static str {
-        self.0.region
+        self.data.region
     }
 }
 
 impl fmt::Debug for Entry {
     #[inline]
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        self.0.fmt(f)
+        self.data.fmt(f)
     }
 }
 
@@ -101,7 +103,7 @@ impl Entry {
     /// ```
     #[inline]
     pub const fn to_region(&self) -> Region {
-        Region::from_table(self.0.region)
+        Region::from_table(self.data.region)
     }
 
     /// The [`Country`] of this entry, or [`Country::DEFAULT`] if its region is
@@ -156,7 +158,7 @@ impl From<Entry> for Locale {
 /// assert!(koine::locale::iter().any(|l| l.language() == "eng" && l.region() == "US"));
 /// ```
 pub fn iter() -> impl ExactSizeIterator<Item = Entry> {
-    data::entries().iter().map(Entry)
+    data::entries().iter().map(|data| Entry { data })
 }
 
 /// Iterate over the combinations of the given language, ordered by region.
@@ -185,7 +187,10 @@ pub fn by_language(language: Language) -> impl ExactSizeIterator<Item = Entry> {
     let start = entries.partition_point(|e| e.language.as_bytes() < code);
     let rest = entries.get(start..).unwrap_or_default();
     let len = rest.partition_point(|e| e.language.as_bytes() == code);
-    rest.get(..len).unwrap_or_default().iter().map(Entry)
+    rest.get(..len)
+        .unwrap_or_default()
+        .iter()
+        .map(|data| Entry { data })
 }
 
 /// Iterate over the combinations of the given region, ordered by language.
@@ -269,13 +274,13 @@ pub fn contains(language: &str, region: &str) -> bool {
 /// the [table](crate::locale::contains): any language may pair with any script
 /// and region.
 #[derive(Default, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub struct Locale(
+pub struct Locale {
     /// The language's 3 letters in the high 24 bits, then 4 zero bits and the
     /// script in 20 (see [`pack_script`]), then the region in the low 16
     /// (see [`pack_region`]). Unset parts are zero. The derived ordering relies on this
     /// layout, which is not the one of [`Locale::to_u64`].
-    u64,
-);
+    bits: u64,
+}
 
 /// Pack a script in 20 bits: 5 for each letter, counted from 1, the first
 /// letter highest. `DEFAULT` is 0.
@@ -328,9 +333,9 @@ const fn pack_region(region: Region) -> u16 {
 const fn unpack_region(value: u16) -> Option<Region> {
     if let 1..=999 = value {
         return Region::from_raw_shape([
-            b'0' + (value / 100) as u8,
-            b'0' + (value / 10 % 10) as u8,
-            b'0' + (value % 10) as u8,
+            b'0' | (value / 100) as u8,
+            b'0' | (value / 10 % 10) as u8,
+            b'0' | (value % 10) as u8,
             0,
         ]);
     }
@@ -421,7 +426,7 @@ impl Locale {
     /// The sentinel for "no locale": [`Language::DEFAULT`],
     /// [`Script::DEFAULT`] and [`Region::DEFAULT`]. It displays as
     /// `"default"`.
-    pub const DEFAULT: Locale = Locale(0);
+    pub const DEFAULT: Locale = Locale { bits: 0 };
 
     /// English (United States).
     ///
@@ -469,7 +474,9 @@ impl Locale {
         // A language is 3 letters, so this shifts out only padding.
         let language = (u32::from_be_bytes(language.to_raw()) >> 8) as u64;
         let region = pack_region(region) as u64;
-        Self((language << 40) | ((pack_script(script) as u64) << 16) | region)
+        Self {
+            bits: (language << 40) | ((pack_script(script) as u64) << 16) | region,
+        }
     }
 
     /// This locale with its script replaced, or removed by
@@ -516,7 +523,7 @@ impl Locale {
     /// The language component.
     #[inline]
     pub const fn language(&self) -> Language {
-        Language::from_raw_unchecked((((self.0 >> 40) as u32) << 8).to_be_bytes())
+        Language::from_raw_unchecked((((self.bits >> 40) as u32) << 8).to_be_bytes())
     }
 
     /// The script component, [`Script::DEFAULT`] when none is given.
@@ -532,7 +539,7 @@ impl Locale {
     /// ```
     #[inline]
     pub const fn script(&self) -> Script {
-        match unpack_script((self.0 >> 16) as u32 & 0xff_ffff) {
+        match unpack_script((self.bits >> 16) as u32 & 0xff_ffff) {
             Some(script) => script,
             None => Script::DEFAULT,
         }
@@ -552,7 +559,7 @@ impl Locale {
     /// ```
     #[inline]
     pub const fn region(&self) -> Region {
-        match unpack_region(self.0 as u16) {
+        match unpack_region(self.bits as u16) {
             Some(region) => region,
             None => Region::DEFAULT,
         }
@@ -992,7 +999,7 @@ impl Locale {
     /// ```
     #[inline]
     pub fn display_name(&self) -> impl fmt::Display + use<> {
-        DisplayName(*self)
+        DisplayName { locale: *self }
     }
 
     /// The string form. The longest is a 3-letter language, a 4-letter script
@@ -1025,13 +1032,15 @@ impl Locale {
 }
 
 /// The [`Locale::display_name`] of a locale.
-struct DisplayName(Locale);
+struct DisplayName {
+    locale: Locale,
+}
 
 impl fmt::Display for DisplayName {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let language = self.0.language();
-        let script = self.0.script();
-        let region = self.0.region();
+        let language = self.locale.language();
+        let script = self.locale.script();
+        let region = self.locale.region();
 
         if language.is_default() {
             return f.write_str("default");

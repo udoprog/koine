@@ -26,9 +26,11 @@ fn lookup<const N: usize>(
     index: usize,
 ) -> Option<&'static str> {
     let set = super::entry(tag, &generated::BY_TAG, &generated::ENTRIES);
-    let group = generated::SETS
-        .get(usize::from(set))?
-        .get(offset + context as usize * 3 + width as usize)?;
+    let slot = (context as usize)
+        .checked_mul(3)?
+        .checked_add(width as usize)?
+        .checked_add(offset)?;
+    let group = generated::SETS.get(usize::from(set))?.get(slot)?;
     name(*table.get(usize::from(*group))?.get(index)?)
 }
 

@@ -186,7 +186,7 @@ pub fn date_pattern(tag: Tag, length: Length) -> &'static str {
 /// assert_eq!(time_pattern(de, Length::Short), "HH:mm");
 /// ```
 pub fn time_pattern(tag: Tag, length: Length) -> &'static str {
-    pattern(tag, 4 + length as usize)
+    pattern(tag, (length as usize).saturating_add(4))
 }
 
 /// The locales with patterns of their own: those a lookup finds without falling

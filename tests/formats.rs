@@ -190,6 +190,7 @@ macro_rules! musli_tests {
 musli_tests!("musli02", musli, musli02_tests);
 
 #[cfg(feature = "sqll")]
+#[allow(clippy::arithmetic_side_effects)]
 mod sqll_tests {
     use core::ffi::{CStr, c_int};
 
@@ -202,11 +203,15 @@ mod sqll_tests {
 
     /// A row of integers which is bound to and read from without SQLite.
     #[derive(Default)]
-    struct Integers([i64; 3]);
+    struct Integers {
+        columns: [i64; 3],
+    }
 
     impl Integers {
         fn get(&self, column: Column) -> Option<i64> {
-            self.0.get(usize::try_from(column.raw()).ok()?).copied()
+            self.columns
+                .get(usize::try_from(column.raw()).ok()?)
+                .copied()
         }
     }
 
@@ -224,7 +229,7 @@ mod sqll_tests {
         }
 
         fn bind_integer(&mut self, index: Index, value: i64) -> Result<()> {
-            self.0[usize::try_from(index.raw() - 1).unwrap()] = value;
+            self.columns[usize::try_from(index.raw() - 1).unwrap()] = value;
             Ok(())
         }
 
@@ -284,11 +289,11 @@ mod sqll_tests {
         language.bind_value(&mut stmt, Index::BIND)?;
         country.bind_value(&mut stmt, Index::BIND + 1)?;
         locale.bind_value(&mut stmt, Index::BIND + 2)?;
-        Ok(stmt.0)
+        Ok(stmt.columns)
     }
 
     fn load(raw: [i64; 3]) -> Result<Values> {
-        Values::from_row(&mut Integers(raw))
+        Values::from_row(&mut Integers { columns: raw })
     }
 
     /// The stored integers are a stable format: changing any of them breaks every
@@ -325,13 +330,13 @@ mod sqll_tests {
             let locale = code.parse::<Locale>().unwrap();
             let mut stmt = Integers::default();
             locale.bind_value(&mut stmt, Index::BIND)?;
-            assert_eq!(stmt.0[0], raw, "{code}: {:#x}", stmt.0[0]);
+            assert_eq!(stmt.columns[0], raw, "{code}: {:#x}", stmt.columns[0]);
             assert_eq!(<(Locale,)>::from_row(&mut stmt)?, (locale,));
         }
 
         let mut stmt = Integers::default();
         Script::HANT.bind_value(&mut stmt, Index::BIND)?;
-        assert_eq!(stmt.0[0], 0x4861_6e74);
+        assert_eq!(stmt.columns[0], 0x4861_6e74);
         assert_eq!(<(Script,)>::from_row(&mut stmt)?, (Script::HANT,));
         Ok(())
     }
@@ -348,7 +353,7 @@ mod sqll_tests {
             let locale = code.parse::<Locale>().unwrap();
             let mut stmt = Integers::default();
             locale.bind_value(&mut stmt, Index::BIND)?;
-            assert_eq!(stmt.0[0], raw, "{code}: {:#x}", stmt.0[0]);
+            assert_eq!(stmt.columns[0], raw, "{code}: {:#x}", stmt.columns[0]);
             assert_eq!(<(Locale,)>::from_row(&mut stmt)?, (locale,));
         }
 
@@ -356,7 +361,7 @@ mod sqll_tests {
             let region = Region::from_iso(code).unwrap();
             let mut stmt = Integers::default();
             region.bind_value(&mut stmt, Index::BIND)?;
-            assert_eq!(stmt.0[0], raw, "{code}: {:#x}", stmt.0[0]);
+            assert_eq!(stmt.columns[0], raw, "{code}: {:#x}", stmt.columns[0]);
             assert_eq!(<(Region,)>::from_row(&mut stmt)?, (region,));
         }
 
@@ -397,7 +402,9 @@ mod sqll_tests {
             0x5553_0606_0000_008e,
         ] {
             assert_eq!(
-                <(Locale,)>::from_row(&mut Integers([raw, 0, 0]))?,
+                <(Locale,)>::from_row(&mut Integers {
+                    columns: [raw, 0, 0]
+                })?,
                 (Locale::DEFAULT,)
             );
         }
@@ -411,7 +418,9 @@ mod sqll_tests {
         where
             T: for<'stmt> FromColumn<'stmt, Type = sqll_core::ty::Integer>,
         {
-            let mut stmt = Integers([value, 0, 0]);
+            let mut stmt = Integers {
+                columns: [value, 0, 0],
+            };
             <(T,)>::from_row(&mut stmt).err().map(|e| e.code())
         }
 

@@ -88,62 +88,64 @@ impl Type {
 
 /// A single ISO 639 language in the table.
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
-pub struct Entry(&'static data::Entry);
+pub struct Entry {
+    data: &'static data::Entry,
+}
 
 impl Entry {
     /// The 3-letter ISO 639-3 code, the primary identifier for this language.
     #[inline]
     pub const fn id(&self) -> &'static str {
-        self.0.id
+        self.data.id
     }
 
     /// The 3-letter ISO 639-2/B (bibliographic) code, when one exists.
     #[inline]
     pub const fn part2b(&self) -> Option<&'static str> {
-        self.0.part2b
+        self.data.part2b
     }
 
     /// The 3-letter ISO 639-2/T (terminological) code, when one exists.
     #[inline]
     pub const fn part2t(&self) -> Option<&'static str> {
-        self.0.part2t
+        self.data.part2t
     }
 
     /// The 2-letter ISO 639-1 code, when one exists.
     #[inline]
     pub const fn part1(&self) -> Option<&'static str> {
-        self.0.part1
+        self.data.part1
     }
 
     /// The scope of this entry.
     #[inline]
     pub const fn scope(&self) -> Scope {
-        Scope::from_data(self.0.scope)
+        Scope::from_data(self.data.scope)
     }
 
     /// The type of this entry.
     #[inline]
     pub const fn ty(&self) -> Type {
-        Type::from_data(self.0.ty)
+        Type::from_data(self.data.ty)
     }
 
     /// The English reference name of the language.
     #[inline]
     pub const fn name(&self) -> &'static str {
-        self.0.name
+        self.data.name
     }
 
     /// A free-form comment about the entry, when present.
     #[inline]
     pub const fn comment(&self) -> Option<&'static str> {
-        self.0.comment
+        self.data.comment
     }
 }
 
 impl fmt::Debug for Entry {
     #[inline]
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        self.0.fmt(f)
+        self.data.fmt(f)
     }
 }
 
@@ -173,7 +175,7 @@ pub const fn is_valid_id(id: &[u8]) -> bool {
 /// assert!(koine::language::by_part1("zz").is_none());
 /// ```
 pub fn by_part1(part1: &str) -> Option<Entry> {
-    data::by_part1(part1).map(Entry)
+    data::by_part1(part1).map(|data| Entry { data })
 }
 
 /// Look up an [`Entry`] by its 3-letter ISO 639-3 code [`Entry::id`].
@@ -188,7 +190,7 @@ pub fn by_part1(part1: &str) -> Option<Entry> {
 /// assert!(koine::language::by_id("zzz").is_none());
 /// ```
 pub fn by_id(id: &str) -> Option<Entry> {
-    data::by_id(id).map(Entry)
+    data::by_id(id).map(|data| Entry { data })
 }
 
 /// Iterate over every [`Entry`], ordered by ISO 639-3 code.
@@ -200,7 +202,7 @@ pub fn by_id(id: &str) -> Option<Entry> {
 /// assert!(koine::language::iter().is_sorted_by_key(|lang| lang.id()));
 /// ```
 pub fn iter() -> impl ExactSizeIterator<Item = Entry> {
-    data::entries().iter().map(Entry)
+    data::entries().iter().map(|data| Entry { data })
 }
 
 define_code! {
@@ -337,7 +339,7 @@ impl Language {
             _ => return Err(ParseLanguageErr::malformed()),
         };
 
-        Ok(Self(bytes))
+        Ok(Self { code: bytes })
     }
 
     /// Build from a 2- or 3-letter ISO 639 code (case-insensitive), like

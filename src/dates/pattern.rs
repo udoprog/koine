@@ -22,19 +22,27 @@ use core::fmt;
 ///     Token::Field { letter: 'M', count: 4 },
 /// ]);
 /// ```
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub struct Pattern<'a>(&'a str);
+#[derive(Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct Pattern<'a> {
+    pattern: &'a str,
+}
+
+impl fmt::Debug for Pattern<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_tuple("Pattern").field(&self.pattern).finish()
+    }
+}
 
 impl<'a> Pattern<'a> {
     /// Wrap a pattern string, such as one from
     /// [`Locale::date_pattern`][crate::Locale::date_pattern].
     pub const fn new(pattern: &'a str) -> Self {
-        Self(pattern)
+        Self { pattern }
     }
 
     /// The pattern string.
     pub const fn as_str(&self) -> &'a str {
-        self.0
+        self.pattern
     }
 
     /// Iterate over the fields and literals of the pattern.
@@ -42,7 +50,7 @@ impl<'a> Pattern<'a> {
     /// A quote left open runs to the end of the pattern.
     pub fn tokens(&self) -> Tokens<'a> {
         Tokens {
-            rest: self.0,
+            rest: self.pattern,
             quoted: false,
         }
     }
@@ -50,7 +58,7 @@ impl<'a> Pattern<'a> {
 
 impl fmt::Display for Pattern<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(self.0)
+        f.write_str(self.pattern)
     }
 }
 

@@ -35,39 +35,41 @@ use crate::Region;
 
 /// A single ISO 3166-1 country in the table.
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
-pub struct Entry(&'static data::Entry);
+pub struct Entry {
+    data: &'static data::Entry,
+}
 
 impl Entry {
     /// The ISO 3166-1 alpha-2 code, uppercase.
     #[inline]
     pub const fn alpha2(&self) -> &'static str {
-        self.0.alpha2
+        self.data.alpha2
     }
 
     /// The ISO 3166-1 alpha-3 code, uppercase.
     #[inline]
     pub const fn alpha3(&self) -> &'static str {
-        self.0.alpha3
+        self.data.alpha3
     }
 
     /// The ISO 3166-1 numeric code, the same as its UN M49 code. Written with
     /// three digits, as in `format!("{:03}", entry.numeric())`.
     #[inline]
     pub const fn numeric(&self) -> u16 {
-        self.0.numeric
+        self.data.numeric
     }
 
     /// The English name, as CLDR spells it.
     #[inline]
     pub const fn name(&self) -> &'static str {
-        self.0.name
+        self.data.name
     }
 
     /// The UN M49 region (Africa, Americas, Asia, Europe or Oceania), where
     /// CLDR places the country in one.
     #[inline]
     pub const fn region(&self) -> Option<Region> {
-        match self.0.region {
+        match self.data.region {
             Some(region) => Some(Region::from_table(region)),
             None => None,
         }
@@ -77,7 +79,7 @@ impl Entry {
     /// where CLDR places the country in one.
     #[inline]
     pub const fn sub_region(&self) -> Option<Region> {
-        match self.0.sub_region {
+        match self.data.sub_region {
             Some(region) => Some(Region::from_table(region)),
             None => None,
         }
@@ -87,7 +89,7 @@ impl Entry {
 impl fmt::Debug for Entry {
     #[inline]
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        self.0.fmt(f)
+        self.data.fmt(f)
     }
 }
 
@@ -120,7 +122,7 @@ pub const fn is_valid_alpha2(alpha2: &[u8]) -> bool {
 /// assert!(koine::country::by_alpha2("ZZ").is_none());
 /// ```
 pub fn by_alpha2(alpha2: &str) -> Option<Entry> {
-    data::by_alpha2(alpha2).map(Entry)
+    data::by_alpha2(alpha2).map(|data| Entry { data })
 }
 
 /// Look up a country by its uppercase alpha-3 code.
@@ -132,7 +134,7 @@ pub fn by_alpha2(alpha2: &str) -> Option<Entry> {
 /// assert!(koine::country::by_alpha3("usa").is_none());
 /// ```
 pub fn by_alpha3(alpha3: &str) -> Option<Entry> {
-    data::by_alpha3(alpha3).map(Entry)
+    data::by_alpha3(alpha3).map(|data| Entry { data })
 }
 
 /// Look up a country by its numeric code.
@@ -144,7 +146,7 @@ pub fn by_alpha3(alpha3: &str) -> Option<Entry> {
 /// assert!(koine::country::by_numeric(150).is_none(), "Europe is no country");
 /// ```
 pub fn by_numeric(numeric: u16) -> Option<Entry> {
-    data::by_numeric(numeric).map(Entry)
+    data::by_numeric(numeric).map(|data| Entry { data })
 }
 
 /// Iterate over every country, ordered by alpha-2 code.
@@ -156,7 +158,7 @@ pub fn by_numeric(numeric: u16) -> Option<Entry> {
 /// assert!(koine::country::iter().is_sorted_by_key(|c| c.alpha2()));
 /// ```
 pub fn iter() -> impl ExactSizeIterator<Item = Entry> {
-    data::entries().iter().map(Entry)
+    data::entries().iter().map(|data| Entry { data })
 }
 
 define_code! {
@@ -278,7 +280,7 @@ impl Country {
         };
 
         match *upper.as_bytes() {
-            [a, b] if is_valid_alpha2(&[a, b]) => Ok(Self([a, b, 0, 0])),
+            [a, b] if is_valid_alpha2(&[a, b]) => Ok(Self { code: [a, b, 0, 0] }),
             [_, _] => Err(ParseCountryErr::unknown()),
             _ => Err(ParseCountryErr::malformed()),
         }

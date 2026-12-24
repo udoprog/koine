@@ -20,10 +20,14 @@ members = ["koine-data", "tools"]
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(koine_docsrs)'] }
 
 [lints.clippy]
+arithmetic_side_effects = "warn"
 expect_used = "warn"
 indexing_slicing = "warn"
 panic = "warn"
 string_slice = "warn"
+todo = "warn"
+unimplemented = "warn"
+unreachable = "warn"
 unwrap_used = "warn"
 
 [package.metadata.docs.rs]

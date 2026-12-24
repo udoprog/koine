@@ -46,7 +46,12 @@ fn parse_parts(tag: &str) -> Option<Locale> {
         // `zh-CHN`.
         if n == 0
             && let Some(entry) = tag
-                .get(..primary.len() + 1 + extended.len())
+                .get(
+                    ..primary
+                        .len()
+                        .saturating_add(1)
+                        .saturating_add(extended.len()),
+                )
                 .and_then(data::by_tag)
         {
             language = Language::from_code(entry.preferred).unwrap_or(language);

@@ -33,20 +33,22 @@ use crate::Country;
 
 /// A single region in the table.
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
-pub struct Entry(&'static data::Entry);
+pub struct Entry {
+    data: &'static data::Entry,
+}
 
 impl Entry {
     /// The code: an uppercase ISO 3166-1 alpha-2 code, or another of that form,
     /// or a UN M49 code of 3 digits.
     #[inline]
     pub const fn code(&self) -> &'static str {
-        self.0.code
+        self.data.code
     }
 
     /// The English name, as CLDR spells it.
     #[inline]
     pub const fn name(&self) -> &'static str {
-        self.0.name
+        self.data.name
     }
 
     /// The [`Region`] of this entry, never [`Region::DEFAULT`].
@@ -62,14 +64,14 @@ impl Entry {
     /// ```
     #[inline]
     pub const fn to_region(&self) -> Region {
-        Region::from_table(self.0.code)
+        Region::from_table(self.data.code)
     }
 }
 
 impl fmt::Debug for Entry {
     #[inline]
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        self.0.fmt(f)
+        self.data.fmt(f)
     }
 }
 
@@ -99,7 +101,7 @@ pub const fn is_valid_code(code: &[u8]) -> bool {
 /// assert!(koine::region::by_code("xk").is_none());
 /// ```
 pub fn by_code(code: &str) -> Option<Entry> {
-    data::by_code(code).map(Entry)
+    data::by_code(code).map(|data| Entry { data })
 }
 
 /// Iterate over every region, ordered by code: those of digits, then those of
@@ -112,7 +114,7 @@ pub fn by_code(code: &str) -> Option<Entry> {
 /// assert!(koine::region::iter().is_sorted_by_key(|r| r.code()));
 /// ```
 pub fn iter() -> impl ExactSizeIterator<Item = Entry> {
-    data::entries().iter().map(Entry)
+    data::entries().iter().map(|data| Entry { data })
 }
 
 define_code! {
@@ -247,7 +249,7 @@ impl Region {
         };
 
         if valid {
-            Ok(Self(raw))
+            Ok(Self { code: raw })
         } else {
             Err(ParseRegionErr::unknown())
         }
@@ -320,7 +322,9 @@ impl Region {
     pub(crate) const fn to_digits(self) -> Option<u16> {
         match self.to_raw() {
             [a @ b'0'..=b'9', b, c, _] => {
-                Some((a - b'0') as u16 * 100 + (b & 0xf) as u16 * 10 + (c & 0xf) as u16)
+                let hundreds = ((a & 0xf) as u16).wrapping_mul(100);
+                let tens = ((b & 0xf) as u16).wrapping_mul(10);
+                Some(hundreds.wrapping_add(tens).wrapping_add((c & 0xf) as u16))
             }
             _ => None,
         }

@@ -65,7 +65,7 @@ pub(crate) const fn key(mut parts: &[&[u8]]) -> Option<u64> {
             }
 
             key = (key << 5) | (*b & 0x1f) as u64;
-            len += 1;
+            len = len.wrapping_add(1);
             bytes = tail;
         }
 
@@ -96,7 +96,7 @@ pub(crate) const fn slot(hash: u64, displacement: u16, len: usize) -> usize {
 
 /// Scale the high 32 bits of `hash` to below `len`, which is at most 2^16.
 const fn reduce(hash: u64, len: usize) -> usize {
-    (((hash >> 32) * len as u64) >> 32) as usize
+    ((hash >> 32).wrapping_mul(len as u64) >> 32) as usize
 }
 
 /// `slice.get(index)`, which is not `const`.

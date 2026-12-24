@@ -222,7 +222,10 @@ impl Pattern<'_> {
                         'M' | 'L' => date()?.month(),
                         'd' => date()?.day(),
                         'H' => time()?.hour(),
-                        'h' => (time()?.hour() + 11) % 12 + 1,
+                        'h' => match time()?.hour() % 12 {
+                            0 => 12,
+                            hour => hour,
+                        },
                         'm' => time()?.minute(),
                         _ => time()?.second(),
                     };
