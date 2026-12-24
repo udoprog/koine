@@ -18,14 +18,10 @@ pub use crate::weekday::Weekday;
 /// The language, script and region of a locale, as their codes' ASCII bytes,
 /// all zeros where not given.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
-#[non_exhaustive]
 pub struct Tag {
-    /// The ISO 639-3 code, lowercase.
-    pub language: [u8; 3],
-    /// The ISO 15924 code, in title case.
-    pub script: [u8; 4],
-    /// The code of the region: 2 uppercase letters and a zero, or 3 digits.
-    pub region: [u8; 3],
+    language: [u8; 3],
+    script: [u8; 4],
+    region: [u8; 3],
 }
 
 impl Tag {
@@ -37,10 +33,10 @@ impl Tag {
     /// use koine_data::dates::Tag;
     ///
     /// let zh_hant_tw = Tag::new(*b"zho", *b"Hant", *b"TW\0");
-    /// assert_eq!(zh_hant_tw.script, *b"Hant");
+    /// assert_eq!(zh_hant_tw.script(), *b"Hant");
     ///
     /// let es_419 = Tag::new(*b"spa", [0; 4], *b"419");
-    /// assert_eq!(es_419.region, *b"419");
+    /// assert_eq!(es_419.region(), *b"419");
     /// ```
     pub const fn new(language: [u8; 3], script: [u8; 4], region: [u8; 3]) -> Self {
         Self {
@@ -48,6 +44,21 @@ impl Tag {
             script,
             region,
         }
+    }
+
+    /// The ISO 639-3 code, lowercase.
+    pub const fn language(&self) -> [u8; 3] {
+        self.language
+    }
+
+    /// The ISO 15924 code, in title case.
+    pub const fn script(&self) -> [u8; 4] {
+        self.script
+    }
+
+    /// The code of the region: 2 uppercase letters and a zero, or 3 digits.
+    pub const fn region(&self) -> [u8; 3] {
+        self.region
     }
 }
 
@@ -119,7 +130,6 @@ fn entry(tag: Tag, index: &Index<'_>, entries: &[Entry]) -> u16 {
         language,
         script,
         region,
-        ..
     } = tag;
 
     let script = if script == [0; 4] {

@@ -22,8 +22,8 @@
 //! assert_eq!(entry.name(), "Sweden");
 //! assert_eq!(entry.alpha3(), "SWE");
 //! assert_eq!(entry.numeric(), 752);
-//! assert_eq!(entry.region().and_then(|r| r.name()), Some("Europe"));
-//! assert_eq!(entry.sub_region().and_then(|r| r.name()), Some("Northern Europe"));
+//! assert_eq!(entry.region().unwrap().name(), Some("Europe"));
+//! assert_eq!(entry.sub_region().unwrap().name(), Some("Northern Europe"));
 //! # Ok::<_, koine::country::ParseCountryErr>(())
 //! ```
 
@@ -36,40 +36,40 @@ use crate::Region;
 /// A single ISO 3166-1 country in the table.
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Entry {
-    data: &'static data::Entry,
+    data: data::Entry,
 }
 
 impl Entry {
     /// The ISO 3166-1 alpha-2 code, uppercase.
     #[inline]
-    pub const fn alpha2(&self) -> &'static str {
-        self.data.alpha2
+    pub const fn alpha2(&self) -> &str {
+        self.data.alpha2()
     }
 
     /// The ISO 3166-1 alpha-3 code, uppercase.
     #[inline]
-    pub const fn alpha3(&self) -> &'static str {
-        self.data.alpha3
+    pub const fn alpha3(&self) -> &str {
+        self.data.alpha3()
     }
 
     /// The ISO 3166-1 numeric code, the same as its UN M49 code. Written with
     /// three digits, as in `format!("{:03}", entry.numeric())`.
     #[inline]
     pub const fn numeric(&self) -> u16 {
-        self.data.numeric
+        self.data.numeric()
     }
 
     /// The English name, as CLDR spells it.
     #[inline]
-    pub const fn name(&self) -> &'static str {
-        self.data.name
+    pub const fn name(&self) -> &str {
+        self.data.name()
     }
 
     /// The UN M49 region (Africa, Americas, Asia, Europe or Oceania), where
     /// CLDR places the country in one.
     #[inline]
     pub const fn region(&self) -> Option<Region> {
-        match self.data.region {
+        match self.data.region() {
             Some(region) => Some(Region::from_table(region)),
             None => None,
         }
@@ -79,7 +79,7 @@ impl Entry {
     /// where CLDR places the country in one.
     #[inline]
     pub const fn sub_region(&self) -> Option<Region> {
-        match self.data.sub_region {
+        match self.data.sub_region() {
             Some(region) => Some(Region::from_table(region)),
             None => None,
         }
@@ -130,7 +130,7 @@ pub fn by_alpha2(alpha2: &str) -> Option<Entry> {
 /// # Examples
 ///
 /// ```
-/// assert_eq!(koine::country::by_alpha3("USA").map(|c| c.alpha2()), Some("US"));
+/// assert_eq!(koine::country::by_alpha3("USA").unwrap().alpha2(), "US");
 /// assert!(koine::country::by_alpha3("usa").is_none());
 /// ```
 pub fn by_alpha3(alpha3: &str) -> Option<Entry> {
@@ -142,7 +142,7 @@ pub fn by_alpha3(alpha3: &str) -> Option<Entry> {
 /// # Examples
 ///
 /// ```
-/// assert_eq!(koine::country::by_numeric(840).map(|c| c.alpha2()), Some("US"));
+/// assert_eq!(koine::country::by_numeric(840).unwrap().alpha2(), "US");
 /// assert!(koine::country::by_numeric(150).is_none(), "Europe is no country");
 /// ```
 pub fn by_numeric(numeric: u16) -> Option<Entry> {
@@ -155,10 +155,10 @@ pub fn by_numeric(numeric: u16) -> Option<Entry> {
 ///
 /// ```
 /// assert!(koine::country::iter().any(|c| c.alpha2() == "US"));
-/// assert!(koine::country::iter().is_sorted_by_key(|c| c.alpha2()));
+/// assert!(koine::country::iter().is_sorted_by(|a, b| a.alpha2() < b.alpha2()));
 /// ```
 pub fn iter() -> impl ExactSizeIterator<Item = Entry> {
-    data::entries().iter().map(|data| Entry { data })
+    data::entries().map(|data| Entry { data })
 }
 
 define_code! {
@@ -345,8 +345,8 @@ impl Country {
     /// assert_eq!(Country::US.name(), Some("United States"));
     /// assert_eq!(Country::DEFAULT.name(), None);
     /// ```
-    pub fn name(&self) -> Option<&'static str> {
-        Some(self.to_iso()?.name())
+    pub fn name(&self) -> Option<&str> {
+        Some(self.to_iso()?.data.name())
     }
 }
 
@@ -404,7 +404,8 @@ impl PartialEq<Entry> for Country {
 impl yew023::html::IntoPropValue<Option<yew023::AttrValue>> for Country {
     #[inline]
     fn into_prop_value(self) -> Option<yew023::AttrValue> {
-        self.to_iso().map(|c| yew023::AttrValue::Static(c.name()))
+        self.to_iso()
+            .map(|c| yew023::AttrValue::Static(c.data.name()))
     }
 }
 

@@ -89,56 +89,56 @@ impl Type {
 /// A single ISO 639 language in the table.
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Entry {
-    data: &'static data::Entry,
+    data: data::Entry,
 }
 
 impl Entry {
     /// The 3-letter ISO 639-3 code, the primary identifier for this language.
     #[inline]
-    pub const fn id(&self) -> &'static str {
-        self.data.id
+    pub const fn id(&self) -> &str {
+        self.data.id()
     }
 
     /// The 3-letter ISO 639-2/B (bibliographic) code, when one exists.
     #[inline]
-    pub const fn part2b(&self) -> Option<&'static str> {
-        self.data.part2b
+    pub const fn part2b(&self) -> Option<&str> {
+        self.data.part2b()
     }
 
     /// The 3-letter ISO 639-2/T (terminological) code, when one exists.
     #[inline]
-    pub const fn part2t(&self) -> Option<&'static str> {
-        self.data.part2t
+    pub const fn part2t(&self) -> Option<&str> {
+        self.data.part2t()
     }
 
     /// The 2-letter ISO 639-1 code, when one exists.
     #[inline]
-    pub const fn part1(&self) -> Option<&'static str> {
-        self.data.part1
+    pub const fn part1(&self) -> Option<&str> {
+        self.data.part1()
     }
 
     /// The scope of this entry.
     #[inline]
     pub const fn scope(&self) -> Scope {
-        Scope::from_data(self.data.scope)
+        Scope::from_data(self.data.scope())
     }
 
     /// The type of this entry.
     #[inline]
     pub const fn ty(&self) -> Type {
-        Type::from_data(self.data.ty)
+        Type::from_data(self.data.ty())
     }
 
     /// The English reference name of the language.
     #[inline]
-    pub const fn name(&self) -> &'static str {
-        self.data.name
+    pub const fn name(&self) -> &str {
+        self.data.name()
     }
 
     /// A free-form comment about the entry, when present.
     #[inline]
-    pub const fn comment(&self) -> Option<&'static str> {
-        self.data.comment
+    pub const fn comment(&self) -> Option<&str> {
+        self.data.comment()
     }
 }
 
@@ -199,10 +199,10 @@ pub fn by_id(id: &str) -> Option<Entry> {
 ///
 /// ```
 /// assert!(koine::language::iter().any(|lang| lang.id() == "eng"));
-/// assert!(koine::language::iter().is_sorted_by_key(|lang| lang.id()));
+/// assert!(koine::language::iter().is_sorted_by(|a, b| a.id() < b.id()));
 /// ```
 pub fn iter() -> impl ExactSizeIterator<Item = Entry> {
-    data::entries().iter().map(|data| Entry { data })
+    data::entries().map(|data| Entry { data })
 }
 
 define_code! {
@@ -328,7 +328,7 @@ impl Language {
 
         let bytes = match lower.len() {
             2 => {
-                let Some(&[a, b, c]) = by_part1(lower).map(|e| e.id().as_bytes()) else {
+                let Some(&[a, b, c]) = data::by_part1(lower).map(|e| e.id().as_bytes()) else {
                     return Err(ParseLanguageErr::unknown());
                 };
 
@@ -372,7 +372,7 @@ impl Language {
     /// ```
     /// use koine::Language;
     ///
-    /// assert_eq!(Language::ENG.to_iso().map(|e| e.name()), Some("English"));
+    /// assert_eq!(Language::ENG.to_iso().unwrap().name(), "English");
     /// assert!(Language::DEFAULT.to_iso().is_none());
     /// ```
     pub fn to_iso(&self) -> Option<Entry> {
@@ -384,8 +384,8 @@ impl Language {
     }
 
     /// The 3-letter ISO 639-3 code, or `None` for [`Language::DEFAULT`].
-    pub fn to_id(&self) -> Option<&'static str> {
-        self.to_iso().map(|e| e.id())
+    pub fn to_id(&self) -> Option<&str> {
+        self.to_iso().map(|e| e.data.id())
     }
 
     /// The 2-letter ISO 639-1 code, or `None` for [`Language::DEFAULT`] and
@@ -399,8 +399,8 @@ impl Language {
     /// assert_eq!(Language::ENG.to_part1(), Some("en"));
     /// assert_eq!(Language::UND.to_part1(), None);
     /// ```
-    pub fn to_part1(&self) -> Option<&'static str> {
-        self.to_iso()?.part1()
+    pub fn to_part1(&self) -> Option<&str> {
+        self.to_iso()?.data.part1()
     }
 
     /// The short code a [`Locale`](crate::Locale) is written with: the
@@ -416,8 +416,8 @@ impl Language {
     /// assert_eq!(Language::new(b"fil").to_tag(), Some("fil"));
     /// assert_eq!(Language::DEFAULT.to_tag(), None);
     /// ```
-    pub fn to_tag(&self) -> Option<&'static str> {
-        let entry = self.to_iso()?;
+    pub fn to_tag(&self) -> Option<&str> {
+        let entry = self.to_iso()?.data;
         Some(entry.part1().unwrap_or(entry.id()))
     }
 
@@ -432,8 +432,8 @@ impl Language {
     /// assert_eq!(Language::new(b"swe").name(), Some("Swedish"));
     /// assert_eq!(Language::DEFAULT.name(), None);
     /// ```
-    pub fn name(&self) -> Option<&'static str> {
-        Some(self.to_iso()?.name())
+    pub fn name(&self) -> Option<&str> {
+        Some(self.to_iso()?.data.name())
     }
 }
 

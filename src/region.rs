@@ -34,21 +34,21 @@ use crate::Country;
 /// A single region in the table.
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Entry {
-    data: &'static data::Entry,
+    data: data::Entry,
 }
 
 impl Entry {
     /// The code: an uppercase ISO 3166-1 alpha-2 code, or another of that form,
     /// or a UN M49 code of 3 digits.
     #[inline]
-    pub const fn code(&self) -> &'static str {
-        self.data.code
+    pub const fn code(&self) -> &str {
+        self.data.code()
     }
 
     /// The English name, as CLDR spells it.
     #[inline]
-    pub const fn name(&self) -> &'static str {
-        self.data.name
+    pub const fn name(&self) -> &str {
+        self.data.name()
     }
 
     /// The [`Region`] of this entry, never [`Region::DEFAULT`].
@@ -64,7 +64,7 @@ impl Entry {
     /// ```
     #[inline]
     pub const fn to_region(&self) -> Region {
-        Region::from_table(self.data.code)
+        Region::from_table(self.data.code())
     }
 }
 
@@ -111,10 +111,10 @@ pub fn by_code(code: &str) -> Option<Entry> {
 ///
 /// ```
 /// assert!(koine::region::iter().any(|r| r.code() == "419"));
-/// assert!(koine::region::iter().is_sorted_by_key(|r| r.code()));
+/// assert!(koine::region::iter().is_sorted_by(|a, b| a.code() < b.code()));
 /// ```
 pub fn iter() -> impl ExactSizeIterator<Item = Entry> {
-    data::entries().iter().map(|data| Entry { data })
+    data::entries().map(|data| Entry { data })
 }
 
 define_code! {
@@ -295,8 +295,8 @@ impl Region {
     /// assert_eq!(Region::LATIN_AMERICA.name(), Some("Latin America"));
     /// assert_eq!(Region::DEFAULT.name(), None);
     /// ```
-    pub fn name(&self) -> Option<&'static str> {
-        Some(self.to_iso()?.name())
+    pub fn name(&self) -> Option<&str> {
+        Some(self.to_iso()?.data.name())
     }
 
     /// The UN M49 code, that of the country for one. `None` for
@@ -392,7 +392,8 @@ impl PartialEq<Entry> for Region {
 impl yew023::html::IntoPropValue<Option<yew023::AttrValue>> for Region {
     #[inline]
     fn into_prop_value(self) -> Option<yew023::AttrValue> {
-        self.to_iso().map(|r| yew023::AttrValue::Static(r.name()))
+        self.to_iso()
+            .map(|r| yew023::AttrValue::Static(r.data.name()))
     }
 }
 

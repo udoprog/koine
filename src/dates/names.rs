@@ -105,7 +105,7 @@ impl Locale {
     /// assert_eq!(Locale::EN_US.month_name(1, Context::Format, Width::Wide), Some("January"));
     /// assert_eq!(Locale::EN_US.month_name(13, Context::Format, Width::Wide), None);
     /// ```
-    pub fn month_name(&self, month: u8, context: Context, width: Width) -> Option<&'static str> {
+    pub fn month_name(&self, month: u8, context: Context, width: Width) -> Option<&str> {
         data::month(tag(self), month, context.to_data(), width.to_data())
     }
 
@@ -121,7 +121,7 @@ impl Locale {
     /// assert_eq!(de_de.weekday_name(Weekday::Monday, Context::Format, Width::Wide), "Montag");
     /// # Ok::<_, koine::locale::ParseLocaleErr>(())
     /// ```
-    pub fn weekday_name(&self, weekday: Weekday, context: Context, width: Width) -> &'static str {
+    pub fn weekday_name(&self, weekday: Weekday, context: Context, width: Width) -> &str {
         let (context, width) = (context.to_data(), width.to_data());
         data::weekday(tag(self), weekday.to_data(), context, width)
     }
@@ -136,7 +136,7 @@ impl Locale {
     ///
     /// assert_eq!(Locale::EN_US.day_period(DayPeriod::Pm, Context::Format, Width::Abbreviated), "PM");
     /// ```
-    pub fn day_period(&self, period: DayPeriod, context: Context, width: Width) -> &'static str {
+    pub fn day_period(&self, period: DayPeriod, context: Context, width: Width) -> &str {
         let (context, width) = (context.to_data(), width.to_data());
         data::day_period(tag(self), period.to_data(), context, width)
     }
@@ -144,6 +144,8 @@ impl Locale {
 
 #[cfg(test)]
 mod tests {
+    use alloc::string::ToString;
+
     use super::*;
 
     use Context::*;
@@ -210,7 +212,7 @@ mod tests {
 
     #[test]
     fn scripts() {
-        let january = |code: &str| l(code).month_name(1, Format, Wide).unwrap();
+        let january = |code: &str| l(code).month_name(1, Format, Wide).unwrap().to_string();
 
         assert_eq!(january("sr-RS"), "јануар");
         assert_eq!(january("sr-Cyrl-RS"), "јануар");
@@ -276,7 +278,8 @@ mod tests {
         // Languages without rules, and root, use AM and PM.
         for (hour, period) in [(0, DayPeriod::Am), (12, DayPeriod::Pm)] {
             for code in ["eo", "default"] {
-                let expected = l(code).day_period(period, Format, Abbreviated);
+                let locale = l(code);
+                let expected = locale.day_period(period, Format, Abbreviated);
                 assert_eq!(name(code, hour, true, Abbreviated), expected, "{code}");
                 assert_eq!(name(code, hour, false, Abbreviated), expected, "{code}");
             }

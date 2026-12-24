@@ -4,28 +4,55 @@
 //! The data can change from one release to another; see
 //! [Stability of the data](crate#stability-of-the-data).
 
+use core::fmt;
+
 use crate::phf;
 
 #[rustfmt::skip]
 mod generated;
 
-/// A region.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-#[non_exhaustive]
-pub struct Entry {
-    /// The code, 2 uppercase letters or 3 digits.
-    pub code: &'static str,
-    /// The English name.
-    pub name: &'static str,
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+struct Row {
+    code: &'static str,
+    name: &'static str,
 }
 
-const fn find(code: &[u8]) -> Option<&'static Entry> {
+/// A region.
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Entry {
+    row: &'static Row,
+}
+
+impl Entry {
+    /// The code, 2 uppercase letters or 3 digits.
+    #[inline]
+    pub const fn code(&self) -> &'static str {
+        self.row.code
+    }
+
+    /// The English name.
+    #[inline]
+    pub const fn name(&self) -> &'static str {
+        self.row.name
+    }
+}
+
+impl fmt::Debug for Entry {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Entry")
+            .field("code", &self.row.code)
+            .field("name", &self.row.name)
+            .finish()
+    }
+}
+
+const fn find(code: &[u8]) -> Option<Entry> {
     let Some(position) = generated::BY_CODE.find_code(&[code]) else {
         return None;
     };
 
     match phf::get(generated::ENTRIES, position) {
-        Some(entry) if phf::eq(entry.code.as_bytes(), code) => Some(entry),
+        Some(row) if phf::eq(row.code.as_bytes(), code) => Some(Entry { row }),
         _ => None,
     }
 }
@@ -37,11 +64,11 @@ const fn find(code: &[u8]) -> Option<&'static Entry> {
 /// ```
 /// use koine_data::region;
 ///
-/// assert!(region::entries().is_sorted_by_key(|r| r.code));
-/// assert!(region::entries().iter().any(|r| r.code == "419"));
+/// assert!(region::entries().is_sorted_by_key(|r| r.code()));
+/// assert!(region::entries().any(|r| r.code() == "419"));
 /// ```
-pub fn entries() -> &'static [Entry] {
-    generated::ENTRIES
+pub fn entries() -> impl ExactSizeIterator<Item = Entry> {
+    generated::ENTRIES.iter().map(|row| Entry { row })
 }
 
 /// Whether `code` is the [`Entry::code`] of a region: 2 uppercase letters or 3
@@ -69,11 +96,11 @@ pub const fn is_valid_code(code: &[u8]) -> bool {
 /// ```
 /// use koine_data::region;
 ///
-/// assert_eq!(region::by_code("419").unwrap().name, "Latin America");
-/// assert_eq!(region::by_code("XK").unwrap().name, "Kosovo");
+/// assert_eq!(region::by_code("419").unwrap().name(), "Latin America");
+/// assert_eq!(region::by_code("XK").unwrap().name(), "Kosovo");
 /// assert_eq!(region::by_code("ZZ"), None);
 /// ```
-pub fn by_code(code: &str) -> Option<&'static Entry> {
+pub fn by_code(code: &str) -> Option<Entry> {
     find(code.as_bytes())
 }
 
@@ -95,7 +122,7 @@ mod tests {
 
         for code in letters.chain(digits) {
             let code = str::from_utf8(&code).unwrap();
-            let expected = entries().iter().find(|r| r.code == code);
+            let expected = entries().find(|r| r.code() == code);
             assert_eq!(by_code(code), expected, "{code}");
             assert_eq!(is_valid_code(code.as_bytes()), expected.is_some(), "{code}");
             found += usize::from(expected.is_some());

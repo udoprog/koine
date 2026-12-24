@@ -4,24 +4,62 @@
 //! their order and the primary one can change from one release to another; see
 //! [Stability of the data](crate#stability-of-the-data).
 
+use core::fmt;
+
 #[rustfmt::skip]
 mod generated;
 
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+struct Row {
+    language: &'static str,
+    script: &'static str,
+    region: &'static str,
+    flags: &'static [&'static str],
+}
+
 /// The flags of a locale.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-#[non_exhaustive]
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Entry {
+    row: &'static Row,
+}
+
+impl Entry {
     /// The ISO 639-3 code of the language, 3 lowercase letters.
-    pub language: &'static str,
+    #[inline]
+    pub const fn language(&self) -> &'static str {
+        self.row.language
+    }
+
     /// The ISO 15924 code of the script, 4 letters in title case, or empty for
     /// any.
-    pub script: &'static str,
+    #[inline]
+    pub const fn script(&self) -> &'static str {
+        self.row.script
+    }
+
     /// The code of the region, 3 digits or 2 uppercase letters which are not
     /// those of a country, or empty for any.
-    pub region: &'static str,
+    #[inline]
+    pub const fn region(&self) -> &'static str {
+        self.row.region
+    }
+
     /// The ISO 3166-1 alpha-2 codes of the countries, 2 uppercase letters, the
     /// primary one first. Never empty.
-    pub flags: &'static [&'static str],
+    pub fn flags(&self) -> impl ExactSizeIterator<Item = &'static str> + use<> {
+        self.row.flags.iter().copied()
+    }
+}
+
+impl fmt::Debug for Entry {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Entry")
+            .field("language", &self.row.language)
+            .field("script", &self.row.script)
+            .field("region", &self.row.region)
+            .field("flags", &self.row.flags)
+            .finish()
+    }
 }
 
 /// Every locale with flags, ordered by language, script and then region.
@@ -31,11 +69,11 @@ pub struct Entry {
 /// ```
 /// use koine_data::flag;
 ///
-/// assert!(flag::entries().is_sorted_by_key(|e| (e.language, e.script, e.region)));
-/// assert!(flag::entries().iter().any(|e| e.language == "swe"));
+/// assert!(flag::entries().is_sorted_by_key(|e| (e.language(), e.script(), e.region())));
+/// assert!(flag::entries().any(|e| e.language() == "swe"));
 /// ```
-pub fn entries() -> &'static [Entry] {
-    generated::ENTRIES
+pub fn entries() -> impl ExactSizeIterator<Item = Entry> {
+    generated::ENTRIES.iter().map(|row| Entry { row })
 }
 
 /// Every distinct country in [`Entry::flags`], in alphabetical order.
@@ -45,18 +83,18 @@ pub fn entries() -> &'static [Entry] {
 /// ```
 /// use koine_data::flag;
 ///
-/// assert!(flag::countries().contains(&"SE"));
+/// assert!(flag::countries().any(|code| code == "SE"));
 /// assert!(flag::countries().is_sorted());
 /// ```
-pub fn countries() -> &'static [&'static str] {
-    generated::COUNTRIES
+pub fn countries() -> impl ExactSizeIterator<Item = &'static str> {
+    generated::COUNTRIES.iter().copied()
 }
 
-/// The [`Entry::flags`] of the locale with the given language, script and
+/// The entry of the locale with the given language, script and
 /// region, where the last two are empty when not given.
 ///
 /// One without an entry of its own has that of the locale without its script,
-/// without its region, or of its language alone. Empty if there is none.
+/// without its region, or of its language alone. `None` if there is none.
 ///
 /// The flag of a region which is a country is its own, and is not looked up here.
 ///
@@ -65,13 +103,17 @@ pub fn countries() -> &'static [&'static str] {
 /// ```
 /// use koine_data::flag;
 ///
-/// assert_eq!(flag::by_locale("zho", "", "").first(), Some(&"CN"));
-/// assert_eq!(flag::by_locale("zho", "Hant", "").first(), Some(&"TW"));
-/// assert_eq!(flag::by_locale("spa", "Latn", "419").first(), Some(&"MX"));
-/// assert_eq!(flag::by_locale("swe", "Latn", "150").first(), Some(&"SE"));
-/// assert!(flag::by_locale("zzz", "", "").is_empty());
+/// let primary = |language, script, region| {
+///     flag::by_locale(language, script, region)?.flags().next()
+/// };
+///
+/// assert_eq!(primary("zho", "", ""), Some("CN"));
+/// assert_eq!(primary("zho", "Hant", ""), Some("TW"));
+/// assert_eq!(primary("spa", "Latn", "419"), Some("MX"));
+/// assert_eq!(primary("swe", "Latn", "150"), Some("SE"));
+/// assert_eq!(flag::by_locale("zzz", "", ""), None);
 /// ```
-pub fn by_locale(language: &str, script: &str, region: &str) -> &'static [&'static str] {
+pub fn by_locale(language: &str, script: &str, region: &str) -> Option<Entry> {
     let find = |script: &str, region: &str| {
         generated::BY_LOCALE
             .find_code(&[
@@ -80,15 +122,14 @@ pub fn by_locale(language: &str, script: &str, region: &str) -> &'static [&'stat
                 &padded::<3>(region)?,
             ])
             .and_then(|position| generated::ENTRIES.get(position))
-            .filter(|e| (e.language, e.script, e.region) == (language, script, region))
-            .map(|e| e.flags)
+            .filter(|row| (row.language, row.script, row.region) == (language, script, region))
+            .map(|row| Entry { row })
     };
 
     find(script, region)
         .or_else(|| find("", region))
         .or_else(|| find(script, ""))
         .or_else(|| find("", ""))
-        .unwrap_or_default()
 }
 
 /// The bytes of a code as the index spells it, with zeros up to `N`. `None` for
@@ -104,44 +145,41 @@ mod tests {
     extern crate std;
 
     use std::collections::BTreeSet;
-    use std::vec::Vec;
 
     use super::*;
 
     #[test]
     fn finds_every_entry() {
         assert!(entries().is_sorted_by(|a, b| {
-            (a.language, a.script, a.region) < (b.language, b.script, b.region)
+            (a.language(), a.script(), a.region()) < (b.language(), b.script(), b.region())
         }));
 
         for e in entries() {
-            assert_eq!(by_locale(e.language, e.script, e.region), e.flags);
-            assert!(!e.flags.is_empty(), "{e:?}");
+            assert_eq!(by_locale(e.language(), e.script(), e.region()), Some(e));
+            assert_ne!(e.flags().len(), 0, "{e:?}");
 
-            let distinct = e.flags.iter().collect::<BTreeSet<_>>();
-            assert_eq!(distinct.len(), e.flags.len(), "{e:?}");
+            let distinct = e.flags().collect::<BTreeSet<_>>();
+            assert_eq!(distinct.len(), e.flags().len(), "{e:?}");
         }
     }
 
     #[test]
     fn countries_are_those_of_the_entries() {
-        let expected = entries()
-            .iter()
-            .flat_map(|e| e.flags.iter().copied())
-            .collect::<BTreeSet<_>>();
+        let expected = entries().flat_map(|e| e.flags()).collect::<BTreeSet<_>>();
 
-        assert_eq!(countries(), expected.into_iter().collect::<Vec<_>>());
+        assert!(countries().eq(expected));
     }
 
     #[test]
     fn falls_back() {
-        let primary = |language, script, region| by_locale(language, script, region).first();
+        let primary =
+            |language, script, region| by_locale(language, script, region)?.flags().next();
 
-        assert_eq!(primary("zho", "Hant", "001"), Some(&"TW"));
-        assert_eq!(primary("zho", "Latn", "001"), Some(&"CN"));
-        assert_eq!(primary("spa", "", "419"), Some(&"MX"));
-        assert_eq!(primary("spa", "", "150"), Some(&"ES"));
-        assert_eq!(primary("eng", "", "150"), Some(&"GB"));
+        assert_eq!(primary("zho", "Hant", "001"), Some("TW"));
+        assert_eq!(primary("zho", "Latn", "001"), Some("CN"));
+        assert_eq!(primary("spa", "", "419"), Some("MX"));
+        assert_eq!(primary("spa", "", "150"), Some("ES"));
+        assert_eq!(primary("eng", "", "150"), Some("GB"));
 
         for (language, script, region) in [
             ("", "", ""),
@@ -150,10 +188,10 @@ mod tests {
             ("english", "", ""),
             ("qqq", "Latn", "419"),
         ] {
-            assert_eq!(by_locale(language, script, region), [""; 0], "{language}");
+            assert_eq!(by_locale(language, script, region), None, "{language}");
         }
 
         // Malformed parts are as good as none.
-        assert_eq!(primary("eng", "Latin", "1500"), Some(&"US"));
+        assert_eq!(primary("eng", "Latin", "1500"), Some("US"));
     }
 }

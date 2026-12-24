@@ -564,9 +564,9 @@ mod tests {
         let listed = crate::locale::iter().map(|entry| entry.to_locale());
 
         let table = koine_data::dates::tags().map(|tag| {
-            let mut code = str::from_utf8(&tag.language).unwrap().to_string();
+            let mut code = str::from_utf8(&tag.language()).unwrap().to_string();
 
-            for part in [tag.script.as_slice(), tag.region.as_slice()] {
+            for part in [tag.script().as_slice(), tag.region().as_slice()] {
                 if part[0] != 0 {
                     code.push('-');
                     code.push_str(str::from_utf8(part).unwrap().trim_end_matches('\0'));

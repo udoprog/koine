@@ -28,29 +28,29 @@ use koine_data::script as data;
 /// A single ISO 15924 script in the table.
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Entry {
-    data: &'static data::Entry,
+    data: data::Entry,
 }
 
 impl Entry {
     /// The 4-letter ISO 15924 code, in title case.
     #[inline]
-    pub const fn code(&self) -> &'static str {
-        self.data.code
+    pub const fn code(&self) -> &str {
+        self.data.code()
     }
 
     /// The English name of the script on its own, as CLDR spells it, such as
     /// `Traditional Han`.
     #[inline]
-    pub const fn name(&self) -> &'static str {
-        self.data.name
+    pub const fn name(&self) -> &str {
+        self.data.name()
     }
 
     /// The English name of the script beside a language, as CLDR spells it,
     /// such as the `Traditional` of `Chinese (Traditional)`. For most scripts
     /// it is the same as [`Entry::name`].
     #[inline]
-    pub const fn qualifier(&self) -> &'static str {
-        self.data.qualifier
+    pub const fn qualifier(&self) -> &str {
+        self.data.qualifier()
     }
 }
 
@@ -99,10 +99,10 @@ pub fn by_code(code: &str) -> Option<Entry> {
 ///
 /// ```
 /// assert!(koine::script::iter().any(|s| s.code() == "Latn"));
-/// assert!(koine::script::iter().is_sorted_by_key(|s| s.code()));
+/// assert!(koine::script::iter().is_sorted_by(|a, b| a.code() < b.code()));
 /// ```
 pub fn iter() -> impl ExactSizeIterator<Item = Entry> {
-    data::entries().iter().map(|data| Entry { data })
+    data::entries().map(|data| Entry { data })
 }
 
 define_code! {
@@ -277,8 +277,8 @@ impl Script {
     /// assert_eq!(Script::HANT.name(), Some("Traditional Han"));
     /// assert_eq!(Script::DEFAULT.name(), None);
     /// ```
-    pub fn name(&self) -> Option<&'static str> {
-        Some(self.to_iso()?.name())
+    pub fn name(&self) -> Option<&str> {
+        Some(self.to_iso()?.data.name())
     }
 }
 

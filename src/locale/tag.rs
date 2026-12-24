@@ -26,7 +26,7 @@ fn is_variant(part: &str) -> bool {
 
 pub(super) fn parse(tag: &str) -> Option<Locale> {
     // A whole tag that stands for another need not have the form of one.
-    parse_parts(data::by_tag(tag).map_or(tag, |entry| entry.preferred))
+    parse_parts(data::by_tag(tag).map_or(tag, |entry| entry.preferred()))
 }
 
 fn parse_parts(tag: &str) -> Option<Locale> {
@@ -54,7 +54,7 @@ fn parse_parts(tag: &str) -> Option<Locale> {
                 )
                 .and_then(data::by_tag)
         {
-            language = Language::from_code(entry.preferred).unwrap_or(language);
+            language = Language::from_code(entry.preferred()).unwrap_or(language);
         }
     }
 
@@ -189,17 +189,17 @@ mod tests {
         let mut found = 0;
 
         for entry in data::entries() {
-            let preferred = parse_parts(entry.preferred);
-            assert_eq!(Locale::from_tag(entry.tag), preferred, "{entry:?}");
+            let preferred = parse_parts(entry.preferred());
+            assert_eq!(Locale::from_tag(entry.tag()), preferred, "{entry:?}");
             found += usize::from(preferred.is_some());
 
             // One of `sgn` is only read whole, as that is not a language. One
             // retired from ISO 639-3 (`ar-ajp`) leaves what it was one of.
-            if let Some((primary @ ("zh" | "ar" | "ms"), extended)) = entry.tag.split_once('-')
+            if let Some((primary @ ("zh" | "ar" | "ms"), extended)) = entry.tag().split_once('-')
                 && is_alpha(extended, 3)
             {
                 let language = Language::from_code(extended).or(Language::from_code(primary));
-                let locale = Locale::from_tag(&alloc::format!("{}-US", entry.tag)).unwrap();
+                let locale = Locale::from_tag(&alloc::format!("{}-US", entry.tag())).unwrap();
                 assert_eq!(Some(locale.language()), language, "{entry:?}");
                 assert_eq!(locale.country(), crate::Country::US, "{entry:?}");
             }

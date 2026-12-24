@@ -3,30 +3,63 @@
 //! The data can change from one release to another; see
 //! [Stability of the data](crate#stability-of-the-data).
 
+use core::fmt;
+
 use crate::phf;
 
 #[rustfmt::skip]
 mod generated;
 
-/// A script.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-#[non_exhaustive]
-pub struct Entry {
-    /// The code, 4 letters in title case.
-    pub code: &'static str,
-    /// The English name on its own.
-    pub name: &'static str,
-    /// The English name beside a language.
-    pub qualifier: &'static str,
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+struct Row {
+    code: &'static str,
+    name: &'static str,
+    qualifier: &'static str,
 }
 
-const fn find(code: &[u8]) -> Option<&'static Entry> {
+/// A script.
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Entry {
+    row: &'static Row,
+}
+
+impl Entry {
+    /// The code, 4 letters in title case.
+    #[inline]
+    pub const fn code(&self) -> &'static str {
+        self.row.code
+    }
+
+    /// The English name on its own.
+    #[inline]
+    pub const fn name(&self) -> &'static str {
+        self.row.name
+    }
+
+    /// The English name beside a language.
+    #[inline]
+    pub const fn qualifier(&self) -> &'static str {
+        self.row.qualifier
+    }
+}
+
+impl fmt::Debug for Entry {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Entry")
+            .field("code", &self.row.code)
+            .field("name", &self.row.name)
+            .field("qualifier", &self.row.qualifier)
+            .finish()
+    }
+}
+
+const fn find(code: &[u8]) -> Option<Entry> {
     let Some(position) = generated::BY_CODE.find_code(&[code]) else {
         return None;
     };
 
     match phf::get(generated::ENTRIES, position) {
-        Some(entry) if phf::eq(entry.code.as_bytes(), code) => Some(entry),
+        Some(row) if phf::eq(row.code.as_bytes(), code) => Some(Entry { row }),
         _ => None,
     }
 }
@@ -38,11 +71,11 @@ const fn find(code: &[u8]) -> Option<&'static Entry> {
 /// ```
 /// use koine_data::script;
 ///
-/// assert!(script::entries().is_sorted_by_key(|s| s.code));
-/// assert!(script::entries().iter().any(|s| s.code == "Latn"));
+/// assert!(script::entries().is_sorted_by_key(|s| s.code()));
+/// assert!(script::entries().any(|s| s.code() == "Latn"));
 /// ```
-pub fn entries() -> &'static [Entry] {
-    generated::ENTRIES
+pub fn entries() -> impl ExactSizeIterator<Item = Entry> {
+    generated::ENTRIES.iter().map(|row| Entry { row })
 }
 
 /// Whether `code` is the [`Entry::code`] of a script: 4 letters in title case.
@@ -68,12 +101,12 @@ pub const fn is_valid_code(code: &[u8]) -> bool {
 /// use koine_data::script;
 ///
 /// let hant = script::by_code("Hant").unwrap();
-/// assert_eq!(hant.name, "Traditional Han");
-/// assert_eq!(hant.qualifier, "Traditional");
+/// assert_eq!(hant.name(), "Traditional Han");
+/// assert_eq!(hant.qualifier(), "Traditional");
 ///
 /// assert_eq!(script::by_code("Abcd"), None);
 /// ```
-pub fn by_code(code: &str) -> Option<&'static Entry> {
+pub fn by_code(code: &str) -> Option<Entry> {
     find(code.as_bytes())
 }
 
@@ -88,12 +121,12 @@ mod tests {
             let [a, b, c, d] = [n / 17576, n / 676 % 26, n / 26 % 26, n % 26].map(|n| n as u8);
             let code = [b'A' + a, b'a' + b, b'a' + c, b'a' + d];
             let found = find(&code);
-            assert!(found.is_none_or(|s| s.code.as_bytes() == code));
+            assert!(found.is_none_or(|s| s.code().as_bytes() == code));
             assert!(!is_valid_code(&code.map(|b| b.to_ascii_lowercase())));
         }
 
         for script in entries() {
-            assert_eq!(by_code(script.code), Some(script));
+            assert_eq!(by_code(script.code()), Some(script));
         }
     }
 }

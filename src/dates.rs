@@ -106,7 +106,7 @@ impl Locale {
     /// assert_eq!(en_au.date_pattern(FormatLength::Short), "d/M/yy");
     /// # Ok::<_, koine::locale::ParseLocaleErr>(())
     /// ```
-    pub fn date_pattern(&self, length: FormatLength) -> &'static str {
+    pub fn date_pattern(&self, length: FormatLength) -> &str {
         data::date_pattern(tag(self), length.to_data())
     }
 
@@ -120,7 +120,7 @@ impl Locale {
     ///
     /// assert_eq!(Locale::EN_US.time_pattern(FormatLength::Short), "h:mm\u{202f}a");
     /// ```
-    pub fn time_pattern(&self, length: FormatLength) -> &'static str {
+    pub fn time_pattern(&self, length: FormatLength) -> &str {
         data::time_pattern(tag(self), length.to_data())
     }
 }
@@ -204,9 +204,16 @@ mod tests {
         assert_eq!(l("zh-CN").date_pattern(Short), "y/M/d");
         assert_eq!(l("zh-CN").time_pattern(Short), "HH:mm");
 
-        let january = |code| l(code).month_name(1, Context::Format, Width::Wide);
-        assert_eq!(january("sr-ME"), Some("januar"));
-        assert_eq!(january("sr-RS"), Some("јануар"));
+        let january = |code, name| {
+            let locale = l(code);
+            assert_eq!(
+                locale.month_name(1, Context::Format, Width::Wide),
+                Some(name)
+            );
+        };
+
+        january("sr-ME", "januar");
+        january("sr-RS", "јануар");
 
         // A script CLDR has no locale for, which is the language's own.
         assert_eq!(l("en-Latn-US"), l("en-US").with_script(crate::Script::LATN));

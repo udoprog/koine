@@ -10,11 +10,11 @@
 //! resolves versions, so every update also raises the version itself:
 //!
 //! * **Patch**: new data.
-//! * **Minor**: a new function, type, field or variant.
+//! * **Minor**: a new function, type or variant.
 //!
 //! The functions and types here are not changed or removed once released, so
-//! there is no major version to come. The types are `non_exhaustive` where they
-//! can grow, and the layout of the tables behind them is private.
+//! there is no major version to come. Structs are opaque and enums
+//! `non_exhaustive`, so they can grow, and how the tables are stored is private.
 //!
 //! <br>
 //!

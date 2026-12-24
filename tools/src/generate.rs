@@ -36,12 +36,12 @@ pub fn tag_module(registry: &Registry) -> Result<String> {
         )],
     )?;
 
-    writeln!(o, "use super::Entry;")?;
+    writeln!(o, "use super::Row;")?;
     writeln!(o)?;
-    writeln!(o, "pub(super) static ENTRIES: &[Entry] = &[")?;
+    writeln!(o, "pub(super) static ENTRIES: &[Row] = &[")?;
 
     for (tag, preferred) in &registry.aliases {
-        writeln!(o, "    Entry {{ tag: {tag:?}, preferred: {preferred:?} }},")?;
+        writeln!(o, "    Row {{ tag: {tag:?}, preferred: {preferred:?} }},")?;
     }
 
     writeln!(o, "];")?;
@@ -158,7 +158,7 @@ pub fn language_module(tab: &str) -> Result<String> {
             "data/language/iso-639-3.tab, downloaded from {LANGUAGES_URL}"
         )],
     )?;
-    writeln!(o, "use super::{{Entry, Scope, Type}};")?;
+    writeln!(o, "use super::{{Row, Scope, Type}};")?;
     writeln!(o)?;
 
     write_entries(&mut o, &entries)?;
@@ -241,16 +241,16 @@ pub fn flag_module(
         &mut o,
         &["data/locale-flags.csv, maintained by hand in this repository"],
     )?;
-    writeln!(o, "use super::Entry;")?;
+    writeln!(o, "use super::Row;")?;
     writeln!(o)?;
-    writeln!(o, "pub(super) static ENTRIES: &[Entry] = &[")?;
+    writeln!(o, "pub(super) static ENTRIES: &[Row] = &[")?;
 
     let mut by_locale = Vec::new();
 
     for (i, ((language, script, region), flags)) in entries.iter().enumerate() {
         writeln!(
             o,
-            "    Entry {{ language: {language:?}, script: {script:?}, region: {region:?}, flags: &{flags:?} }},"
+            "    Row {{ language: {language:?}, script: {script:?}, region: {region:?}, flags: &{flags:?} }},"
         )?;
 
         let key = index::code(&[language, &padded(script, 4), &padded(region, 3)])?;
@@ -272,10 +272,10 @@ pub fn flag_module(
 }
 
 fn write_entries(out: &mut String, entries: &[LanguageRow]) -> Result<()> {
-    writeln!(out, "pub(super) static ENTRIES: &[Entry] = &[")?;
+    writeln!(out, "pub(super) static ENTRIES: &[Row] = &[")?;
 
     for row in entries {
-        writeln!(out, "    Entry {{")?;
+        writeln!(out, "    Row {{")?;
         writeln!(out, "        id: {:?},", row.id)?;
         writeln!(out, "        part2b: {},", optional(row.part2b.as_deref()))?;
         writeln!(out, "        part2t: {},", optional(row.part2t.as_deref()))?;
@@ -337,12 +337,12 @@ pub fn country_module(countries: &[Country]) -> Result<String> {
         )],
     )?;
 
-    writeln!(o, "use super::Entry;")?;
+    writeln!(o, "use super::Row;")?;
     writeln!(o)?;
-    writeln!(o, "pub(super) static ENTRIES: &[Entry] = &[")?;
+    writeln!(o, "pub(super) static ENTRIES: &[Row] = &[")?;
 
     for c in countries {
-        writeln!(o, "    Entry {{")?;
+        writeln!(o, "    Row {{")?;
         writeln!(o, "        alpha2: {:?},", c.alpha2)?;
         writeln!(o, "        alpha3: {:?},", c.alpha3)?;
         writeln!(o, "        numeric: {},", c.numeric)?;
@@ -395,14 +395,14 @@ pub fn region_module(regions: &Regions) -> Result<String> {
         )],
     )?;
 
-    writeln!(o, "use super::Entry;")?;
+    writeln!(o, "use super::Row;")?;
     writeln!(o)?;
-    writeln!(o, "pub(super) static ENTRIES: &[Entry] = &[")?;
+    writeln!(o, "pub(super) static ENTRIES: &[Row] = &[")?;
 
     let mut by_code = Vec::new();
 
     for (i, (code, name)) in regions.iter().enumerate() {
-        writeln!(o, "    Entry {{ code: {code:?}, name: {name:?} }},")?;
+        writeln!(o, "    Row {{ code: {code:?}, name: {name:?} }},")?;
         by_code.push((index::code(&[code])?, i));
     }
 
@@ -425,16 +425,16 @@ pub fn script_module(scripts: &[cldr::Script]) -> Result<String> {
         )],
     )?;
 
-    writeln!(o, "use super::Entry;")?;
+    writeln!(o, "use super::Row;")?;
     writeln!(o)?;
-    writeln!(o, "pub(super) static ENTRIES: &[Entry] = &[")?;
+    writeln!(o, "pub(super) static ENTRIES: &[Row] = &[")?;
 
     let mut by_code = Vec::new();
 
     for (i, s) in scripts.iter().enumerate() {
         writeln!(
             o,
-            "    Entry {{ code: {:?}, name: {:?}, qualifier: {:?} }},",
+            "    Row {{ code: {:?}, name: {:?}, qualifier: {:?} }},",
             s.code, s.name, s.qualifier
         )?;
         by_code.push((index::code(&[&s.code])?, i));
@@ -518,14 +518,14 @@ pub fn locale_module(
             "filtered to the languages in data/language/iso-639-3.tab and the regions of locales",
         ],
     )?;
-    writeln!(out, "use super::Entry;")?;
+    writeln!(out, "use super::Row;")?;
     writeln!(out)?;
-    writeln!(out, "pub(super) static ENTRIES: &[Entry] = &[")?;
+    writeln!(out, "pub(super) static ENTRIES: &[Row] = &[")?;
 
     for (language, region) in &entries {
         writeln!(
             out,
-            "    Entry {{ language: {language:?}, region: {region:?} }},"
+            "    Row {{ language: {language:?}, region: {region:?} }},"
         )?;
     }
 
@@ -1691,17 +1691,17 @@ mod tests {
 
         let entries = found
             .lines()
-            .filter(|line| line.starts_with("    Entry {"))
+            .filter(|line| line.starts_with("    Row {"))
             .map(str::trim)
             .collect::<Vec<_>>();
 
         assert_eq!(
             entries,
             [
-                r#"Entry { language: "eng", script: "", region: "", flags: &["US", "GB"] },"#,
-                r#"Entry { language: "spa", script: "", region: "419", flags: &["MX"] },"#,
-                r#"Entry { language: "swe", script: "", region: "", flags: &["SE"] },"#,
-                r#"Entry { language: "zho", script: "Hant", region: "419", flags: &["MX"] },"#,
+                r#"Row { language: "eng", script: "", region: "", flags: &["US", "GB"] },"#,
+                r#"Row { language: "spa", script: "", region: "419", flags: &["MX"] },"#,
+                r#"Row { language: "swe", script: "", region: "", flags: &["SE"] },"#,
+                r#"Row { language: "zho", script: "Hant", region: "419", flags: &["MX"] },"#,
             ]
         );
         assert!(found.contains("    \"GB\",\n    \"MX\",\n    \"SE\",\n    \"US\",\n];"));
@@ -1770,8 +1770,8 @@ mod tests {
         }
 
         let module = super::region_module(&regions).unwrap();
-        assert!(module.contains("Entry { code: \"419\", name: \"Latin America\" },"));
-        assert_eq!(module.matches("Entry {").count(), regions.len());
+        assert!(module.contains("Row { code: \"419\", name: \"Latin America\" },"));
+        assert_eq!(module.matches("Row {").count(), regions.len());
     }
 
     /// Regular regions with an alpha-3 and an ISO numeric code are countries;
@@ -1922,7 +1922,7 @@ mod tests {
 
         let entries = module
             .lines()
-            .filter(|line| line.trim_start().starts_with("Entry {"))
+            .filter(|line| line.trim_start().starts_with("Row {"))
             .map(str::trim)
             .collect::<Vec<_>>();
 
@@ -1945,7 +1945,7 @@ mod tests {
             ("swe", "SE"),
             ("zho", "GB"),
         ]
-        .map(|(l, r)| format!("Entry {{ language: {l:?}, region: {r:?} }},"));
+        .map(|(l, r)| format!("Row {{ language: {l:?}, region: {r:?} }},"));
 
         assert_eq!(entries, expected);
     }

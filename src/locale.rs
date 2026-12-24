@@ -43,22 +43,22 @@ mod tag;
 /// A single valid language and region combination in the table.
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Entry {
-    data: &'static data::Entry,
+    data: data::Entry,
 }
 
 impl Entry {
     /// The ISO 639-3 code (3 letters, lowercase), as in
     /// [`language::Entry::id`](crate::language::Entry::id).
     #[inline]
-    pub const fn language(&self) -> &'static str {
-        self.data.language
+    pub const fn language(&self) -> &str {
+        self.data.language()
     }
 
     /// The code of the region, as in
     /// [`region::Entry::code`](crate::region::Entry::code).
     #[inline]
-    pub const fn region(&self) -> &'static str {
-        self.data.region
+    pub const fn region(&self) -> &str {
+        self.data.region()
     }
 }
 
@@ -103,7 +103,7 @@ impl Entry {
     /// ```
     #[inline]
     pub const fn to_region(&self) -> Region {
-        Region::from_table(self.data.region)
+        Region::from_table(self.data.region())
     }
 
     /// The [`Country`] of this entry, or [`Country::DEFAULT`] if its region is
@@ -158,7 +158,7 @@ impl From<Entry> for Locale {
 /// assert!(koine::locale::iter().any(|l| l.language() == "eng" && l.region() == "US"));
 /// ```
 pub fn iter() -> impl ExactSizeIterator<Item = Entry> {
-    data::entries().iter().map(|data| Entry { data })
+    data::entries().map(|data| Entry { data })
 }
 
 /// Iterate over the combinations of the given language, ordered by region.
@@ -178,19 +178,7 @@ pub fn iter() -> impl ExactSizeIterator<Item = Entry> {
 /// assert_eq!(koine::locale::by_language(Language::UND).len(), 0);
 /// ```
 pub fn by_language(language: Language) -> impl ExactSizeIterator<Item = Entry> {
-    // The table is ordered by language code, which orders the same as the
-    // code's raw bytes.
-    let code = language.to_raw();
-    let code = code.get(..3).unwrap_or_default();
-
-    let entries = data::entries();
-    let start = entries.partition_point(|e| e.language.as_bytes() < code);
-    let rest = entries.get(start..).unwrap_or_default();
-    let len = rest.partition_point(|e| e.language.as_bytes() == code);
-    rest.get(..len)
-        .unwrap_or_default()
-        .iter()
-        .map(|data| Entry { data })
+    data::by_language(language.as_str()).map(|data| Entry { data })
 }
 
 /// Iterate over the combinations of the given region, ordered by language.
@@ -217,8 +205,7 @@ pub fn by_region(region: Region) -> impl Iterator<Item = Entry> {
 }
 
 /// Iterate over each country in the [`Locale::flags`] of a locale without a
-/// country of its own once, as uppercase ISO 3166-1 alpha-2 codes in
-/// alphabetical order.
+/// country of its own once, in alphabetical order of their codes.
 ///
 /// These, and those of the countries an app has locales for, are the flags it
 /// needs to draw any locale. They can change from one release to another; see
@@ -227,12 +214,18 @@ pub fn by_region(region: Region) -> impl Iterator<Item = Entry> {
 /// # Examples
 ///
 /// ```
+/// use koine::Country;
+///
 /// let flags: Vec<_> = koine::locale::flags().collect();
-/// assert!(flags.contains(&"US"));
+/// assert!(flags.contains(&Country::US));
 /// assert!(flags.is_sorted());
 /// ```
-pub fn flags() -> impl ExactSizeIterator<Item = &'static str> {
-    koine_data::flag::countries().iter().copied()
+pub fn flags() -> impl ExactSizeIterator<Item = Country> {
+    koine_data::flag::countries().map(flag_country)
+}
+
+fn flag_country(code: &str) -> Country {
+    Region::from_table(code).to_country()
 }
 
 /// Whether the given ISO 639-3 code and uppercase region code are a valid
@@ -601,33 +594,31 @@ impl Locale {
         if f(self) { self } else { Self::DEFAULT }
     }
 
-    /// The primary of the [`flags`](Self::flags) that can stand for this locale,
-    /// as an ISO 3166-1 alpha-2 code: the one to show for it. `None` if it has
-    /// none.
+    /// The country with the primary of the [`flags`](Self::flags) that can stand
+    /// for this locale: the one to show for it. `None` if it has none.
     ///
     /// It can change from one release to another, as described there.
     ///
     /// # Examples
     ///
     /// ```
-    /// use koine::Locale;
+    /// use koine::{Country, Locale};
     ///
     /// let flag = |code: &str| code.parse::<Locale>().ok()?.flag();
     ///
-    /// assert_eq!(flag("en-US"), Some("US"));
-    /// assert_eq!(flag("en-GB"), Some("GB"));
-    /// assert_eq!(flag("sv"), Some("SE"));
-    /// assert_eq!(flag("zh-Hant"), Some("TW"));
-    /// assert_eq!(flag("es-419"), Some("MX"));
+    /// assert_eq!(flag("en-US"), Some(Country::new(b"US")));
+    /// assert_eq!(flag("en-GB"), Some(Country::new(b"GB")));
+    /// assert_eq!(flag("sv"), Some(Country::new(b"SE")));
+    /// assert_eq!(flag("zh-Hant"), Some(Country::new(b"TW")));
+    /// assert_eq!(flag("es-419"), Some(Country::new(b"MX")));
     /// assert_eq!(Locale::DEFAULT.flag(), None);
     /// ```
-    pub fn flag(&self) -> Option<&'static str> {
+    pub fn flag(&self) -> Option<Country> {
         self.flags().next()
     }
 
-    /// The countries whose flags can stand for this locale, as ISO 3166-1
-    /// alpha-2 codes, the primary one first: the one that comes to mind when
-    /// thinking of it.
+    /// The countries whose flags can stand for this locale, the primary one
+    /// first: the one that comes to mind when thinking of it.
     ///
     /// A locale with a [country](Self::country) has only the flag of that. Any
     /// other has those listed for its language, script and region, or else for
@@ -645,18 +636,18 @@ impl Locale {
     /// # Examples
     ///
     /// ```
-    /// use koine::Locale;
+    /// use koine::{Country, Locale};
     ///
     /// let german: Locale = "de".parse()?;
     /// let flags: Vec<_> = german.flags().collect();
-    /// assert_eq!(flags.first(), Some(&"DE"));
-    /// assert!(flags.contains(&"AT"));
+    /// assert_eq!(flags.first(), Some(&Country::new(b"DE")));
+    /// assert!(flags.contains(&Country::new(b"AT")));
     ///
     /// let swiss_german: Locale = "de-CH".parse()?;
-    /// assert!(swiss_german.flags().eq(["CH"]));
+    /// assert!(swiss_german.flags().eq([Country::new(b"CH")]));
     /// # Ok::<_, koine::locale::ParseLocaleErr>(())
     /// ```
-    pub fn flags(&self) -> impl Iterator<Item = &'static str> {
+    pub fn flags(&self) -> impl Iterator<Item = Country> + use<> {
         let (language, script, region) = (self.language(), self.script(), self.region());
         let country = self.country();
 
@@ -676,11 +667,12 @@ impl Locale {
                 },
             )
         } else {
-            &[]
+            None
         };
 
-        let own = country.to_iso().map(|c| c.alpha2());
-        own.into_iter().chain(listed.iter().copied())
+        let own = country.to_iso().map(|_| country);
+        let listed = listed.into_iter().flat_map(|e| e.flags());
+        own.into_iter().chain(listed.map(flag_country))
     }
 
     /// Whether this language and region are a valid combination in the
@@ -1052,7 +1044,12 @@ impl fmt::Display for DisplayName {
 
         if !script.is_default() {
             f.write_str(separator)?;
-            f.write_str(script.to_iso().map_or(script.as_str(), |s| s.qualifier()))?;
+
+            match script.to_iso() {
+                Some(entry) => f.write_str(entry.qualifier())?,
+                None => f.write_str(script.as_str())?,
+            }
+
             separator = ", ";
         }
 
@@ -1296,7 +1293,9 @@ mod tests {
     /// binary search relies on.
     #[test]
     fn table_is_sorted_by_language_then_region() {
-        assert!(iter().is_sorted_by_key(|e| (e.language(), e.region())));
+        assert!(
+            iter().is_sorted_by(|a, b| (a.language(), a.region()) < (b.language(), b.region()))
+        );
         assert!(iter().is_sorted_by_key(|e| (e.to_language(), e.to_region())));
     }
 
@@ -1476,7 +1475,7 @@ mod tests {
         assert_eq!(locale.region(), Region::LATIN_AMERICA);
         assert_eq!(locale.country(), Country::DEFAULT);
         assert_eq!(locale.to_u64(), 0x01a3_0000_7370_6100);
-        assert_eq!(locale.flag(), Some("MX"));
+        assert_eq!(locale.flag(), Some(Country::new(b"MX")));
         assert!(locale.is_listed());
         assert_eq!(locale.display_name().to_string(), "Spanish (Latin America)");
 
@@ -1536,17 +1535,23 @@ mod tests {
             ("zh-Hant-HK", "HK"),
             ("sq-XK", "AL"),
         ] {
-            assert_eq!(first(code), Some(flag), "{code}");
+            assert_eq!(first(code), Country::from_code(flag), "{code}");
         }
 
         // One of its own is the only one.
-        assert!("en-GB".parse::<Locale>().unwrap().flags().eq(["GB"]));
+        assert!(
+            "en-GB"
+                .parse::<Locale>()
+                .unwrap()
+                .flags()
+                .eq([Country::new(b"GB")])
+        );
         assert!("en".parse::<Locale>().unwrap().flags().count() > 1);
         assert_eq!(Locale::DEFAULT.flags().count(), 0);
         assert_eq!(Locale::UNKNOWN.flags().count(), 0);
 
         for flag in flags() {
-            assert!(crate::country::by_alpha2(flag).is_some(), "{flag}");
+            assert!(flag.to_iso().is_some(), "{flag}");
         }
     }
 

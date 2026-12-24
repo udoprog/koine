@@ -3,36 +3,87 @@
 //! The data can change from one release to another; see
 //! [Stability of the data](crate#stability-of-the-data).
 
+use core::fmt;
+
 use crate::phf;
 
 #[rustfmt::skip]
 mod generated;
 
-/// A country.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-#[non_exhaustive]
-pub struct Entry {
-    /// The alpha-2 code, 2 uppercase letters.
-    pub alpha2: &'static str,
-    /// The alpha-3 code, 3 uppercase letters.
-    pub alpha3: &'static str,
-    /// The numeric code.
-    pub numeric: u16,
-    /// The English name.
-    pub name: &'static str,
-    /// The code of the UN M49 region, 3 digits.
-    pub region: Option<&'static str>,
-    /// The code of the UN M49 sub-region, 3 digits.
-    pub sub_region: Option<&'static str>,
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+struct Row {
+    alpha2: &'static str,
+    alpha3: &'static str,
+    numeric: u16,
+    name: &'static str,
+    region: Option<&'static str>,
+    sub_region: Option<&'static str>,
 }
 
-const fn find(alpha2: &[u8]) -> Option<&'static Entry> {
+/// A country.
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Entry {
+    row: &'static Row,
+}
+
+impl Entry {
+    /// The alpha-2 code, 2 uppercase letters.
+    #[inline]
+    pub const fn alpha2(&self) -> &'static str {
+        self.row.alpha2
+    }
+
+    /// The alpha-3 code, 3 uppercase letters.
+    #[inline]
+    pub const fn alpha3(&self) -> &'static str {
+        self.row.alpha3
+    }
+
+    /// The numeric code.
+    #[inline]
+    pub const fn numeric(&self) -> u16 {
+        self.row.numeric
+    }
+
+    /// The English name.
+    #[inline]
+    pub const fn name(&self) -> &'static str {
+        self.row.name
+    }
+
+    /// The code of the UN M49 region, 3 digits.
+    #[inline]
+    pub const fn region(&self) -> Option<&'static str> {
+        self.row.region
+    }
+
+    /// The code of the UN M49 sub-region, 3 digits.
+    #[inline]
+    pub const fn sub_region(&self) -> Option<&'static str> {
+        self.row.sub_region
+    }
+}
+
+impl fmt::Debug for Entry {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Entry")
+            .field("alpha2", &self.row.alpha2)
+            .field("alpha3", &self.row.alpha3)
+            .field("numeric", &self.row.numeric)
+            .field("name", &self.row.name)
+            .field("region", &self.row.region)
+            .field("sub_region", &self.row.sub_region)
+            .finish()
+    }
+}
+
+const fn find(alpha2: &[u8]) -> Option<Entry> {
     let Some(position) = generated::BY_ALPHA2.find_code(&[alpha2]) else {
         return None;
     };
 
     match phf::get(generated::ENTRIES, position) {
-        Some(entry) if phf::eq(entry.alpha2.as_bytes(), alpha2) => Some(entry),
+        Some(row) if phf::eq(row.alpha2.as_bytes(), alpha2) => Some(Entry { row }),
         _ => None,
     }
 }
@@ -44,11 +95,11 @@ const fn find(alpha2: &[u8]) -> Option<&'static Entry> {
 /// ```
 /// use koine_data::country;
 ///
-/// assert!(country::entries().is_sorted_by_key(|c| c.alpha2));
-/// assert!(country::entries().iter().any(|c| c.alpha2 == "SE"));
+/// assert!(country::entries().is_sorted_by_key(|c| c.alpha2()));
+/// assert!(country::entries().any(|c| c.alpha2() == "SE"));
 /// ```
-pub fn entries() -> &'static [Entry] {
-    generated::ENTRIES
+pub fn entries() -> impl ExactSizeIterator<Item = Entry> {
+    generated::ENTRIES.iter().map(|row| Entry { row })
 }
 
 /// Whether `alpha2` is the [`Entry::alpha2`] of a country: 2 uppercase letters.
@@ -76,13 +127,13 @@ pub const fn is_valid_alpha2(alpha2: &[u8]) -> bool {
 /// use koine_data::country;
 ///
 /// let sweden = country::by_alpha2("SE").unwrap();
-/// assert_eq!(sweden.name, "Sweden");
-/// assert_eq!(sweden.region, Some("150"));
-/// assert_eq!(sweden.sub_region, Some("154"));
+/// assert_eq!(sweden.name(), "Sweden");
+/// assert_eq!(sweden.region(), Some("150"));
+/// assert_eq!(sweden.sub_region(), Some("154"));
 ///
 /// assert_eq!(country::by_alpha2("ZZ"), None);
 /// ```
-pub fn by_alpha2(alpha2: &str) -> Option<&'static Entry> {
+pub fn by_alpha2(alpha2: &str) -> Option<Entry> {
     find(alpha2.as_bytes())
 }
 
@@ -93,15 +144,16 @@ pub fn by_alpha2(alpha2: &str) -> Option<&'static Entry> {
 /// ```
 /// use koine_data::country;
 ///
-/// assert_eq!(country::by_alpha3("SWE").unwrap().alpha2, "SE");
+/// assert_eq!(country::by_alpha3("SWE").unwrap().alpha2(), "SE");
 /// assert_eq!(country::by_alpha3("ZZZ"), None);
 /// ```
-pub fn by_alpha3(alpha3: &str) -> Option<&'static Entry> {
+pub fn by_alpha3(alpha3: &str) -> Option<Entry> {
     let position = generated::BY_ALPHA3.find_code(&[alpha3.as_bytes()])?;
 
     generated::ENTRIES
         .get(position)
-        .filter(|c| c.alpha3 == alpha3)
+        .map(|row| Entry { row })
+        .filter(|c| c.alpha3() == alpha3)
 }
 
 /// The country with the given [`Entry::numeric`].
@@ -111,15 +163,16 @@ pub fn by_alpha3(alpha3: &str) -> Option<&'static Entry> {
 /// ```
 /// use koine_data::country;
 ///
-/// assert_eq!(country::by_numeric(752).unwrap().alpha2, "SE");
+/// assert_eq!(country::by_numeric(752).unwrap().alpha2(), "SE");
 /// assert_eq!(country::by_numeric(150), None);
 /// ```
-pub fn by_numeric(numeric: u16) -> Option<&'static Entry> {
+pub fn by_numeric(numeric: u16) -> Option<Entry> {
     let position = generated::BY_NUMERIC.find(u64::from(numeric))?;
 
     generated::ENTRIES
         .get(position)
-        .filter(|c| c.numeric == numeric)
+        .map(|row| Entry { row })
+        .filter(|c| c.numeric() == numeric)
 }
 
 #[cfg(test)]
@@ -133,7 +186,7 @@ mod tests {
             for b in b'A'..=b'Z' {
                 let code = [a, b];
                 let alpha2 = str::from_utf8(&code).unwrap();
-                let expected = entries().iter().find(|c| c.alpha2 == alpha2);
+                let expected = entries().find(|c| c.alpha2() == alpha2);
                 assert_eq!(by_alpha2(alpha2), expected, "{alpha2}");
                 assert_eq!(is_valid_alpha2(&code), expected.is_some(), "{alpha2}");
                 assert!(!is_valid_alpha2(&code.map(|b| b.to_ascii_lowercase())));
@@ -141,7 +194,7 @@ mod tests {
                 for c in b'A'..=b'Z' {
                     let code = [a, b, c];
                     let alpha3 = str::from_utf8(&code).unwrap();
-                    let expected = entries().iter().find(|c| c.alpha3 == alpha3);
+                    let expected = entries().find(|c| c.alpha3() == alpha3);
                     assert_eq!(by_alpha3(alpha3), expected, "{alpha3}");
                 }
             }
@@ -149,11 +202,11 @@ mod tests {
 
         for numeric in 0..=u16::MAX {
             let found = by_numeric(numeric);
-            assert!(found.is_none_or(|c| c.numeric == numeric), "{numeric}");
+            assert!(found.is_none_or(|c| c.numeric() == numeric), "{numeric}");
         }
 
         for country in entries() {
-            assert_eq!(by_numeric(country.numeric), Some(country));
+            assert_eq!(by_numeric(country.numeric()), Some(country));
         }
     }
 
@@ -161,10 +214,13 @@ mod tests {
     #[test]
     fn countries_and_their_regions_are_regions() {
         for country in entries() {
-            let region = crate::region::by_code(country.alpha2).unwrap();
-            assert_eq!(region.name, country.name);
+            let region = crate::region::by_code(country.alpha2()).unwrap();
+            assert_eq!(region.name(), country.name());
 
-            for code in [country.region, country.sub_region].into_iter().flatten() {
+            for code in [country.region(), country.sub_region()]
+                .into_iter()
+                .flatten()
+            {
                 assert!(crate::region::is_valid_code(code.as_bytes()), "{code}");
             }
         }

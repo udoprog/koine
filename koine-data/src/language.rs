@@ -3,6 +3,8 @@
 //! The data can change from one release to another; see
 //! [Stability of the data](crate#stability-of-the-data).
 
+use core::fmt;
+
 use crate::phf;
 
 #[rustfmt::skip]
@@ -36,35 +38,96 @@ pub enum Type {
     Special,
 }
 
-/// A language.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-#[non_exhaustive]
-pub struct Entry {
-    /// The ISO 639-3 code, 3 lowercase letters.
-    pub id: &'static str,
-    /// The ISO 639-2/B code.
-    pub part2b: Option<&'static str>,
-    /// The ISO 639-2/T code.
-    pub part2t: Option<&'static str>,
-    /// The ISO 639-1 code, 2 lowercase letters.
-    pub part1: Option<&'static str>,
-    /// The scope.
-    pub scope: Scope,
-    /// The type.
-    pub ty: Type,
-    /// The English reference name.
-    pub name: &'static str,
-    /// A comment.
-    pub comment: Option<&'static str>,
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+struct Row {
+    id: &'static str,
+    part2b: Option<&'static str>,
+    part2t: Option<&'static str>,
+    part1: Option<&'static str>,
+    scope: Scope,
+    ty: Type,
+    name: &'static str,
+    comment: Option<&'static str>,
 }
 
-const fn find(id: &[u8]) -> Option<&'static Entry> {
+/// A language.
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Entry {
+    row: &'static Row,
+}
+
+impl Entry {
+    /// The ISO 639-3 code, 3 lowercase letters.
+    #[inline]
+    pub const fn id(&self) -> &'static str {
+        self.row.id
+    }
+
+    /// The ISO 639-2/B code.
+    #[inline]
+    pub const fn part2b(&self) -> Option<&'static str> {
+        self.row.part2b
+    }
+
+    /// The ISO 639-2/T code.
+    #[inline]
+    pub const fn part2t(&self) -> Option<&'static str> {
+        self.row.part2t
+    }
+
+    /// The ISO 639-1 code, 2 lowercase letters.
+    #[inline]
+    pub const fn part1(&self) -> Option<&'static str> {
+        self.row.part1
+    }
+
+    /// The scope.
+    #[inline]
+    pub const fn scope(&self) -> Scope {
+        self.row.scope
+    }
+
+    /// The type.
+    #[inline]
+    pub const fn ty(&self) -> Type {
+        self.row.ty
+    }
+
+    /// The English reference name.
+    #[inline]
+    pub const fn name(&self) -> &'static str {
+        self.row.name
+    }
+
+    /// A comment.
+    #[inline]
+    pub const fn comment(&self) -> Option<&'static str> {
+        self.row.comment
+    }
+}
+
+impl fmt::Debug for Entry {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Entry")
+            .field("id", &self.row.id)
+            .field("part2b", &self.row.part2b)
+            .field("part2t", &self.row.part2t)
+            .field("part1", &self.row.part1)
+            .field("scope", &self.row.scope)
+            .field("ty", &self.row.ty)
+            .field("name", &self.row.name)
+            .field("comment", &self.row.comment)
+            .finish()
+    }
+}
+
+const fn find(id: &[u8]) -> Option<Entry> {
     let Some(position) = generated::BY_ID.find_code(&[id]) else {
         return None;
     };
 
     match phf::get(generated::ENTRIES, position) {
-        Some(entry) if phf::eq(entry.id.as_bytes(), id) => Some(entry),
+        Some(row) if phf::eq(row.id.as_bytes(), id) => Some(Entry { row }),
         _ => None,
     }
 }
@@ -76,11 +139,11 @@ const fn find(id: &[u8]) -> Option<&'static Entry> {
 /// ```
 /// use koine_data::language;
 ///
-/// assert!(language::entries().is_sorted_by_key(|e| e.id));
-/// assert!(language::entries().iter().any(|e| e.id == "swe"));
+/// assert!(language::entries().is_sorted_by_key(|e| e.id()));
+/// assert!(language::entries().any(|e| e.id() == "swe"));
 /// ```
-pub fn entries() -> &'static [Entry] {
-    generated::ENTRIES
+pub fn entries() -> impl ExactSizeIterator<Item = Entry> {
+    generated::ENTRIES.iter().map(|row| Entry { row })
 }
 
 /// Whether `id` is the [`Entry::id`] of a language: 3 lowercase letters.
@@ -106,14 +169,14 @@ pub const fn is_valid_id(id: &[u8]) -> bool {
 /// use koine_data::language::{self, Scope, Type};
 ///
 /// let swedish = language::by_id("swe").unwrap();
-/// assert_eq!(swedish.name, "Swedish");
-/// assert_eq!(swedish.part1, Some("sv"));
-/// assert_eq!(swedish.scope, Scope::Individual);
-/// assert_eq!(swedish.ty, Type::Living);
+/// assert_eq!(swedish.name(), "Swedish");
+/// assert_eq!(swedish.part1(), Some("sv"));
+/// assert_eq!(swedish.scope(), Scope::Individual);
+/// assert_eq!(swedish.ty(), Type::Living);
 ///
 /// assert_eq!(language::by_id("zzz"), None);
 /// ```
-pub fn by_id(id: &str) -> Option<&'static Entry> {
+pub fn by_id(id: &str) -> Option<Entry> {
     find(id.as_bytes())
 }
 
@@ -124,15 +187,16 @@ pub fn by_id(id: &str) -> Option<&'static Entry> {
 /// ```
 /// use koine_data::language;
 ///
-/// assert_eq!(language::by_part1("sv").unwrap().id, "swe");
+/// assert_eq!(language::by_part1("sv").unwrap().id(), "swe");
 /// assert_eq!(language::by_part1("zz"), None);
 /// ```
-pub fn by_part1(part1: &str) -> Option<&'static Entry> {
+pub fn by_part1(part1: &str) -> Option<Entry> {
     let position = generated::BY_PART1.find_code(&[part1.as_bytes()])?;
 
     generated::ENTRIES
         .get(position)
-        .filter(|e| e.part1 == Some(part1))
+        .map(|row| Entry { row })
+        .filter(|e| e.part1() == Some(part1))
 }
 
 #[cfg(test)]
@@ -148,14 +212,20 @@ mod tests {
             let code = [n / 676, n / 26 % 26, n % 26].map(|n| b'a' + n as u8);
             let id = str::from_utf8(&code).unwrap();
             let found = by_id(id);
-            let expected = entries().binary_search_by_key(&id, |e| e.id);
-            assert_eq!(found, expected.ok().map(|i| &entries()[i]), "{id}");
+            let expected = generated::ENTRIES.binary_search_by_key(&id, |row| row.id);
+            assert_eq!(
+                found,
+                expected.ok().map(|i| Entry {
+                    row: &generated::ENTRIES[i],
+                }),
+                "{id}"
+            );
             assert_eq!(is_valid_id(&code), found.is_some(), "{id}");
             assert!(!is_valid_id(&code.map(|b| b.to_ascii_uppercase())), "{id}");
             ids += usize::from(found.is_some());
 
             let part1 = id.get(1..).unwrap();
-            let expected = entries().iter().find(|e| e.part1 == Some(part1));
+            let expected = entries().find(|e| e.part1() == Some(part1));
 
             // Once for each first letter would be slow, and no different.
             if n < 676 {
