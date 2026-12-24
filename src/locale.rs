@@ -728,6 +728,9 @@ impl Locale {
     /// letter highest. Its low 8 bits are bits 0 to 7 of the integer and its
     /// high 12 bits are bits 32 to 43. They are zero without a script.
     ///
+    /// To compare the languages of stored integers, compare `value & 0xffff_ff00`:
+    /// the lowest 8 bits belong to the script, not the language.
+    ///
     /// This format is stable: what any earlier release stored reads back the same.
     /// The other way around, koine 0.4 and earlier reject a locale with a script,
     /// and koine 0.5 and earlier one with a region of digits.
@@ -742,6 +745,9 @@ impl Locale {
     ///
     /// let zh_hant_tw: Locale = "zh-Hant-TW".parse()?;
     /// assert_eq!(zh_hant_tw.to_u64(), 0x5457_0405_7a68_6fd4);
+    ///
+    /// let zh_tw: Locale = "zh-TW".parse()?;
+    /// assert_eq!(zh_tw.to_u64() & 0xffff_ff00, zh_hant_tw.to_u64() & 0xffff_ff00);
     /// # Ok::<_, koine::locale::ParseLocaleErr>(())
     /// ```
     #[inline]
@@ -1680,6 +1686,19 @@ mod tests {
         .map(|code| Locale::from_iso(code).unwrap());
 
         assert!(sorted.is_sorted());
+    }
+
+    #[test]
+    fn language_bits_of_the_integer() {
+        let [with, without, other] =
+            ["zh-Hant-TW", "zh-TW", "en-TW"].map(|code| code.parse::<Locale>().unwrap().to_u64());
+
+        // The low 32 bits are not the language alone.
+        assert_ne!(with as u32, without as u32);
+
+        assert_eq!(with & 0xffff_ff00, 0x7a68_6f00);
+        assert_eq!(without & 0xffff_ff00, 0x7a68_6f00);
+        assert_eq!(other & 0xffff_ff00, 0x656e_6700);
     }
 
     /// An unknown script is dropped by `from_u64` and kept by
