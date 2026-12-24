@@ -2,8 +2,9 @@
 //!
 //! Updating koine's data is: `cargo run -p tools -- download`, then
 //! `cargo run -p tools`, then review the diff. When a table changes, that
-//! also raises the patch version of koine-data and dates it today. `data/language/to-3166.csv` is
-//! maintained by hand; no command here ever writes it.
+//! also raises the patch version of koine-data and dates it today.
+//! `data/language/language-flags.csv` is maintained by hand; no command here
+//! ever writes it.
 
 use std::fs::{self, File};
 use std::io::{self, Write as _};
@@ -33,7 +34,7 @@ const REGISTRY: &str = "data/language/language-subtag-registry";
 const CLDR_DIR: &str = "data/cldr";
 
 // Hand-maintained source data. Read by the regenerate step, never written.
-const LANGUAGES_TO_3166: &str = "data/language/to-3166.csv";
+const LANGUAGE_FLAGS: &str = "data/language/language-flags.csv";
 
 /// Its version is raised when a table changes.
 const DATA_MANIFEST: &str = "koine-data/Cargo.toml";
@@ -180,10 +181,10 @@ fn workspace_root() -> Result<PathBuf> {
 
 fn generate_language(out: &mut Output<'_>, mapping_path: Option<&Path>) -> Result<()> {
     let tab = out.read(LANGUAGES_TAB)?;
-    let to_3166 = out.read(LANGUAGES_TO_3166)?;
+    let flags_csv = out.read(LANGUAGE_FLAGS)?;
     let countries = countries(out)?.into_iter().map(|c| c.alpha2).collect();
 
-    let (module, mapping) = generate::language_module(&tab, &to_3166, &countries)?;
+    let (module, mapping) = generate::language_module(&tab, &flags_csv, &countries)?;
     out.write(LANGUAGE_GENERATED, &module)?;
 
     if let Some(path) = mapping_path {
@@ -402,7 +403,7 @@ impl Output<'_> {
     /// untouched) when it already holds exactly that.
     fn write(&mut self, relative: &str, body: &str) -> Result<()> {
         // The hand-maintained mapping has no upstream to restore it from.
-        if relative == LANGUAGES_TO_3166 {
+        if relative == LANGUAGE_FLAGS {
             return Err(Message::ReadOnly(relative.to_owned()).into());
         }
 

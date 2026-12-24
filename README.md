@@ -225,7 +225,7 @@ own terms:
   [language subtag registry] of IANA, `data/language/language-subtag-registry`,
   which is dedicated to the public domain under CC0 1.0.
 * **Language flags** ([`language::Entry::flag`]):
-  `data/language/to-3166.csv`, a mapping from each language to the
+  `data/language/language-flags.csv`, a mapping from each language to the
   country whose flag can stand for it. It is written and maintained by
   hand in this repository, best-effort and not authoritative, and is
   licensed with the crates (MIT OR Apache-2.0). It is an addition of koine's
@@ -254,7 +254,7 @@ a table changes, that also raises the patch version of koine-data and dates
 it today.
 `cargo run -p tools -- --check` fails if a table is out of date. The
 CLDR release is pinned in `tools/src/cldr.rs`. The hand-maintained
-`to-3166.csv` is never written by the tools.
+`language-flags.csv` is never written by the tools.
 
 [`Country`]: https://docs.rs/koine/latest/koine/country/struct.Country.html
 [`defaults`]: https://docs.rs/koine/latest/koine/defaults/index.html

@@ -235,7 +235,7 @@ pub enum Message {
     #[message("Unbalanced XML")]
     UnbalancedXml,
     #[message(
-        "to-3166.csv maps {language} to {country:?}, which is not an ISO 3166-1 country in the vendored CLDR data"
+        "language-flags.csv maps {language} to {country:?}, which is not an ISO 3166-1 country in the vendored CLDR data"
     )]
     UnknownCountry { language: String, country: String },
     #[message("Unknown weekData day {0:?}")]

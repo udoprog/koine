@@ -539,7 +539,7 @@ mod tests {
     }
 
     /// Every language with an ISO 639-1 code has a flag in the mapping, which
-    /// is what keeps `to-3166.csv` complete when SIL adds one.
+    /// is what keeps `language-flags.csv` complete when SIL adds one.
     #[test]
     fn every_part1_language_has_a_flag() {
         for entry in iter() {
@@ -549,7 +549,7 @@ mod tests {
 
             assert!(
                 entry.flag().is_some(),
-                "language {:?} with ISO 639-1 code {:?} is missing from data/language/to-3166.csv",
+                "language {:?} with ISO 639-1 code {:?} is missing from data/language/language-flags.csv",
                 entry.id(),
                 entry.part1()
             );

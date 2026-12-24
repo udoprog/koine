@@ -166,23 +166,23 @@ struct FlagRow {
 /// the distinct `FLAGS` in alpha-2 order, and the `BY_ID` and `BY_PART1`
 /// indexes.
 ///
-/// Each entry's `flag` comes from the `to_3166` mapping, kept only when it
+/// Each entry's `flag` comes from the `flags_csv` mapping, kept only when it
 /// names a country in `valid_countries` (the ISO 3166-1 table koine-data
 /// ships), so a flag always resolves in `koine::country`.
 pub fn language_module(
     tab: &str,
-    to_3166: &str,
+    flags_csv: &str,
     valid_countries: &BTreeSet<String>,
 ) -> Result<(String, Vec<Mapping>)> {
     let entries = parse_rows(tab)?;
-    let (flags1, flags3) = flag_map(to_3166, valid_countries)?;
+    let (flags1, flags3) = flag_map(flags_csv, valid_countries)?;
 
     let mut o = String::new();
     write_header(
         &mut o,
         &[
             &format!("data/language/iso-639-3.tab, downloaded from {LANGUAGES_URL}"),
-            "data/language/to-3166.csv, maintained by hand in this repository",
+            "data/language/language-flags.csv, maintained by hand in this repository",
         ],
     )?;
     writeln!(o, "use super::{{Entry, Scope, Type}};")?;
@@ -249,7 +249,7 @@ fn write_entries(
             .map(String::as_str);
 
         // `UN` is reserved for the United Nations, which speaks no language,
-        // so its flag stands for nothing here. No row in `to-3166.csv` maps
+        // so its flag stands for nothing here. No row in `language-flags.csv` maps
         // to it today, and this is what would keep one out.
         let flag3 = flags3
             .get(&row.id)
@@ -1689,7 +1689,7 @@ mod tests {
     }
 
     /// **A language mapped to `UN` is given no flag at all.** No row in
-    /// `to-3166.csv` maps to it today, so nothing in the committed data
+    /// `language-flags.csv` maps to it today, so nothing in the committed data
     /// reaches the guard and deleting it would leave every test green, which
     /// is what makes it worth a test rather than a comment alone. `UN` is
     /// reserved for the United Nations, which speaks no language.
