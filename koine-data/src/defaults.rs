@@ -2,6 +2,9 @@
 //!
 //! The functions take the code of a region, 2 uppercase letters or 3 digits, and
 //! give the value of the world for one without a value of its own.
+//!
+//! The data can change from one release to another; see
+//! [Stability of the data](crate#stability-of-the-data).
 
 #[allow(clippy::match_like_matches_macro)]
 #[rustfmt::skip]

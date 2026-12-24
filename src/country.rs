@@ -5,6 +5,9 @@
 //! numeric codes, English name, and UN M49 region and sub-region, from
 //! [Unicode CLDR]. See [Data sources](crate#data-sources).
 //!
+//! The data can change from one release to another; see
+//! [Stability of the data](crate#stability-of-the-data).
+//!
 //! [Unicode CLDR]: https://cldr.unicode.org
 //!
 //! # Examples

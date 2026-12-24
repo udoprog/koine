@@ -65,10 +65,10 @@
 //!
 //! | Feature | Default | What it lets you do |
 //! |---|---|---|
-//! | `language` | yes | Use [`Language`] and look up any ISO 639-3 language: its ISO 639-1 and 639-2 codes, English name, scope and type, and a country whose flag can stand for it. See the [`language` module](crate::language). |
+//! | `language` | yes | Use [`Language`] and look up any ISO 639-3 language: its ISO 639-1 and 639-2 codes, English name, scope and type. See the [`language` module](crate::language). |
 //! | `country` | yes | Use [`Country`] and look up any ISO 3166-1 country: its alpha-2, alpha-3 and numeric codes, English name, and UN M49 region and sub-region. Also use [`Region`], a country or another region a locale can be for, such as `419` (Latin America). See the [`country` module](crate::country) and the [`region` module](crate::region). |
 //! | `script` | yes | Use [`Script`] and look up any ISO 15924 script: its code and English name. See the [`script` module](crate::script). |
-//! | `locale` | yes | Use [`Locale`], a language with an optional script and region such as `pt-BR`, `es-419` or `zh-Hant-TW`, and check whether a language and region form a known locale. Turns on `language`, `script` and `country`. See the [`locale` module](crate::locale). |
+//! | `locale` | yes | Use [`Locale`], a language with an optional script and region such as `pt-BR`, `es-419` or `zh-Hant-TW`, check whether a language and region form a known locale, and get the flags that can stand for it. Turns on `language`, `script` and `country`. See the [`locale` module](crate::locale). |
 //! | `defaults` | no | Look up a country's, region's or locale's conventions from CLDR: first day of the week, weekend, minimum days in the first week, preferred hour cycle, measurement system and paper size. Turns on `country`. See [`defaults`]. |
 //! | `dates` | no | Look up a locale's date and time patterns from CLDR (`M/d/yy`, `HH:mm`) at full, long, medium and short length, as strings, and its month, weekday and AM/PM names. Turns on `locale`. See [`dates`]. |
 //!
@@ -175,16 +175,32 @@
 //!
 //! <br>
 //!
+//! ## Stability of the data
+//!
+//! koine's API is stable, but **the data it returns can change from one release to
+//! another, and with an update of [koine-data] alone**. That is so for everything
+//! looked up in a table:
+//!
+//! * Which languages, countries, regions, scripts and locales there are, and their
+//!   names and other codes.
+//! * The conventions of a region or locale: the first day of the week, the weekend,
+//!   the hour cycle, the measurement system, the paper size.
+//! * Date and time patterns and names, and so the text they format to.
+//! * The flags of a locale, their order and which is the primary one.
+//!
+//! Real conventions change, and so do the sources' records of them. Look the data
+//! up when you need it rather than storing it, and expect a test which compares it
+//! to need an update now and then. What does not change is how a code is
+//! [serialized](#serialization) and [stored](#storage-in-sqlite).
+//!
+//! <br>
+//!
 //! ## Data sources
 //!
 //! The tables are in a crate of their own, [koine-data], so that they can be
 //! updated without a new version of koine: `cargo update` is enough to get newer
 //! data, and `cargo update -p koine-data --precise <version>` picks one. Its
 //! versions name the date of the data, such as `1.0.0+20261224`.
-//!
-//! What the tables hold is therefore not covered by koine's version. An update
-//! can add, rename and drop codes, and change names, patterns, conventions and
-//! so the text they format to.
 //!
 //! They are generated from data files vendored in the repository, which a tools
 //! crate there downloads and regenerates the tables from. The code of both
@@ -224,12 +240,11 @@
 //!   which [`Locale::from_tag`] reads as others are those of the
 //!   [language subtag registry] of IANA, `data/language/language-subtag-registry`,
 //!   which is dedicated to the public domain under CC0 1.0.
-//! * **Language flags** ([`language::Entry::flag`]):
-//!   `data/language/language-flags.csv`, a mapping from each language to the
-//!   country whose flag can stand for it. It is written and maintained by
-//!   hand in this repository, best-effort and not authoritative, and is
-//!   licensed with the crates (MIT OR Apache-2.0). It is an addition of koine's
-//!   and not part of the ISO 639-3 standard.
+//! * **Flags** ([`Locale::flags`]):
+//!   `data/locale-flags.csv`, the countries whose flags can stand for each
+//!   language, and for a script or region of it where they differ. It is written
+//!   and maintained by hand in this repository, best-effort and not
+//!   authoritative, and is licensed with the crates (MIT OR Apache-2.0).
 //!
 //! CLDR data is Copyright © Unicode, Inc.; the full copyright and permission
 //! notice is in koine-data's `LICENSE-UNICODE`.
@@ -254,17 +269,17 @@
 //! it today.
 //! `cargo run -p tools -- --check` fails if a table is out of date. The
 //! CLDR release is pinned in `tools/src/cldr.rs`. The hand-maintained
-//! `language-flags.csv` is never written by the tools.
+//! `locale-flags.csv` is never written by the tools.
 //!
 //! [`Country`]: country::Country
 //! [`defaults`]: defaults
 //! [`dates`]: dates
 //! [`dates::Pattern`]: dates::Pattern
 //! [`Language`]: language::Language
-//! [`language::Entry::flag`]: language::Entry::flag
 //! [`Locale`]: locale::Locale
 //! [`Region`]: region::Region
 //! [`Script`]: script::Script
+//! [`Locale::flags`]: locale::Locale::flags
 //! [`Locale::from_tag`]: locale::Locale::from_tag
 //! [`Locale::to_u64`]: locale::Locale::to_u64
 #![no_std]

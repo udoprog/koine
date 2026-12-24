@@ -24,8 +24,8 @@ unwrap_used = "warn"
 [package.metadata.docs.rs]
 all-features = true
 
-# Each feature is one table. koine turns on `region` with its `country`, `tag`
-# with its `locale`, and the others with its feature of the same name.
+# Each feature is one table. koine turns on `region` with its `country`, `flag`
+# and `tag` with its `locale`, and the others with its feature of the same name.
 [features]
 default = []
 language = []
@@ -35,4 +35,5 @@ tag = []
 script = []
 locale = []
 defaults = []
+flag = []
 dates = []

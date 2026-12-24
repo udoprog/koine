@@ -1,4 +1,7 @@
 //! The language tags which stand for others in the IANA language subtag registry.
+//!
+//! The data can change from one release to another; see
+//! [Stability of the data](crate#stability-of-the-data).
 
 #[rustfmt::skip]
 mod generated;

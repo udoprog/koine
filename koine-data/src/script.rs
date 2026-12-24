@@ -1,4 +1,7 @@
 //! ISO 15924 scripts.
+//!
+//! The data can change from one release to another; see
+//! [Stability of the data](crate#stability-of-the-data).
 
 use crate::phf;
 

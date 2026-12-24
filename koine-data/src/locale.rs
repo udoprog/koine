@@ -1,4 +1,7 @@
 //! The language and region combinations of CLDR's locales.
+//!
+//! The data can change from one release to another; see
+//! [Stability of the data](crate#stability-of-the-data).
 
 #[rustfmt::skip]
 mod generated;

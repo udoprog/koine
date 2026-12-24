@@ -8,6 +8,9 @@
 //! [`koine::language`](crate::language) and the region in
 //! [`koine::region`](crate::region). See [Data sources](crate#data-sources).
 //!
+//! The data can change from one release to another; see
+//! [Stability of the data](crate#stability-of-the-data).
+//!
 //! [Unicode CLDR]: https://cldr.unicode.org
 //!
 //! # Examples
@@ -206,6 +209,25 @@ pub fn by_language(language: Language) -> impl ExactSizeIterator<Item = Entry> {
 /// ```
 pub fn by_region(region: Region) -> impl Iterator<Item = Entry> {
     iter().filter(move |e| e.to_region() == region)
+}
+
+/// Iterate over each country in the [`Locale::flags`] of a locale without a
+/// country of its own once, as uppercase ISO 3166-1 alpha-2 codes in
+/// alphabetical order.
+///
+/// These, and those of the countries an app has locales for, are the flags it
+/// needs to draw any locale. They can change from one release to another; see
+/// [Stability of the data](crate#stability-of-the-data).
+///
+/// # Examples
+///
+/// ```
+/// let flags: Vec<_> = koine::locale::flags().collect();
+/// assert!(flags.contains(&"US"));
+/// assert!(flags.is_sorted());
+/// ```
+pub fn flags() -> impl ExactSizeIterator<Item = &'static str> {
+    koine_data::flag::countries().iter().copied()
 }
 
 /// Whether the given ISO 639-3 code and uppercase region code are a valid
@@ -572,29 +594,86 @@ impl Locale {
         if f(self) { self } else { Self::DEFAULT }
     }
 
-    /// The ISO 3166-1 alpha-2 code of the flag that stands for this locale:
-    /// the country's when it has one, the language's own
-    /// [`flag`](crate::language::Entry::flag) otherwise. `None` for
-    /// [`Locale::DEFAULT`] and a language with no flag mapped.
+    /// The primary of the [`flags`](Self::flags) that can stand for this locale,
+    /// as an ISO 3166-1 alpha-2 code: the one to show for it. `None` if it has
+    /// none.
     ///
-    /// Whether an app has the flag to draw is the app's to check; koine
-    /// ships no flags.
+    /// It can change from one release to another, as described there.
     ///
     /// # Examples
     ///
     /// ```
-    /// use koine::{Country, Language, Locale};
+    /// use koine::Locale;
     ///
-    /// assert_eq!(Locale::EN_US.flag(), Some("US"));
-    /// assert_eq!(Locale::new(Language::new(b"swe"), Country::DEFAULT).flag(), Some("SE"));
+    /// let flag = |code: &str| code.parse::<Locale>().ok()?.flag();
+    ///
+    /// assert_eq!(flag("en-US"), Some("US"));
+    /// assert_eq!(flag("en-GB"), Some("GB"));
+    /// assert_eq!(flag("sv"), Some("SE"));
+    /// assert_eq!(flag("zh-Hant"), Some("TW"));
+    /// assert_eq!(flag("es-419"), Some("MX"));
     /// assert_eq!(Locale::DEFAULT.flag(), None);
     /// ```
     pub fn flag(&self) -> Option<&'static str> {
-        if !self.country().is_default() {
-            return self.country().to_iso().map(|c| c.alpha2());
-        }
+        self.flags().next()
+    }
 
-        self.language().to_iso().and_then(|l| l.flag())
+    /// The countries whose flags can stand for this locale, as ISO 3166-1
+    /// alpha-2 codes, the primary one first: the one that comes to mind when
+    /// thinking of it.
+    ///
+    /// A locale with a [country](Self::country) has only the flag of that. Any
+    /// other has those listed for its language, script and region, or else for
+    /// fewer of them, down to the language alone. There are none for
+    /// [`Locale::DEFAULT`] and a language with none listed.
+    ///
+    /// **The lists can change from one release to another**, their order and the
+    /// primary flag included. They are a judgement maintained by hand, not from a
+    /// standard, and not every country that speaks a language is listed for it:
+    /// see [Stability of the data](crate#stability-of-the-data).
+    ///
+    /// koine ships no flags to draw. [`koine::locale::flags`](flags) are those
+    /// there can be here without a country.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use koine::Locale;
+    ///
+    /// let german: Locale = "de".parse()?;
+    /// let flags: Vec<_> = german.flags().collect();
+    /// assert_eq!(flags.first(), Some(&"DE"));
+    /// assert!(flags.contains(&"AT"));
+    ///
+    /// let swiss_german: Locale = "de-CH".parse()?;
+    /// assert!(swiss_german.flags().eq(["CH"]));
+    /// # Ok::<_, koine::locale::ParseLocaleErr>(())
+    /// ```
+    pub fn flags(&self) -> impl Iterator<Item = &'static str> {
+        let (language, script, region) = (self.language(), self.script(), self.region());
+        let country = self.country();
+
+        let listed = if country.is_default() {
+            // The code of one that is not given, `default`, is in no table.
+            koine_data::flag::by_locale(
+                language.as_str(),
+                if script.is_default() {
+                    ""
+                } else {
+                    script.as_str()
+                },
+                if region.is_default() {
+                    ""
+                } else {
+                    region.as_str()
+                },
+            )
+        } else {
+            &[]
+        };
+
+        let own = country.to_iso().map(|c| c.alpha2());
+        own.into_iter().chain(listed.iter().copied())
     }
 
     /// Whether this language and region are a valid combination in the
@@ -1388,7 +1467,7 @@ mod tests {
         assert_eq!(locale.region(), Region::LATIN_AMERICA);
         assert_eq!(locale.country(), Country::DEFAULT);
         assert_eq!(locale.to_u64(), 0x01a3_0000_7370_6100);
-        assert_eq!(locale.flag(), Some("ES"));
+        assert_eq!(locale.flag(), Some("MX"));
         assert!(locale.is_listed());
         assert_eq!(locale.display_name().to_string(), "Spanish (Latin America)");
 
@@ -1424,6 +1503,54 @@ mod tests {
             let region = unpack_region(value);
             assert_eq!(region.is_some(), value <= 999 || letters, "{value:#x}");
             assert!(region.is_none_or(|r| pack_region(r) == value), "{value:#x}");
+        }
+    }
+
+    #[test]
+    fn flags_of_locales() {
+        let first = |code: &str| code.parse::<Locale>().unwrap().flag();
+
+        for (code, flag) in [
+            ("en", "US"),
+            ("en-US", "US"),
+            ("en-GB", "GB"),
+            ("en-150", "GB"),
+            ("en-001", "US"),
+            ("en-Latn", "US"),
+            ("es", "ES"),
+            ("es-MX", "MX"),
+            ("es-419", "MX"),
+            ("es-Latn-419", "MX"),
+            ("zh", "CN"),
+            ("zh-Hans", "CN"),
+            ("zh-Hant", "TW"),
+            ("zh-Hant-HK", "HK"),
+            ("sq-XK", "AL"),
+        ] {
+            assert_eq!(first(code), Some(flag), "{code}");
+        }
+
+        // One of its own is the only one.
+        assert!("en-GB".parse::<Locale>().unwrap().flags().eq(["GB"]));
+        assert!("en".parse::<Locale>().unwrap().flags().count() > 1);
+        assert_eq!(Locale::DEFAULT.flags().count(), 0);
+        assert_eq!(Locale::UNKNOWN.flags().count(), 0);
+
+        for flag in flags() {
+            assert!(crate::country::by_alpha2(flag).is_some(), "{flag}");
+        }
+    }
+
+    /// Every language with an ISO 639-1 code has a flag, which is what keeps
+    /// `data/locale-flags.csv` complete when SIL adds one.
+    #[test]
+    fn every_part1_language_has_a_flag() {
+        for entry in crate::language::iter().filter(|e| e.part1().is_some()) {
+            let locale = Locale::new(entry.to_language(), Country::DEFAULT);
+            assert!(
+                locale.flag().is_some(),
+                "{locale} is missing from data/locale-flags.csv"
+            );
         }
     }
 

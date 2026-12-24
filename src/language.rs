@@ -6,6 +6,9 @@
 //! [SIL International], the ISO 639-3 registration authority. See
 //! [Data sources](crate#data-sources).
 //!
+//! The data can change from one release to another; see
+//! [Stability of the data](crate#stability-of-the-data).
+//!
 //! [SIL International]: https://iso639-3.sil.org
 //!
 //! # Examples
@@ -20,7 +23,6 @@
 //!
 //! let entry = koine::language::by_id("eng").unwrap();
 //! assert_eq!(entry.name(), "English");
-//! assert_eq!(entry.flag(), Some("US"));
 //! # Ok::<_, koine::language::ParseLanguageErr>(())
 //! ```
 
@@ -113,19 +115,6 @@ impl Entry {
         self.0.part1
     }
 
-    /// The ISO 3166-1 alpha-2 code of a country whose flag can stand for this
-    /// language, when one is mapped.
-    ///
-    /// This comes from a best-effort mapping maintained by hand in this
-    /// repository, not from any standard: a language is spoken in many
-    /// countries and a flag stands for none of them exactly. Every code here
-    /// is in [`koine::country`](crate#features), but whether an app has a
-    /// flag to draw for it is the app's to check.
-    #[inline]
-    pub const fn flag(&self) -> Option<&'static str> {
-        self.0.flag
-    }
-
     /// The scope of this entry.
     #[inline]
     pub const fn scope(&self) -> Scope {
@@ -212,28 +201,6 @@ pub fn by_id(id: &str) -> Option<Entry> {
 /// ```
 pub fn iter() -> impl ExactSizeIterator<Item = Entry> {
     data::entries().iter().map(Entry)
-}
-
-/// Iterate over each distinct [`Entry::flag`] country once, as uppercase
-/// ISO 3166-1 alpha-2 codes in alphabetical order.
-///
-/// These are the flags an app needs to draw every language that has one.
-///
-/// # Examples
-///
-/// ```
-/// let flags: Vec<_> = koine::language::flags().collect();
-/// assert!(flags.contains(&"US"));
-/// assert!(flags.is_sorted());
-///
-/// for language in koine::language::iter() {
-///     if let Some(flag) = language.flag() {
-///         assert!(flags.contains(&flag));
-///     }
-/// }
-/// ```
-pub fn flags() -> impl ExactSizeIterator<Item = &'static str> {
-    data::flags().iter().copied()
 }
 
 define_code! {
@@ -530,45 +497,6 @@ mod tests {
     use alloc::string::ToString;
 
     use super::*;
-
-    /// `flags` is every distinct entry flag once, in alphabetical order.
-    #[test]
-    fn flags_are_the_distinct_entry_flags() {
-        let expected: alloc::collections::BTreeSet<_> = iter().filter_map(|e| e.flag()).collect();
-        assert!(flags().eq(expected));
-    }
-
-    /// Every language with an ISO 639-1 code has a flag in the mapping, which
-    /// is what keeps `language-flags.csv` complete when SIL adds one.
-    #[test]
-    fn every_part1_language_has_a_flag() {
-        for entry in iter() {
-            if entry.part1().is_none() {
-                continue;
-            }
-
-            assert!(
-                entry.flag().is_some(),
-                "language {:?} with ISO 639-1 code {:?} is missing from data/language/language-flags.csv",
-                entry.id(),
-                entry.part1()
-            );
-        }
-    }
-
-    #[cfg(feature = "country")]
-    #[test]
-    fn every_flag_is_a_country() {
-        for entry in iter() {
-            if let Some(flag) = entry.flag() {
-                assert!(
-                    crate::country::by_alpha2(flag).is_some(),
-                    "{flag:?} of {:?} is not a country",
-                    entry.id()
-                );
-            }
-        }
-    }
 
     #[test]
     fn every_entry_is_its_language() {

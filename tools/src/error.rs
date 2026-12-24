@@ -90,6 +90,12 @@ pub enum Message {
     EmptyMainListing,
     #[message("Empty ref name at line {0}")]
     EmptyRefName(usize),
+    #[message("locale-flags.csv has {0:?}, which is not a known locale without a country")]
+    FlagLocale(String),
+    #[message("locale-flags.csv gives {locale} the flag of {country} twice")]
+    FlagTwice { locale: String, country: String },
+    #[message("locale-flags.csv gives {0} no flags")]
+    NoFlags(String),
     #[message("Formatting a generated table")]
     Formatting,
     #[message("A group without type")]
@@ -196,8 +202,8 @@ pub enum Message {
     ReadingArchiveNames,
     #[message("Reading {0} from the archive")]
     ReadingFromArchive(String),
-    #[message("Reading mapping entry #{0}")]
-    ReadingMapping(usize),
+    #[message("Reading row #{0} of locale-flags.csv")]
+    ReadingFlags(usize),
     #[message("Reading {0}")]
     ReadingNamed(String),
     #[message("{0} is maintained by hand and is never written by the tools")]
@@ -235,9 +241,9 @@ pub enum Message {
     #[message("Unbalanced XML")]
     UnbalancedXml,
     #[message(
-        "language-flags.csv maps {language} to {country:?}, which is not an ISO 3166-1 country in the vendored CLDR data"
+        "locale-flags.csv gives {locale} the flag of {country:?}, which is not an ISO 3166-1 country in the vendored CLDR data"
     )]
-    UnknownCountry { language: String, country: String },
+    UnknownCountry { locale: String, country: String },
     #[message("Unknown weekData day {0:?}")]
     UnknownDay(String),
     #[message("Unknown XML entity &{0};")]

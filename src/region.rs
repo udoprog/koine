@@ -5,6 +5,9 @@
 //! America), or one of the few others in [Unicode CLDR] (`XK`, Kosovo, or `EU`).
 //! See [Data sources](crate#data-sources).
 //!
+//! The data can change from one release to another; see
+//! [Stability of the data](crate#stability-of-the-data).
+//!
 //! [Unicode CLDR]: https://cldr.unicode.org
 //!
 //! # Examples

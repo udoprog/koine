@@ -1,0 +1,188 @@
+locale,flags
+aa,DJ
+ab,GE
+ae,IR
+af,ZA
+ak,GH
+am,ET
+an,ES
+ar,SA EG DZ SD IQ YE MA SY JO TN AE LY PS LB MR OM KW QA BH
+as,IN
+av,RU
+ay,BO
+az,AZ
+ba,RU
+be,BY
+bg,BG
+bi,VU
+bm,ML
+bn,BD
+bo,CN
+br,FR
+bs,BA
+ca,ES AD
+ce,RU
+ch,GU
+co,FR
+cr,CA
+cs,CZ
+cu,BG
+cv,RU
+cy,GB
+da,DK
+de,DE AT CH LU LI BE
+dv,MV
+dz,BT
+ee,GH
+el,GR CY
+en,US GB CA AU IE NZ ZA SG JM
+en-150,GB IE MT
+eo,PL
+es,ES MX AR CO VE PE CL EC GT CU HN DO BO SV NI PY CR PA UY PR GQ
+es-419,MX AR CO VE PE CL EC GT CU HN DO BO SV NI PY CR PA UY PR
+et,EE
+eu,ES
+fa,IR AF
+ff,SN
+fi,FI
+fj,FJ
+fo,FO
+fr,FR CA BE CH CD CI CM SN LU MC
+fy,NL
+ga,IE
+gd,GB
+gl,ES
+gn,PY
+gu,IN
+gv,IM
+ha,NG
+he,IL
+hi,IN
+ho,PG
+hr,HR BA
+ht,HT
+hu,HU
+hy,AM
+hz,NA
+ia,FR
+id,ID
+ie,DE
+ig,NG
+ii,CN
+ik,US
+io,FR
+is,IS
+it,IT CH SM VA
+iu,CA
+ja,JP
+jv,ID
+ka,GE
+kg,CD
+ki,KE
+kj,AO
+kk,KZ
+kl,GL
+km,KH
+kn,IN
+ko,KR KP
+kr,NG
+ks,IN
+ku,TR
+kv,RU
+kw,GB
+ky,KG
+la,VA
+lb,LU
+lg,UG
+li,NL
+ln,CD
+lo,LA
+lt,LT
+lu,CD
+lv,LV
+mg,MG
+mh,MH
+mi,NZ
+mk,MK
+ml,IN
+mn,MN
+mr,IN
+ms,MY BN SG
+mt,MT
+my,MM
+na,NR
+nb,NO
+nd,ZW
+ne,NP
+ng,NA
+nl,NL BE SR AW CW
+nn,NO
+no,NO
+nr,ZA
+nv,US
+ny,MW
+oc,FR
+oj,CA
+om,ET
+or,IN
+os,GE
+pa,PK
+pi,LK
+pl,PL
+ps,AF
+pt,PT BR AO MZ CV GW ST TL
+qu,PE BO EC
+rm,CH
+rn,BI
+ro,RO MD
+ru,RU BY KZ KG
+rw,RW
+sa,IN
+sc,IT
+sd,PK
+se,NO
+sg,CF
+sh,RS
+si,LK
+sk,SK
+sl,SI
+sm,WS AS
+sn,ZW
+so,SO
+sq,AL
+sr,RS BA ME
+ss,SZ
+st,LS
+su,ID
+sv,SE FI AX
+sw,TZ KE UG
+ta,IN LK SG
+te,IN
+tg,TJ
+th,TH
+ti,ER
+tk,TM
+tl,PH
+tn,BW
+to,TO
+tr,TR CY
+ts,ZA
+tt,RU
+tw,GH
+ty,PF
+ug,CN
+uk,UA
+ur,PK
+uz,UZ
+ve,ZA
+vi,VN
+vo,DE
+wa,BE
+wo,SN
+xh,ZA
+yi,IL
+yo,NG
+za,CN
+zh,CN SG
+zh-Hant,TW HK MO
+zu,ZA

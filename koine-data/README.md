@@ -17,9 +17,19 @@ resolves versions, so every update also raises the version itself:
 
 The functions and types here are not changed or removed once released, so
 there is no major version to come. The types are `non_exhaustive` where they
-can grow, and the layout of the tables behind them is private. The data itself
-is not part of that promise: an update can add, rename and drop codes, names
-and patterns.
+can grow, and the layout of the tables behind them is private.
+
+<br>
+
+## Stability of the data
+
+**What the functions return is not part of that promise, and can change in any
+release, a patch included.** An update can add, rename and drop codes, and change
+names, patterns, conventions such as the first day of the week or the hour
+cycle, and flags. Do not store what depends on it, and do not test for more
+than you can afford to update.
+
+<br>
 
 ## Data sources
 
@@ -27,8 +37,8 @@ and patterns.
   ISO 639-3 registration authority, from [iso639-3.sil.org], used under their
   ISO 639-3 Code Tables Terms of Use. The identifiers are used as published,
   neither modified nor extended.
-* **Language flags**: maintained by hand in the repository, best-effort and
-  not part of ISO 639-3.
+* **Flags**: maintained by hand in the repository, best-effort and not from a
+  standard.
 * **Tags which stand for others**: the [language subtag registry] of IANA,
   whose registries are in the public domain (CC0).
 * **Everything else**: [Unicode CLDR], under the Unicode License v3

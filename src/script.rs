@@ -4,6 +4,9 @@
 //! The table holds every ISO 15924 script [Unicode CLDR] names in English,
 //! except the private use codes. See [Data sources](crate#data-sources).
 //!
+//! The data can change from one release to another; see
+//! [Stability of the data](crate#stability-of-the-data).
+//!
 //! [Unicode CLDR]: https://cldr.unicode.org
 //!
 //! # Examples

@@ -1,5 +1,8 @@
 //! The regions of locales: ISO 3166-1 countries, the areas of UN M49 and the other
 //! regions of CLDR.
+//!
+//! The data can change from one release to another; see
+//! [Stability of the data](crate#stability-of-the-data).
 
 use crate::phf;
 

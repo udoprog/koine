@@ -1,4 +1,7 @@
 //! ISO 639-3 languages.
+//!
+//! The data can change from one release to another; see
+//! [Stability of the data](crate#stability-of-the-data).
 
 use crate::phf;
 
@@ -45,9 +48,6 @@ pub struct Entry {
     pub part2t: Option<&'static str>,
     /// The ISO 639-1 code, 2 lowercase letters.
     pub part1: Option<&'static str>,
-    /// The ISO 3166-1 alpha-2 code of a country whose flag can stand for the
-    /// language.
-    pub flag: Option<&'static str>,
     /// The scope.
     pub scope: Scope,
     /// The type.
@@ -81,20 +81,6 @@ const fn find(id: &[u8]) -> Option<&'static Entry> {
 /// ```
 pub fn entries() -> &'static [Entry] {
     generated::ENTRIES
-}
-
-/// Every distinct [`Entry::flag`], in alphabetical order.
-///
-/// # Examples
-///
-/// ```
-/// use koine_data::language;
-///
-/// assert!(language::flags().contains(&"SE"));
-/// assert!(language::flags().is_sorted());
-/// ```
-pub fn flags() -> &'static [&'static str] {
-    generated::FLAGS
 }
 
 /// Whether `id` is the [`Entry::id`] of a language: 3 lowercase letters.
@@ -191,20 +177,6 @@ mod tests {
         ] {
             assert!(!is_valid_id(id.as_bytes()), "{id}");
             assert_eq!(by_id(id), None, "{id}");
-        }
-    }
-
-    #[test]
-    fn flags_are_those_of_the_entries() {
-        for entry in entries() {
-            assert!(
-                entry.flag.is_none_or(|flag| flags().contains(&flag)),
-                "{entry:?}"
-            );
-        }
-
-        for flag in flags() {
-            assert!(entries().iter().any(|e| e.flag == Some(flag)), "{flag}");
         }
     }
 }

@@ -2,6 +2,9 @@
 //!
 //! A [`Tag`] without data of its own gets that of the tag without its region,
 //! without its script, or of its language alone, and else that of `root`.
+//!
+//! The data can change from one release to another; see
+//! [Stability of the data](crate#stability-of-the-data).
 
 use crate::phf::Index;
 
@@ -26,7 +29,6 @@ pub struct Tag {
 }
 
 impl Tag {
-    /// The tag of a language, script and region.
     /// The tag of a language, script and region.
     ///
     /// # Examples

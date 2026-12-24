@@ -9,6 +9,9 @@
 //! [`Locale::DEFAULT`]) gets the ones of `root`, which are ISO 8601 style.
 //! See [Data sources](crate#data-sources).
 //!
+//! The data can change from one release to another; see
+//! [Stability of the data](crate#stability-of-the-data).
+//!
 //! The month, weekday and AM/PM names the patterns' name fields stand for
 //! come from the same locale ([`Locale::month_name`],
 //! [`Locale::weekday_name`], [`Locale::day_period`]), in the [`Context`] and

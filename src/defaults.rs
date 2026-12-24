@@ -7,6 +7,9 @@
 //! [UTS #35] specifies, and so do [`Country::DEFAULT`] and a [`Locale`]
 //! without a region. See [Data sources](crate#data-sources).
 //!
+//! The data can change from one release to another; see
+//! [Stability of the data](crate#stability-of-the-data).
+//!
 //! [Unicode CLDR]: https://cldr.unicode.org
 //! [UTS #35]: https://www.unicode.org/reports/tr35/tr35-dates.html#Week_Data
 //!

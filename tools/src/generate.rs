@@ -8,7 +8,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 
 use because::Context;
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 
 use crate::cldr::{self, Country, DayPeriodRules};
 use crate::error::{Message, Result};
@@ -46,18 +46,6 @@ pub fn tag_module(registry: &Registry) -> Result<String> {
 
     writeln!(o, "];")?;
     Ok(o)
-}
-
-/// One row of the optional `--mapping-path` CSV: the flag each language ended
-/// up with.
-#[derive(Serialize)]
-pub struct Mapping {
-    #[serde(rename = "iso-639-3")]
-    id: String,
-    #[serde(rename = "iso-639-1")]
-    part1: Option<String>,
-    #[serde(rename = "iso-3166-1")]
-    flag: Option<String>,
 }
 
 #[derive(Debug)]
@@ -150,130 +138,148 @@ struct RawLanguageRow {
     comment: Option<String>,
 }
 
-/// A row of the hand-maintained ISO 639 -> ISO 3166-1 mapping: which country's
-/// flag stands for a language.
+/// A row of the hand-maintained flags: a locale, and the countries whose flags
+/// can stand for it, separated by spaces with the primary one first.
 #[derive(Debug, Deserialize)]
 struct FlagRow {
-    #[serde(rename = "iso-639-3")]
-    iso_639_3: String,
-    #[serde(rename = "iso-639-1", default)]
-    iso_639_1: Option<String>,
-    #[serde(rename = "iso-3166-1")]
-    iso_3166_1: String,
+    locale: String,
+    flags: String,
 }
 
-/// Generate `koine-data/src/language/generated.rs`: the `ENTRIES` table,
-/// the distinct `FLAGS` in alpha-2 order, and the `BY_ID` and `BY_PART1`
-/// indexes.
-///
-/// Each entry's `flag` comes from the `flags_csv` mapping, kept only when it
-/// names a country in `valid_countries` (the ISO 3166-1 table koine-data
-/// ships), so a flag always resolves in `koine::country`.
-pub fn language_module(
-    tab: &str,
-    flags_csv: &str,
-    valid_countries: &BTreeSet<String>,
-) -> Result<(String, Vec<Mapping>)> {
+/// Generate `koine-data/src/language/generated.rs`: the `ENTRIES` table and the
+/// `BY_ID` and `BY_PART1` indexes.
+pub fn language_module(tab: &str) -> Result<String> {
     let entries = parse_rows(tab)?;
-    let (flags1, flags3) = flag_map(flags_csv, valid_countries)?;
 
     let mut o = String::new();
     write_header(
         &mut o,
-        &[
-            &format!("data/language/iso-639-3.tab, downloaded from {LANGUAGES_URL}"),
-            "data/language/language-flags.csv, maintained by hand in this repository",
-        ],
+        &[&format!(
+            "data/language/iso-639-3.tab, downloaded from {LANGUAGES_URL}"
+        )],
     )?;
     writeln!(o, "use super::{{Entry, Scope, Type}};")?;
     writeln!(o)?;
 
-    let mapping = write_entries(&mut o, &entries, &flags1, &flags3)?;
+    write_entries(&mut o, &entries)?;
     language_maps(&mut o, &entries)?;
-    Ok((o, mapping))
+    Ok(o)
 }
 
-/// Build the ISO 639-1 and ISO 639-3 -> ISO 3166-1 flag maps, keeping only
-/// rows whose country is in `valid_countries`.
-fn flag_map(
+/// Generate `koine-data/src/flag/generated.rs`: the `ENTRIES` table ordered by
+/// language, script and region, with `BY_LOCALE` to find them, and the distinct
+/// `COUNTRIES`.
+///
+/// A locale of a country is an error, as it always has the flag of that.
+pub fn flag_module(
     csv: &str,
-    valid_countries: &BTreeSet<String>,
-) -> Result<(BTreeMap<String, String>, BTreeMap<String, String>)> {
-    let mut map1 = BTreeMap::new();
-    let mut map3 = BTreeMap::new();
-
+    languages: &LanguageCodes,
+    scripts: &BTreeSet<String>,
+    regions: &Regions,
+    countries: &BTreeSet<String>,
+) -> Result<String> {
+    let mut entries = BTreeMap::new();
+    let mut distinct = BTreeSet::new();
     let mut reader = csv::Reader::from_reader(csv.as_bytes());
 
     for (index, row) in reader.deserialize::<FlagRow>().enumerate() {
-        let row = row.context(Message::ReadingMapping(index))?;
-        let country = row.iso_3166_1.trim().to_ascii_uppercase();
+        let FlagRow { locale, flags } = row.context(Message::ReadingFlags(index))?;
 
-        if country.is_empty() {
-            continue;
-        }
+        let mut parts = locale.split('-').peekable();
+        let language = parts.next().and_then(|part| languages.resolve(part));
+        let script = parts.next_if(|part| scripts.contains(*part));
+        let region =
+            parts.next_if(|part| regions.contains_key(*part) && !countries.contains(*part));
 
-        if !valid_countries.contains(&country) {
-            return Err(Message::UnknownCountry {
-                language: row.iso_639_3,
-                country,
+        let (Some(language), None) = (language, parts.next()) else {
+            return Err(Message::FlagLocale(locale).into());
+        };
+
+        let flags = flags
+            .split_whitespace()
+            .map(str::to_owned)
+            .collect::<Vec<_>>();
+        let mut seen = BTreeSet::new();
+
+        for country in &flags {
+            if !countries.contains(country) {
+                return Err(Message::UnknownCountry {
+                    locale,
+                    country: country.clone(),
+                }
+                .into());
             }
-            .into());
+
+            if !seen.insert(country) {
+                return Err(Message::FlagTwice {
+                    locale,
+                    country: country.clone(),
+                }
+                .into());
+            }
         }
 
-        if let Some(part1) = &row.iso_639_1 {
-            map1.insert(part1.to_ascii_lowercase(), country.clone());
+        if flags.is_empty() {
+            return Err(Message::NoFlags(locale).into());
         }
 
-        map3.insert(row.iso_639_3.to_ascii_lowercase(), country);
+        distinct.extend(flags.iter().cloned());
+
+        let key = (
+            language.to_owned(),
+            script.unwrap_or_default().to_owned(),
+            region.unwrap_or_default().to_owned(),
+        );
+
+        if entries.insert(key, flags).is_some() {
+            return Err(Message::SameLocale(locale).into());
+        }
     }
 
-    Ok((map1, map3))
+    let mut o = String::new();
+    write_header(
+        &mut o,
+        &["data/locale-flags.csv, maintained by hand in this repository"],
+    )?;
+    writeln!(o, "use super::Entry;")?;
+    writeln!(o)?;
+    writeln!(o, "pub(super) static ENTRIES: &[Entry] = &[")?;
+
+    let mut by_locale = Vec::new();
+
+    for (i, ((language, script, region), flags)) in entries.iter().enumerate() {
+        writeln!(
+            o,
+            "    Entry {{ language: {language:?}, script: {script:?}, region: {region:?}, flags: &{flags:?} }},"
+        )?;
+
+        let key = index::code(&[language, &padded(script, 4), &padded(region, 3)])?;
+        by_locale.push((key, i));
+    }
+
+    writeln!(o, "];")?;
+    writeln!(o)?;
+    writeln!(o, "pub(super) static COUNTRIES: &[&str] = &[")?;
+
+    for country in &distinct {
+        writeln!(o, "    {country:?},")?;
+    }
+
+    writeln!(o, "];")?;
+    writeln!(o)?;
+    index::write(&mut o, "BY_LOCALE", &by_locale)?;
+    Ok(o)
 }
 
-fn write_entries(
-    out: &mut String,
-    entries: &[LanguageRow],
-    flags1: &BTreeMap<String, String>,
-    flags3: &BTreeMap<String, String>,
-) -> Result<Vec<Mapping>> {
-    let mut mapping = Vec::new();
-    let mut flags = BTreeSet::new();
-
+fn write_entries(out: &mut String, entries: &[LanguageRow]) -> Result<()> {
     writeln!(out, "pub(super) static ENTRIES: &[Entry] = &[")?;
 
     for row in entries {
-        let flag1 = row
-            .part1
-            .as_deref()
-            .and_then(|id| flags1.get(id))
-            .map(String::as_str);
-
-        // `UN` is reserved for the United Nations, which speaks no language,
-        // so its flag stands for nothing here. No row in `language-flags.csv` maps
-        // to it today, and this is what would keep one out.
-        let flag3 = flags3
-            .get(&row.id)
-            .map(String::as_str)
-            .filter(|flag| !flag.eq_ignore_ascii_case("UN"));
-
-        let flag = flag1
-            .or(flag3)
-            .filter(|flag| !flag.eq_ignore_ascii_case("UN"));
-
-        mapping.push(Mapping {
-            id: row.id.clone(),
-            part1: row.part1.clone(),
-            flag: flag.map(str::to_owned),
-        });
-
-        flags.extend(flag3);
-
         writeln!(out, "    Entry {{")?;
         writeln!(out, "        id: {:?},", row.id)?;
         writeln!(out, "        part2b: {},", optional(row.part2b.as_deref()))?;
         writeln!(out, "        part2t: {},", optional(row.part2t.as_deref()))?;
         writeln!(out, "        part1: {},", optional(row.part1.as_deref()))?;
-        writeln!(out, "        flag: {},", optional(flag3))?;
         writeln!(out, "        scope: Scope::{},", row.scope.rust_variant())?;
         writeln!(out, "        ty: Type::{},", row.ty.rust_variant())?;
         writeln!(out, "        name: {:?},", row.name)?;
@@ -288,15 +294,7 @@ fn write_entries(
     writeln!(out, "];")?;
     writeln!(out)?;
 
-    writeln!(out, "pub(super) static FLAGS: &[&str] = &[")?;
-
-    for flag in flags {
-        writeln!(out, "    {flag:?},")?;
-    }
-
-    writeln!(out, "];")?;
-    writeln!(out)?;
-    Ok(mapping)
+    Ok(())
 }
 
 fn language_maps(out: &mut String, rows: &[LanguageRow]) -> Result<()> {
@@ -1671,46 +1669,68 @@ fn optional(value: Option<&str>) -> String {
 #[cfg(test)]
 #[allow(clippy::string_slice)]
 mod tests {
-    use std::collections::BTreeMap;
+    use std::collections::BTreeSet;
 
-    use super::{LanguageRow, Scope, Type, write_entries};
-
-    fn row(id: &str) -> LanguageRow {
-        LanguageRow {
-            id: id.to_owned(),
-            part2b: None,
-            part2t: None,
-            part1: None,
-            scope: Scope::Individual,
-            ty: Type::Living,
-            name: "Test".to_owned(),
-            comment: None,
-        }
-    }
-
-    /// **A language mapped to `UN` is given no flag at all.** No row in
-    /// `language-flags.csv` maps to it today, so nothing in the committed data
-    /// reaches the guard and deleting it would leave every test green, which
-    /// is what makes it worth a test rather than a comment alone. `UN` is
-    /// reserved for the United Nations, which speaks no language.
     #[test]
-    fn a_language_is_never_given_the_un_flag() {
-        let entries = [row("qaa"), row("qab")];
+    fn flags() {
+        let countries = ["GB", "MX", "SE", "US"].map(str::to_owned).into();
+        let scripts = BTreeSet::from(["Hant".to_owned()]);
+        let regions = fixture_regions();
 
-        let flags3 = BTreeMap::from([
-            ("qaa".to_owned(), "UN".to_owned()),
-            ("qab".to_owned(), "SE".to_owned()),
-        ]);
+        let module = |rows: &str| {
+            super::flag_module(
+                &format!("locale,flags\n{rows}"),
+                &languages(),
+                &scripts,
+                &regions,
+                &countries,
+            )
+        };
 
-        let mut out = String::new();
-        let mapping = write_entries(&mut out, &entries, &BTreeMap::new(), &flags3).unwrap();
+        let found = module("sv,SE\nen,US GB\nzh-Hant-419,MX\nes-419,MX\n").unwrap();
 
-        assert_eq!(mapping[0].flag, None, "a UN row must yield no flag");
-        assert_eq!(mapping[1].flag.as_deref(), Some("SE"));
-        assert!(
-            !out.contains("\"UN\""),
-            "the table must not carry UN either"
+        let entries = found
+            .lines()
+            .filter(|line| line.starts_with("    Entry {"))
+            .map(str::trim)
+            .collect::<Vec<_>>();
+
+        assert_eq!(
+            entries,
+            [
+                r#"Entry { language: "eng", script: "", region: "", flags: &["US", "GB"] },"#,
+                r#"Entry { language: "spa", script: "", region: "419", flags: &["MX"] },"#,
+                r#"Entry { language: "swe", script: "", region: "", flags: &["SE"] },"#,
+                r#"Entry { language: "zho", script: "Hant", region: "419", flags: &["MX"] },"#,
+            ]
         );
+        assert!(found.contains("    \"GB\",\n    \"MX\",\n    \"SE\",\n    \"US\",\n];"));
+
+        for (rows, error) in [
+            ("en,", "locale-flags.csv gives en no flags"),
+            ("en,US US", "locale-flags.csv gives en the flag of US twice"),
+            (
+                "en,UN",
+                "locale-flags.csv gives en the flag of \"UN\", which is not an ISO 3166-1 country in the vendored CLDR data",
+            ),
+            (
+                "en,us",
+                "locale-flags.csv gives en the flag of \"us\", which is not an ISO 3166-1 country in the vendored CLDR data",
+            ),
+            ("en,US\neng,GB", "eng names the same locale as another"),
+        ] {
+            assert_eq!(module(rows).unwrap_err().to_string(), error);
+        }
+
+        // Of a country, out of order, and of unknown parts.
+        for locale in ["en-GB", "es-419-Hant", "zz", "en-Abcd", "en-999", "", "en-"] {
+            assert_eq!(
+                module(&format!("{locale},GB\n")).unwrap_err().to_string(),
+                format!(
+                    "locale-flags.csv has {locale:?}, which is not a known locale without a country"
+                )
+            );
+        }
     }
 
     const FIXTURE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/fixtures/cldr");

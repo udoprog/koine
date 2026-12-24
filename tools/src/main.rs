@@ -3,10 +3,10 @@
 //! Updating koine's data is: `cargo run -p tools -- download`, then
 //! `cargo run -p tools`, then review the diff. When a table changes, that
 //! also raises the patch version of koine-data and dates it today.
-//! `data/language/language-flags.csv` is maintained by hand; no command here
+//! `data/locale-flags.csv` is maintained by hand; no command here
 //! ever writes it.
 
-use std::fs::{self, File};
+use std::fs;
 use std::io::{self, Write as _};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -34,7 +34,7 @@ const REGISTRY: &str = "data/language/language-subtag-registry";
 const CLDR_DIR: &str = "data/cldr";
 
 // Hand-maintained source data. Read by the regenerate step, never written.
-const LANGUAGE_FLAGS: &str = "data/language/language-flags.csv";
+const LOCALE_FLAGS: &str = "data/locale-flags.csv";
 
 /// Its version is raised when a table changes.
 const DATA_MANIFEST: &str = "koine-data/Cargo.toml";
@@ -46,6 +46,7 @@ const COUNTRY_GENERATED: &str = "koine-data/src/country/generated.rs";
 const REGION_GENERATED: &str = "koine-data/src/region/generated.rs";
 const SCRIPT_GENERATED: &str = "koine-data/src/script/generated.rs";
 const LOCALE_GENERATED: &str = "koine-data/src/locale/generated.rs";
+const FLAG_GENERATED: &str = "koine-data/src/flag/generated.rs";
 const TAG_GENERATED: &str = "koine-data/src/tag/generated.rs";
 const DEFAULTS_GENERATED: &str = "koine-data/src/defaults/generated.rs";
 const DATES_GENERATED: &str = "koine-data/src/dates/generated.rs";
@@ -61,9 +62,6 @@ struct Cli {
     /// Fail instead of writing when a generated table is out of date.
     #[arg(long, global = true)]
     check: bool,
-    /// Also write the flag each language ended up with as CSV to this path.
-    #[arg(long, global = true)]
-    mapping_path: Option<PathBuf>,
     /// Read the CLDR files from this directory instead of `data/cldr`.
     #[arg(long, global = true)]
     cldr_dir: Option<PathBuf>,
@@ -83,6 +81,8 @@ enum Command {
     Script,
     /// Regenerate `koine-data/src/locale/generated.rs`.
     Locale,
+    /// Regenerate `koine-data/src/flag/generated.rs`.
+    Flag,
     /// Regenerate `koine-data/src/tag/generated.rs`.
     Tag,
     /// Regenerate `koine-data/src/defaults/generated.rs`.
@@ -126,20 +126,22 @@ fn run() -> Result<()> {
 
     match &cli.command {
         None | Some(Command::Generate) => {
-            generate_language(&mut out, cli.mapping_path.as_deref())?;
+            generate_language(&mut out)?;
             generate_country(&mut out)?;
             generate_region(&mut out)?;
             generate_script(&mut out)?;
             generate_locale(&mut out)?;
+            generate_flag(&mut out)?;
             generate_tag(&mut out)?;
             generate_defaults(&mut out)?;
             generate_dates(&mut out)?;
         }
-        Some(Command::Language) => generate_language(&mut out, cli.mapping_path.as_deref())?,
+        Some(Command::Language) => generate_language(&mut out)?,
         Some(Command::Country) => generate_country(&mut out)?,
         Some(Command::Region) => generate_region(&mut out)?,
         Some(Command::Script) => generate_script(&mut out)?,
         Some(Command::Locale) => generate_locale(&mut out)?,
+        Some(Command::Flag) => generate_flag(&mut out)?,
         Some(Command::Tag) => generate_tag(&mut out)?,
         Some(Command::Defaults) => generate_defaults(&mut out)?,
         Some(Command::Dates) => generate_dates(&mut out)?,
@@ -179,29 +181,26 @@ fn workspace_root() -> Result<PathBuf> {
     Ok(root.to_path_buf())
 }
 
-fn generate_language(out: &mut Output<'_>, mapping_path: Option<&Path>) -> Result<()> {
-    let tab = out.read(LANGUAGES_TAB)?;
-    let flags_csv = out.read(LANGUAGE_FLAGS)?;
+fn generate_language(out: &mut Output<'_>) -> Result<()> {
+    let module = generate::language_module(&out.read(LANGUAGES_TAB)?)?;
+    out.write(LANGUAGE_GENERATED, &module)
+}
+
+fn generate_flag(out: &mut Output<'_>) -> Result<()> {
+    let languages = generate::language_codes(&out.read(LANGUAGES_TAB)?)?;
+    let scripts = cldr::scripts(&out.read_cldr(cldr::ENGLISH)?)?;
     let countries = countries(out)?.into_iter().map(|c| c.alpha2).collect();
 
-    let (module, mapping) = generate::language_module(&tab, &flags_csv, &countries)?;
-    out.write(LANGUAGE_GENERATED, &module)?;
-
-    if let Some(path) = mapping_path {
-        let mut o = csv::Writer::from_writer(
-            File::create(path).with_context(|| Message::Creating(path.to_path_buf()))?,
-        );
-
-        for m in mapping {
-            o.serialize(m)
-                .with_context(|| Message::Writing(path.to_path_buf()))?;
-        }
-
-        o.flush()
-            .with_context(|| Message::Writing(path.to_path_buf()))?;
-    }
-
-    Ok(())
+    out.write(
+        FLAG_GENERATED,
+        &generate::flag_module(
+            &out.read(LOCALE_FLAGS)?,
+            &languages,
+            &scripts.into_iter().map(|s| s.code).collect(),
+            &regions(out)?,
+            &countries,
+        )?,
+    )
 }
 
 fn generate_country(out: &mut Output<'_>) -> Result<()> {
@@ -403,7 +402,7 @@ impl Output<'_> {
     /// untouched) when it already holds exactly that.
     fn write(&mut self, relative: &str, body: &str) -> Result<()> {
         // The hand-maintained mapping has no upstream to restore it from.
-        if relative == LANGUAGE_FLAGS {
+        if relative == LOCALE_FLAGS {
             return Err(Message::ReadOnly(relative.to_owned()).into());
         }
 
