@@ -1145,7 +1145,9 @@ impl serde::Serialize for Locale {
     where
         S: serde::Serializer,
     {
-        serializer.collect_str(self)
+        // Not `collect_str`, which allocates a string by default.
+        let buf = self.to_buf().map_err(serde::ser::Error::custom)?;
+        serializer.serialize_str(buf.as_str())
     }
 }
 
