@@ -418,7 +418,8 @@ impl core::error::Error for ParseLocaleErr {}
 impl Locale {
     /// The sentinel for "no locale": [`Language::DEFAULT`],
     /// [`Script::DEFAULT`] and [`Region::DEFAULT`]. It displays as
-    /// `"default"`, and parses back from that.
+    /// `"default"`, which does not parse back: read that with
+    /// [`Locale::from_iso`].
     pub const DEFAULT: Locale = Locale { bits: 0 };
 
     /// English (United States).
@@ -1088,17 +1089,22 @@ impl fmt::Debug for Locale {
     }
 }
 
-/// As [`Locale::from_iso`], except that an empty string is an error.
+/// As [`Locale::from_code`], but saying why on failure.
+///
+/// An empty string and `"default"` are errors, so [`Locale::DEFAULT`] does not
+/// parse back from what it displays as. [`Locale::from_iso`] takes both.
 impl FromStr for Locale {
     type Err = ParseLocaleErr;
 
     #[inline]
     fn from_str(s: &str) -> Result<Self, Self::Err> {
-        if s.trim().is_empty() {
+        let value = Self::parse(s)?;
+
+        if value.is_default() {
             return Err(ParseLocaleErr::new(ParseLocaleErrKind::Malformed));
         }
 
-        Self::parse(s)
+        Ok(value)
     }
 }
 
@@ -1636,7 +1642,7 @@ mod tests {
             "zh-Hant",
             "zh-Hant-HK",
         ]
-        .map(|code| code.parse::<Locale>().unwrap());
+        .map(|code| Locale::from_iso(code).unwrap());
 
         assert!(sorted.is_sorted());
     }
@@ -1667,16 +1673,17 @@ mod tests {
     #[test]
     fn whitespace_around_the_whole_code_is_ignored() {
         assert_eq!(" en-US\n".parse(), Ok(Locale::EN_US));
-        assert_eq!(" default ".parse(), Ok(Locale::DEFAULT));
+        assert_eq!(Locale::from_iso(" default "), Some(Locale::DEFAULT));
     }
 
-    /// Nothing entered is not a value, but one stored as nothing is still read.
+    /// Neither nothing nor the sentinel is a value to enter, but both are still read
+    /// where they are stored.
     #[test]
-    fn an_empty_string_does_not_parse() {
+    fn an_empty_string_and_default_do_not_parse() {
         use crate::country::ParseCountryErrKind;
         use crate::region::ParseRegionErrKind;
 
-        for code in ["", "  ", "\n"] {
+        for code in ["", "  ", "\n", "default", "DEFAULT", " Default\n"] {
             assert_eq!(
                 code.parse::<Locale>().map_err(|e| e.kind()),
                 Err(ParseLocaleErrKind::Malformed)
@@ -1701,9 +1708,13 @@ mod tests {
             assert_eq!(Locale::from_iso(code), Some(Locale::DEFAULT));
             assert_eq!(Locale::decode(code), Ok(Locale::DEFAULT));
             assert_eq!(Language::from_iso(code), Some(Language::DEFAULT));
+            assert_eq!(Language::decode(code), Ok(Language::DEFAULT));
             assert_eq!(Country::from_iso(code), Some(Country::DEFAULT));
+            assert_eq!(Country::decode(code), Ok(Country::DEFAULT));
             assert_eq!(Region::from_iso(code), Some(Region::DEFAULT));
+            assert_eq!(Region::decode(code), Ok(Region::DEFAULT));
             assert_eq!(Script::from_iso(code), Some(Script::DEFAULT));
+            assert_eq!(Script::decode(code), Ok(Script::DEFAULT));
         }
     }
 
@@ -1735,7 +1746,7 @@ mod tests {
             assert_eq!(locale.country(), Country::DEFAULT);
             assert_eq!(locale.flag(), None);
             assert_eq!(locale.to_u64(), 0);
-            assert_eq!(locale.to_string().parse(), Ok(locale));
+            assert_eq!(Locale::from_iso(&locale.to_string()), Some(locale));
         }
 
         // Malformed components are still rejected without a language.

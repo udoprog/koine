@@ -98,9 +98,9 @@
 //! They are read back in any case, and a well-formed code that is not in the tables
 //! is kept, so that what you have serialized still reads after an update of the data
 //! drops a code. A misspelt code such as `"ZZ"` is therefore not an error: for input
-//! that has to name a known code, deserialize a string and parse it. A language code
-//! of 2 letters that is not in the table is an error, as only the table can tell
-//! which language it is.
+//! that has to name a known code, deserialize a string and parse it, which also
+//! rejects `"default"`. A language code of 2 letters that is not in the table is an
+//! error, as only the table can tell which language it is.
 //!
 //! <br>
 //!

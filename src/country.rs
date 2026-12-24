@@ -172,9 +172,13 @@ pub fn iter() -> impl ExactSizeIterator<Item = Entry> {
 ///
 /// assert_eq!("gb".parse::<Country>()?, Country::GB);
 /// assert_eq!(Country::GB.to_string(), "GB");
-/// assert_eq!("default".parse::<Country>()?, Country::DEFAULT);
 /// assert!("".parse::<Country>().is_err());
 /// assert!("ZZ".parse::<Country>().is_err());
+///
+/// // `DEFAULT` does not parse back, but `from_iso` reads it.
+/// assert_eq!(Country::DEFAULT.to_string(), "default");
+/// assert!("default".parse::<Country>().is_err());
+/// assert_eq!(Country::from_iso("default"), Some(Country::DEFAULT));
 /// # Ok::<_, koine::country::ParseCountryErr>(())
 /// ```
 ///
@@ -260,7 +264,8 @@ impl core::error::Error for ParseCountryErr {}
 
 impl Country {
     /// The sentinel for "no value": never a real code. It displays as
-    /// `"default"`, and parses back from that.
+    /// `"default"`, which does not parse back: read that with
+    /// [`Country::from_iso`].
     pub const DEFAULT: Country = Country { code: [0; 4] };
 
     /// Build a country from its raw representation, in any case.
@@ -398,17 +403,22 @@ impl fmt::Display for Country {
     }
 }
 
-/// As [`Country::from_iso`], except that an empty string is an error.
+/// As [`Country::from_code`], but saying why on failure.
+///
+/// An empty string and `"default"` are errors, so [`Country::DEFAULT`] does not
+/// parse back from what it displays as. [`Country::from_iso`] takes both.
 impl FromStr for Country {
     type Err = ParseCountryErr;
 
     #[inline]
     fn from_str(s: &str) -> Result<Self, Self::Err> {
-        if s.trim().is_empty() {
+        let value = Self::parse(s)?;
+
+        if value.is_default() {
             return Err(ParseCountryErr::malformed());
         }
 
-        Self::parse(s)
+        Ok(value)
     }
 }
 

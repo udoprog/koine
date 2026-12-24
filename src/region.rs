@@ -135,9 +135,13 @@ pub fn iter() -> impl ExactSizeIterator<Item = Entry> {
 ///
 /// assert_eq!("419".parse::<Region>()?, Region::LATIN_AMERICA);
 /// assert_eq!("us".parse::<Region>()?.to_string(), "US");
-/// assert_eq!("default".parse::<Region>()?, Region::DEFAULT);
 /// assert!("".parse::<Region>().is_err());
 /// assert!("840".parse::<Region>().is_err(), "is US");
+///
+/// // `DEFAULT` does not parse back, but `from_iso` reads it.
+/// assert_eq!(Region::DEFAULT.to_string(), "default");
+/// assert!("default".parse::<Region>().is_err());
+/// assert_eq!(Region::from_iso("default"), Some(Region::DEFAULT));
 /// # Ok::<_, koine::region::ParseRegionErr>(())
 /// ```
 ///
@@ -223,7 +227,8 @@ impl core::error::Error for ParseRegionErr {}
 
 impl Region {
     /// The sentinel for "no value": never a real code. It displays as
-    /// `"default"`, and parses back from that.
+    /// `"default"`, which does not parse back: read that with
+    /// [`Region::from_iso`].
     pub const DEFAULT: Region = Region { code: [0; 4] };
 
     /// Build a region from its raw representation, in any case.
@@ -359,17 +364,22 @@ impl fmt::Display for Region {
     }
 }
 
-/// As [`Region::from_iso`], except that an empty string is an error.
+/// As [`Region::from_code`], but saying why on failure.
+///
+/// An empty string and `"default"` are errors, so [`Region::DEFAULT`] does not
+/// parse back from what it displays as. [`Region::from_iso`] takes both.
 impl FromStr for Region {
     type Err = ParseRegionErr;
 
     #[inline]
     fn from_str(s: &str) -> Result<Self, Self::Err> {
-        if s.trim().is_empty() {
+        let value = Self::parse(s)?;
+
+        if value.is_default() {
             return Err(ParseRegionErr::malformed());
         }
 
-        Self::parse(s)
+        Ok(value)
     }
 }
 

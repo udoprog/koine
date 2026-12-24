@@ -121,9 +121,13 @@ pub fn iter() -> impl ExactSizeIterator<Item = Entry> {
 ///
 /// assert_eq!("LATN".parse::<Script>()?, Script::LATN);
 /// assert_eq!(Script::LATN.to_string(), "Latn");
-/// assert_eq!("default".parse::<Script>()?, Script::DEFAULT);
 /// assert!("".parse::<Script>().is_err());
 /// assert!("Abcd".parse::<Script>().is_err());
+///
+/// // `DEFAULT` does not parse back, but `from_iso` reads it.
+/// assert_eq!(Script::DEFAULT.to_string(), "default");
+/// assert!("default".parse::<Script>().is_err());
+/// assert_eq!(Script::from_iso("default"), Some(Script::DEFAULT));
 /// # Ok::<_, koine::script::ParseScriptErr>(())
 /// ```
 ///
@@ -209,7 +213,8 @@ impl core::error::Error for ParseScriptErr {}
 
 impl Script {
     /// The sentinel for "no value": never a real code. It displays as
-    /// `"default"`, and parses back from that.
+    /// `"default"`, which does not parse back: read that with
+    /// [`Script::from_iso`].
     pub const DEFAULT: Script = Script { code: [0; 4] };
 
     /// Build a script from its raw representation, in any case.
@@ -361,17 +366,22 @@ impl fmt::Display for Script {
     }
 }
 
-/// As [`Script::from_iso`], except that an empty string is an error.
+/// As [`Script::from_code`], but saying why on failure.
+///
+/// An empty string and `"default"` are errors, so [`Script::DEFAULT`] does not
+/// parse back from what it displays as. [`Script::from_iso`] takes both.
 impl FromStr for Script {
     type Err = ParseScriptErr;
 
     #[inline]
     fn from_str(s: &str) -> Result<Self, Self::Err> {
-        if s.trim().is_empty() {
+        let value = Self::parse(s)?;
+
+        if value.is_default() {
             return Err(ParseScriptErr::malformed());
         }
 
-        Self::parse(s)
+        Ok(value)
     }
 }
 

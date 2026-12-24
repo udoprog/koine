@@ -223,9 +223,13 @@ pub fn iter() -> impl ExactSizeIterator<Item = Entry> {
 ///
 /// assert_eq!("sv".parse::<Language>()?.to_string(), "swe");
 /// assert_eq!("SWE".parse::<Language>()?.to_string(), "swe");
-/// assert_eq!("default".parse::<Language>()?, Language::DEFAULT);
 /// assert!("".parse::<Language>().is_err());
 /// assert!("zz".parse::<Language>().is_err());
+///
+/// // `DEFAULT` does not parse back, but `from_iso` reads it.
+/// assert_eq!(Language::DEFAULT.to_string(), "default");
+/// assert!("default".parse::<Language>().is_err());
+/// assert_eq!(Language::from_iso("default"), Some(Language::DEFAULT));
 /// # Ok::<_, koine::language::ParseLanguageErr>(())
 /// ```
 ///
@@ -311,7 +315,8 @@ impl core::error::Error for ParseLanguageErr {}
 
 impl Language {
     /// The sentinel for "no value": never a real code. It displays as
-    /// `"default"`, and parses back from that.
+    /// `"default"`, which does not parse back: read that with
+    /// [`Language::from_iso`].
     pub const DEFAULT: Language = Language { code: [0; 4] };
 
     /// Build a language from its raw representation, in any case.
@@ -454,17 +459,22 @@ impl fmt::Display for Language {
     }
 }
 
-/// As [`Language::from_iso`], except that an empty string is an error.
+/// As [`Language::from_code`], but saying why on failure.
+///
+/// An empty string and `"default"` are errors, so [`Language::DEFAULT`] does not
+/// parse back from what it displays as. [`Language::from_iso`] takes both.
 impl FromStr for Language {
     type Err = ParseLanguageErr;
 
     #[inline]
     fn from_str(s: &str) -> Result<Self, Self::Err> {
-        if s.trim().is_empty() {
+        let value = Self::parse(s)?;
+
+        if value.is_default() {
             return Err(ParseLanguageErr::malformed());
         }
 
-        Self::parse(s)
+        Ok(value)
     }
 }
 
@@ -851,8 +861,8 @@ mod tests {
         }
 
         assert_eq!(
-            Language::DEFAULT.to_string().parse::<Language>(),
-            Ok(Language::DEFAULT)
+            Language::from_iso(&Language::DEFAULT.to_string()),
+            Some(Language::DEFAULT)
         );
     }
 }
